@@ -1,0 +1,1 @@
+"""Smoke bounding-box datasets."""

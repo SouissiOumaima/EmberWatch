@@ -1,0 +1,27 @@
+# Spatio-temporal smoke detection (M3)
+data:
+  figlib_root: data/raw/figlib
+  splits_file: contracts/figlib_splits.csv
+  resize: [1392, 1856]
+  crop_top_px: 352
+  tile_size: 224
+  tile_overlap: 20
+  n_frames: 3
+model:
+  name: st-smoke
+  version: "0.1"
+  backbone: resnet34
+  temporal: lstm
+  spatial: vit
+train:
+  epochs: 25
+  batch_size: 2
+  lr: 3.0e-4
+  weight_decay: 1.0e-4
+  seed: 0
+alert_rule:
+  k: 2
+  n: 3
+  threshold: 0.5
+mlflow:
+  experiment: temporal_detection

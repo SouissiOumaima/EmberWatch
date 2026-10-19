@@ -1,0 +1,48 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+.ipynb_checkpoints/
+
+# Node
+node_modules/
+frontend/dist/
+npm-debug.log*
+
+# Environment
+.env
+.env.local
+
+# Data, models and experiment tracking
+data/**
+!data/README.md
+!data/raw/
+!data/interim/
+!data/processed/
+!data/*/.gitkeep
+models/*
+!models/.gitkeep
+mlruns/
+mlartifacts/
+*.tif
+*.tiff
+*.pt
+*.pth
+*.ckpt
+*.onnx
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

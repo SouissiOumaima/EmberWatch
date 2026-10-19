@@ -1,0 +1,3 @@
+-r base.txt
+rasterio>=1.3
+pyproj>=3.6

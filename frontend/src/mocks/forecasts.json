@@ -1,0 +1,16 @@
+[
+  {
+    "schema_version": "1.0",
+    "forecast_id": "f91a3c7e-52d4-4b8f-a0e1-6c9d2b4f7e30",
+    "fire_event_id": "evt-0457",
+    "issued_for": "2024-07-19",
+    "input_days": 5,
+    "raster": "forecasts/evt-0457_2024-07-19_prob.tif",
+    "crs": "EPSG:4326",
+    "resolution_m": 375,
+    "value": "probability_of_fire_next_day",
+    "calibrated": true,
+    "model": "utae-spread@0.7",
+    "top_drivers": ["wind_speed", "previous_fire_mask", "NDVI"]
+  }
+]

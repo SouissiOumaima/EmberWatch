@@ -1,0 +1,37 @@
+# Replace the placeholders with the GitHub handles of the team members.
+# Shared files are reviewed by the whole team.
+
+*                                   @member-temporal @member-frame @member-forecast
+
+# Temporal detection and backend alerts
+/src/emberwatch/temporal_detection/ @member-temporal
+/backend/app/alerts/                @member-temporal
+/backend/app/workers/               @member-temporal
+/configs/temporal_detection/        @member-temporal
+/notebooks/temporal_detection/      @member-temporal
+/tests/temporal_detection/          @member-temporal
+
+# Frame detection, geolocation, CI and Docker
+/src/emberwatch/frame_detection/    @member-frame
+/src/emberwatch/geolocation/        @member-frame
+/configs/frame_detection/           @member-frame
+/notebooks/frame_detection/         @member-frame
+/tests/frame_detection/             @member-frame
+/tests/geolocation/                 @member-frame
+/.github/                           @member-frame
+/docker/                            @member-frame
+
+# Spread forecasting and frontend
+/src/emberwatch/forecasting/        @member-forecast
+/backend/app/forecasts/             @member-forecast
+/frontend/                          @member-forecast
+/configs/forecasting/               @member-forecast
+/notebooks/forecasting/             @member-forecast
+/tests/forecasting/                 @member-forecast
+
+# Shared (whole team)
+/contracts/                         @member-temporal @member-frame @member-forecast
+/src/emberwatch/common/             @member-temporal @member-frame @member-forecast
+/pyproject.toml                     @member-temporal @member-frame @member-forecast
+/docker-compose.yml                 @member-temporal @member-frame @member-forecast
+/backend/app/main.py                @member-temporal @member-frame @member-forecast

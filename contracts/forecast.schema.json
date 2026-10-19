@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/SouissiOumaima/EmberWatch/contracts/forecast.schema.json",
+  "title": "Forecast",
+  "description": "Next-day fire spread probability forecast produced by M6.",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "forecast_id",
+    "fire_event_id",
+    "issued_for",
+    "input_days",
+    "raster",
+    "crs",
+    "resolution_m",
+    "value",
+    "calibrated",
+    "model"
+  ],
+  "properties": {
+    "schema_version": { "type": "string", "const": "1.0" },
+    "forecast_id": { "type": "string", "format": "uuid" },
+    "fire_event_id": { "type": "string", "minLength": 1 },
+    "issued_for": { "type": "string", "format": "date" },
+    "input_days": { "type": "integer", "minimum": 1 },
+    "raster": { "type": "string", "description": "Path or URL of the probability GeoTIFF." },
+    "crs": { "type": "string", "pattern": "^EPSG:[0-9]+$" },
+    "resolution_m": { "type": "number", "exclusiveMinimum": 0 },
+    "value": { "type": "string", "enum": ["probability_of_fire_next_day"] },
+    "calibrated": { "type": "boolean" },
+    "model": { "type": "string", "minLength": 1 },
+    "top_drivers": { "type": "array", "items": { "type": "string" } }
+  },
+  "additionalProperties": false
+}

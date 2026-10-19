@@ -1,0 +1,80 @@
+"""Alert storage. In-memory mock seeded from contracts/examples until PostGIS is wired."""
+
+from __future__ import annotations
+
+import json
+from enum import StrEnum
+from uuid import UUID
+
+from pydantic import BaseModel
+
+from backend.app.config import get_settings
+from emberwatch.common.contracts import Alert, AlertStatus
+
+
+class DecisionKind(StrEnum):
+    CONFIRM = "CONFIRM"
+    DISMISS = "DISMISS"
+
+
+class Decision(BaseModel):
+    decision: DecisionKind
+    reason: str | None = None
+    operator: str | None = None
+
+
+class AlreadyDecidedError(Exception):
+    pass
+
+
+class AlertService:
+    def __init__(self) -> None:
+        self._alerts: dict[UUID, Alert] = {}
+        self.decisions: list[tuple[UUID, Decision]] = []
+
+    def seed_from_examples(self) -> None:
+        path = get_settings().contracts_dir / "examples" / "alert.json"
+        alert = Alert.model_validate(json.loads(path.read_text(encoding="utf-8")))
+        self._alerts[alert.alert_id] = alert
+
+    def add(self, alert: Alert) -> Alert:
+        self._alerts[alert.alert_id] = alert
+        return alert
+
+    def list(self, status: AlertStatus | None = None, camera_id: str | None = None) -> list[Alert]:
+        alerts = [
+            a
+            for a in self._alerts.values()
+            if (status is None or a.status == status)
+            and (camera_id is None or a.camera_id == camera_id)
+        ]
+        return sorted(alerts, key=lambda a: a.t_first_detection, reverse=True)
+
+    def get(self, alert_id: UUID) -> Alert | None:
+        return self._alerts.get(alert_id)
+
+    def decide(self, alert_id: UUID, decision: Decision) -> Alert | None:
+        alert = self._alerts.get(alert_id)
+        if alert is None:
+            return None
+        if alert.status != AlertStatus.PENDING_CONFIRMATION:
+            raise AlreadyDecidedError(str(alert_id))
+        if decision.decision == DecisionKind.CONFIRM:
+            status = AlertStatus.CONFIRMED
+        else:
+            status = AlertStatus.DISMISSED
+        updated = alert.model_copy(update={"status": status})
+        self._alerts[alert_id] = updated
+        self.decisions.append((alert_id, decision))
+        return updated
+
+
+_service: AlertService | None = None
+
+
+def get_alert_service() -> AlertService:
+    global _service
+    if _service is None:
+        _service = AlertService()
+        _service.seed_from_examples()
+    return _service

@@ -1,0 +1,25 @@
+# Next-day fire spread forecasting (M6)
+data:
+  dataset: wildfirespreadts  # or ndws
+  root: data/raw/wildfirespreadts
+  input_days: 5
+  patch_size: 128
+  train_years: [2018, 2019]
+  val_years: [2020]
+  test_years: [2021]
+model:
+  name: convlstm-spread
+  version: "0.1"
+  architecture: convlstm  # persistence | logreg | unet | convlstm
+  hidden_channels: 64
+train:
+  epochs: 50
+  batch_size: 16
+  lr: 1.0e-3
+  loss: focal
+  seed: 0
+calibration:
+  method: temperature
+  n_bins: 15
+mlflow:
+  experiment: forecasting

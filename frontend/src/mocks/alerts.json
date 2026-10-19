@@ -1,0 +1,26 @@
+[
+  {
+    "schema_version": "1.0",
+    "alert_id": "5c2e8f4a-1b7d-4c3e-9a26-3f0d8e7b6a51",
+    "camera_id": "CAM-03",
+    "sequence_id": "20240718_FIRE_cam03",
+    "t_first_detection": "2024-07-18T16:24:10Z",
+    "confidence": 0.92,
+    "box": [1810, 942, 2075, 1180],
+    "tiles": [41, 42, 57],
+    "evidence_frames": ["t-3min.jpg", "t-2min.jpg", "t-1min.jpg", "t0.jpg"],
+    "bearing_deg": 212.4,
+    "elevation_deg": -1.8,
+    "location": {
+      "lat": 36.7421,
+      "lon": 10.1284,
+      "uncertainty_m": 850,
+      "method": "DEM_RAY"
+    },
+    "status": "PENDING_CONFIRMATION",
+    "models": {
+      "M2": "yolo-smoke@0.5",
+      "M3": "st-smoke@1.2"
+    }
+  }
+]

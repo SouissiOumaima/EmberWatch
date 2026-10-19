@@ -1,0 +1,23 @@
+# Frame-level smoke detector (M2) and geolocation defaults (M5)
+data:
+  dataset_yaml: data/processed/smoke_boxes/dataset.yaml
+  classes: [smoke]
+model:
+  name: yolo-smoke
+  version: "0.1"
+  weights: yolov8s.pt
+  imgsz: 640
+train:
+  epochs: 100
+  batch_size: 16
+  seed: 0
+sahi:
+  slice_size: 640
+  overlap: 0.2
+  conf: 0.25
+geolocation:
+  dem_path: data/raw/dem/copernicus_dem.tif
+  max_range_m: 40000
+  angular_error_deg: 1.0
+mlflow:
+  experiment: frame_detection

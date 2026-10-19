@@ -1,0 +1,4 @@
+-r base.txt
+torch>=2.2
+timm>=0.9
+opencv-python>=4.9

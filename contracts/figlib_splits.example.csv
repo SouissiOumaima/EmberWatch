@@ -1,0 +1,4 @@
+sequence_id,fire_id,camera_id,split
+20160604_FIRE_rm-n-mobo-c,20160604_FIRE,rm-n-mobo-c,train
+20170520_FIRE_lp-s-mobo-c,20170520_FIRE,lp-s-mobo-c,val
+20190610_FIRE_bh-w-mobo-c,20190610_FIRE,bh-w-mobo-c,test

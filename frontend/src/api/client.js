@@ -1,0 +1,54 @@
+import alertsMock from '../mocks/alerts.json';
+import forecastsMock from '../mocks/forecasts.json';
+
+export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000';
+export const USE_MOCKS = (import.meta.env.VITE_USE_MOCKS ?? 'true') === 'true';
+
+const mocks = {
+  '/alerts': alertsMock,
+  '/forecasts': forecastsMock,
+};
+
+async function request(path, options = {}) {
+  const response = await fetch(`${API_URL}${path}`, {
+    headers: { 'Content-Type': 'application/json' },
+    ...options,
+  });
+  if (!response.ok) {
+    throw new Error(`${options.method ?? 'GET'} ${path} failed: ${response.status}`);
+  }
+  return response.json();
+}
+
+function mock(path) {
+  return Promise.resolve(structuredClone(mocks[path] ?? []));
+}
+
+export function getAlerts() {
+  return USE_MOCKS ? mock('/alerts') : request('/alerts');
+}
+
+export function getForecasts() {
+  return USE_MOCKS ? mock('/forecasts') : request('/forecasts');
+}
+
+export function decideAlert(alertId, decision, reason) {
+  if (USE_MOCKS) {
+    const alert = alertsMock.find((a) => a.alert_id === alertId);
+    const status = decision === 'CONFIRM' ? 'CONFIRMED' : 'DISMISSED';
+    return Promise.resolve({ ...alert, status });
+  }
+  return request(`/alerts/${alertId}/decision`, {
+    method: 'POST',
+    body: JSON.stringify({ decision, reason }),
+  });
+}
+
+export function subscribeAlerts(onAlert) {
+  if (USE_MOCKS) {
+    return () => {};
+  }
+  const ws = new WebSocket(`${API_URL.replace(/^http/, 'ws')}/ws/alerts`);
+  ws.onmessage = (event) => onAlert(JSON.parse(event.data));
+  return () => ws.close();
+}
