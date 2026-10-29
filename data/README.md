@@ -37,7 +37,7 @@ derived product. Install the dependencies first:
 | Licence | CC BY 4.0 | CC BY 4.0 |
 | Download size | 3.96 GB | 48.4 GB (single zip) |
 | Format | 19 TFRecord files: train 15, eval 2, test 2 | One GeoTIFF per fire and day: `<year>/fire_<id>/<YYYY-MM-DD>.tif` |
-| Content | 18,445 samples, 64 x 64 km at 1 km, contiguous US 2012-2020 | 607 fires, 13,607 daily images, US 2018-2021 |
+| Content | 18,545 samples (train 14,979, eval 1,877, test 1,689), 64 x 64 km at 1 km, contiguous US 2012-2020 | 607 fires, 13,607 daily images, US 2018-2021 |
 | Target folder | `raw/ndws/` | `raw/wildfirespreadts/` |
 
 ### NDWS
