@@ -1,12 +1,46 @@
 # Next-day fire spread forecasting (M6)
 data:
-  dataset: wildfirespreadts  # or ndws
-  root: data/raw/wildfirespreadts
-  input_days: 5
-  patch_size: 128
-  train_years: [2018, 2019]
-  val_years: [2020]
-  test_years: [2021]
+  dataset: ndws  # ndws | wildfirespreadts
+  ndws:
+    raw_dir: data/raw/ndws
+    cache_dir: data/interim/ndws          # TFRecords converted to numpy on first use
+    stats_file: data/processed/ndws/channel_stats.json  # computed on train only
+    # Same order as the reference implementation; PrevFireMask is kept as {-1, 0, 1}.
+    channels: [elevation, pdsi, NDVI, pr, sph, th, tmmn, tmmx, vs, erc, population, PrevFireMask]
+    categorical_channels: [PrevFireMask]
+    # Values outside these physical ranges are missing data (e.g. 0 K temperatures).
+    valid_ranges:
+      elevation: [-500, 9000]      # m
+      pdsi: [-20, 20]
+      NDVI: [-10000, 10000]        # MODIS scale factor 1e-4
+      pr: [-1, null]               # mm; small negative values are interpolation artefacts, clipped
+      sph: [0.000001, 1]           # kg/kg
+      th: [0, 360]                 # degrees from north
+      tmmn: [200, 340]             # K
+      tmmx: [200, 340]             # K
+      vs: [0, 60]                  # m/s
+      erc: [0, null]
+      population: [0, null]
+    clip_percentiles: [0.1, 99.9]
+    stats_max_samples: 2000        # samples used for the clip percentiles
+    crop_size: 32                  # random crop of training tiles (paper: 32 x 32); null = 64
+    seed: 0
+  wildfirespreadts:
+    root: data/raw/wildfirespreadts
+    input_days: 5
+    patch_size: 128
+    train_years: [2018, 2019]
+    val_years: [2020]
+    test_years: [2021]
+baselines:
+  logistic_regression:
+    neighbourhood: 3               # pixel and its 8 neighbours, as in the NDWS paper
+    max_train_pixels: 1000000      # random sample of training pixels
+    max_iter: 1000
+    seed: 0
+evaluation:
+  border: 1                        # tile border excluded from the metrics (paper: 1 pixel)
+  reports_dir: reports/forecasting
 model:
   name: convlstm-spread
   version: "0.1"
