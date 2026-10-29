@@ -2,20 +2,46 @@
 
 ## Branches
 
-- `main`: stable releases only, updated from `develop` at milestones.
+- `main`: stable releases only, updated from `develop` at milestones (interface freeze in week 2,
+  final interfaces in week 6, final demo in week 8).
 - `develop`: integration branch. All pull requests target `develop`.
-- One feature branch per scope, each owning its folders (see `.github/CODEOWNERS`):
-  - `feature/temporal-detection-backend`
-  - `feature/frame-detection-geolocation`
-  - `feature/spread-forecasting-frontend`
+- One feature branch per member (team split v2), each owning its folders (see
+  `.github/CODEOWNERS` and [architecture.md](architecture.md)):
+
+| Member | Branch | Scope |
+|---|---|---|
+| 1 | `feature/temporal-detection-backend` | FIgLib pipeline + splits, M3, alert rule, backend + PostGIS, alerts API + WebSocket, worker, replay |
+| 2 | `feature/frame-detection-geolocation` | Box datasets, YOLO + SAHI (M2), false alarms (M4), geolocation (M5), CI / Docker, ONNX + INT8 |
+| 3 | `feature/spread-forecasting-frontend` | Datacubes, spread models (M6), Tunisia case study, forecasts router, dashboard |
 
 Short-lived sub-branches (`feature/temporal-detection-backend-replay`, ...) are fine; merge them
 back into the scope branch.
 
 Stay inside your folders. Shared files (`contracts/`, `src/emberwatch/common/`, `pyproject.toml`,
-`docker-compose.yml`, `backend/app/main.py`) change only through a dedicated pull request to
-`develop` reviewed by the whole team. Need a new dependency? Add it to your own
-`requirements/<scope>.txt`.
+`requirements/base.txt`, `requirements/dev.txt`, `docker-compose.yml`, `backend/app/main.py`,
+`README.md`, `docs/`) change only through a dedicated pull request to `develop` reviewed by the
+whole team. Need a new dependency? Add it to your own `requirements/<scope>.txt`.
+
+## Interfaces
+
+The only cross-member dependencies are I1 to I4 (see [contracts/README.md](../contracts/README.md)).
+Work against the example or mock until the interface is frozen; never import another member's
+package except `emberwatch.geolocation.locate` (I2) from member 1's worker.
+
+| ID | From → to | Frozen | Mock until then |
+|---|---|---|---|
+| I1 FIgLib splits | 1 → 2 | end of week 2 | `contracts/figlib_splits.example.csv` |
+| I2 `locate()` | 2 → 1 | signature week 2, final week 6 | stub in `src/emberwatch/geolocation/locate.py` |
+| I3 alerts OpenAPI | 1 → 3 | end of week 2 | `frontend/src/mocks/alerts.json` |
+| I4 M3 predictions | 1 → 2 | week 6 | `contracts/m3_predictions.example.csv` |
+
+## Workflow
+
+1. Work on your feature branch (or a sub-branch of it), inside your folders.
+2. Open a pull request from your feature branch to `develop`.
+3. CI runs; another member reviews (whole team for shared files).
+4. Merge into `develop`.
+5. At each milestone, `develop` is merged into `main` once the demo runs end to end.
 
 ## Pull requests
 
@@ -32,12 +58,14 @@ Stay inside your folders. Shared files (`contracts/`, `src/emberwatch/common/`, 
 ```
 feat(forecasting): add persistence baseline
 fix(api): handle missing camera id
-test(geolocation): cover bearing wrap-around
+feat(geolocation): add pixel to bearing conversion
+fix(frame-detection): handle empty tiles
 docs(contracts): describe I4 predictions file
 ```
 
 Types: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`, `perf`.
-Scopes: `temporal`, `frame`, `geolocation`, `forecasting`, `api`, `frontend`, `contracts`, `ci`, `docker`.
+Scopes: `temporal-detection`, `frame-detection`, `geolocation`, `forecasting`, `api`, `worker`,
+`frontend`, `contracts`, `ci`, `docker`.
 
 ## Running checks locally
 

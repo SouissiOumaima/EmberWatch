@@ -13,10 +13,10 @@ The content of this folder is git-ignored. Only this README and the empty `raw/`
 
 | Dataset | Used by | Source | Script | Target folder |
 |---|---|---|---|---|
-| FIgLib (HPWREN) | M1, M3, M4, replay | https://www.hpwren.ucsd.edu/FIgLib/ | `scripts/download_figlib.py` | `raw/figlib/` |
-| D-Fire | M2 | https://github.com/gaiasd/DFireDataset | `scripts/download_dfire.py` | `raw/dfire/` |
+| FIgLib (HPWREN) | M1, M3, M4, replay | https://www.hpwren.ucsd.edu/FIgLib/ | `scripts/temporal_detection/download_figlib.py` | `raw/figlib/` |
+| D-Fire | M2 | https://github.com/gaiasd/DFireDataset | `scripts/frame_detection/download_dfire.py` | `raw/dfire/` |
 | HPWREN smoke boxes | M2 | https://github.com/aiformankind/wildfire-smoke-dataset | manual | `raw/hpwren_boxes/` |
-| Next Day Wildfire Spread | M6 | https://www.kaggle.com/datasets/fantineh/next-day-wildfire-spread | `scripts/download_ndws.py` | `raw/ndws/` |
+| Next Day Wildfire Spread | M6 | https://www.kaggle.com/datasets/fantineh/next-day-wildfire-spread | `scripts/forecasting/download_ndws.py` | `raw/ndws/` |
 | WildfireSpreadTS | M6 | https://doi.org/10.5281/zenodo.8006177 | manual | `raw/wildfirespreadts/` |
 | Mesogeos (Stage 2) | M6 danger | https://github.com/Orion-AI-Lab/mesogeos | manual | `raw/mesogeos/` |
 | Copernicus DEM GLO-30 | M5 | https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM | manual | `raw/dem/` |

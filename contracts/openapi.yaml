@@ -3,7 +3,8 @@ info:
   title: EmberWatch API
   version: "1.0"
   description: |
-    Alerts (interface I3) and spread forecasts REST API.
+    Alerts REST API (interface I3). Forecast endpoints are owned by the forecasting scope and
+    documented by the running API (`/docs`); their record format is `forecast.schema.json`.
     Real-time alerts are pushed on the WebSocket `/ws/alerts`: each message is one Alert
     object (see `alert.schema.json`), sent when an alert is created or its status changes.
 servers:
@@ -77,39 +78,6 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
         "409":
           description: Alert already decided
-  /forecasts:
-    get:
-      summary: List spread forecasts
-      operationId: listForecasts
-      parameters:
-        - name: fire_event_id
-          in: query
-          required: false
-          schema: { type: string }
-      responses:
-        "200":
-          description: Forecasts
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/Forecast" }
-  /forecasts/{forecast_id}:
-    get:
-      summary: Get one forecast
-      operationId: getForecast
-      parameters:
-        - name: forecast_id
-          in: path
-          required: true
-          schema: { type: string, format: uuid }
-      responses:
-        "200":
-          description: The forecast
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Forecast" }
-        "404": { $ref: "#/components/responses/NotFound" }
 components:
   parameters:
     AlertId:
@@ -178,20 +146,3 @@ components:
         models:
           type: object
           additionalProperties: { type: string }
-    Forecast:
-      type: object
-      description: See contracts/forecast.schema.json (authoritative).
-      required: [schema_version, forecast_id, fire_event_id, issued_for, input_days, raster, crs, resolution_m, value, calibrated, model]
-      properties:
-        schema_version: { type: string, example: "1.0" }
-        forecast_id: { type: string, format: uuid }
-        fire_event_id: { type: string, example: evt-0457 }
-        issued_for: { type: string, format: date }
-        input_days: { type: integer, minimum: 1 }
-        raster: { type: string }
-        crs: { type: string, example: "EPSG:4326" }
-        resolution_m: { type: number }
-        value: { type: string, enum: [probability_of_fire_next_day] }
-        calibrated: { type: boolean }
-        model: { type: string }
-        top_drivers: { type: array, items: { type: string } }
