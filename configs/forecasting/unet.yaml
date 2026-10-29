@@ -1,0 +1,30 @@
+# 2D U-Net on NDWS (week 3). Values not set here come from default.yaml.
+extends: default.yaml
+model:
+  name: unet-spread
+  version: "0.1"
+  architecture: unet
+  unet:
+    base_channels: 32
+    depth: 3            # 32 x 32 crops -> 4 x 4 bottleneck
+    dropout: 0.1
+train:
+  epochs: 40
+  batch_size: 64
+  lr: 1.0e-3
+  weight_decay: 1.0e-4
+  loss: weighted_bce
+  pos_weight: 3.0       # weight of fire pixels in the BCE (paper: 3)
+  early_stopping_patience: 8
+  max_train_samples: null
+  max_eval_samples: null
+  num_workers: 0        # 2-4 on a GPU machine
+  device: auto          # auto | cpu | cuda
+  checkpoint_dir: models/forecasting
+  checkpoint_name: unet_ndws.pt
+  seed: 0
+mlflow:
+  enabled: true
+  tracking_uri: sqlite:///mlruns/mlflow.db   # MLflow 3 no longer accepts a plain folder
+  experiment: forecasting
+  run_name: unet-ndws
