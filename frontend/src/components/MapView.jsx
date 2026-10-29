@@ -8,6 +8,7 @@ import {
   TileLayer,
   useMap,
 } from 'react-leaflet';
+import CameraLayer from './CameraLayer.jsx';
 import ForecastLayer from './ForecastLayer.jsx';
 
 const DEFAULT_CENTER = [36.8, 10.18];
@@ -29,9 +30,12 @@ function FitToPoints({ points }) {
   return null;
 }
 
-export default function MapView({ alerts, forecasts, grids }) {
+export default function MapView({ alerts, cameras, forecasts, grids }) {
   const located = alerts.filter((a) => a.location);
-  const points = located.map((a) => [a.location.lat, a.location.lon]);
+  const points = [
+    ...located.map((a) => [a.location.lat, a.location.lon]),
+    ...cameras.map((c) => [c.lat, c.lon]),
+  ];
 
   return (
     <MapContainer center={DEFAULT_CENTER} zoom={11} className="map">
@@ -43,6 +47,9 @@ export default function MapView({ alerts, forecasts, grids }) {
       <LayersControl position="topright">
         <LayersControl.Overlay checked name="Spread forecast">
           <ForecastLayer forecasts={forecasts} grids={grids} />
+        </LayersControl.Overlay>
+        <LayersControl.Overlay checked name="Cameras">
+          <CameraLayer cameras={cameras} alerts={alerts} />
         </LayersControl.Overlay>
         <LayersControl.Overlay checked name="Detections">
           <LayerGroup>
