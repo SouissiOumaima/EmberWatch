@@ -5,7 +5,14 @@ import jsonschema
 import pytest
 from pydantic import ValidationError
 
-from emberwatch.common.contracts import SCHEMA_VERSION, Alert, Box, Forecast, Location
+from emberwatch.common.contracts import (
+    SCHEMA_VERSION,
+    Alert,
+    Box,
+    CameraMeta,
+    Forecast,
+    Location,
+)
 
 CONTRACTS = Path(__file__).resolve().parents[1] / "contracts"
 
@@ -59,6 +66,20 @@ def test_location_rejects_bad_latitude():
         Location(lat=95, lon=10, uncertainty_m=100, method="DEM_RAY")
 
 
+def _csv_header(name: str) -> str:
+    return (CONTRACTS / name).read_text(encoding="utf-8").splitlines()[0]
+
+
 def test_figlib_splits_example_columns():
-    header = (CONTRACTS / "figlib_splits.example.csv").read_text(encoding="utf-8").splitlines()[0]
-    assert header == "sequence_id,fire_id,camera_id,split"
+    assert _csv_header("figlib_splits.example.csv") == "sequence_id,fire_id,camera_id,split"
+
+
+def test_locate_examples_match_models():
+    CameraMeta.model_validate(_load("examples/camera.json"))
+    Location.model_validate(_load("examples/location.json"))
+
+
+def test_m3_predictions_example_columns():
+    assert _csv_header("m3_predictions.example.csv") == (
+        "schema_version,model_version,sequence_id,fire_id,camera_id,timestamp,offset_s,label,score"
+    )

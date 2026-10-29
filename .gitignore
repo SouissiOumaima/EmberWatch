@@ -34,12 +34,20 @@ models/*
 !models/.gitkeep
 mlruns/
 mlartifacts/
+runs/
 *.tif
 *.tiff
+*.vrt
+*.nc
+*.zarr/
+*.hgt
 *.pt
 *.pth
 *.ckpt
 *.onnx
+*.safetensors
+*.engine
+*.weights
 
 # Editors and OS
 .vscode/

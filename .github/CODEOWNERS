@@ -1,37 +1,58 @@
 # Replace the placeholders with the GitHub handles of the team members.
-# Shared files are reviewed by the whole team.
+# The last matching pattern wins, so shared files are listed at the end.
 
-*                                   @member-temporal @member-frame @member-forecast
+*                                       @member-temporal @member-frame @member-forecast
 
-# Temporal detection and backend alerts
-/src/emberwatch/temporal_detection/ @member-temporal
-/backend/app/alerts/                @member-temporal
-/backend/app/workers/               @member-temporal
-/configs/temporal_detection/        @member-temporal
-/notebooks/temporal_detection/      @member-temporal
-/tests/temporal_detection/          @member-temporal
+# Member 1: temporal detection and backend alerts
+/src/emberwatch/temporal_detection/     @member-temporal
+/backend/app/alerts/                    @member-temporal
+/backend/app/workers/                   @member-temporal
+/backend/app/db.py                      @member-temporal
+/backend/app/config.py                  @member-temporal
+/configs/temporal_detection/            @member-temporal
+/notebooks/temporal_detection/          @member-temporal
+/tests/temporal_detection/              @member-temporal
+/scripts/temporal_detection/            @member-temporal
+/requirements/temporal_detection.txt    @member-temporal
+/requirements/backend.txt               @member-temporal
 
-# Frame detection, geolocation, CI and Docker
-/src/emberwatch/frame_detection/    @member-frame
-/src/emberwatch/geolocation/        @member-frame
-/configs/frame_detection/           @member-frame
-/notebooks/frame_detection/         @member-frame
-/tests/frame_detection/             @member-frame
-/tests/geolocation/                 @member-frame
-/.github/                           @member-frame
-/docker/                            @member-frame
+# Member 2: frame detection, geolocation, CI and Docker
+/src/emberwatch/frame_detection/        @member-frame
+/src/emberwatch/geolocation/            @member-frame
+/configs/frame_detection/               @member-frame
+/notebooks/frame_detection/             @member-frame
+/tests/frame_detection/                 @member-frame
+/tests/geolocation/                     @member-frame
+/scripts/frame_detection/               @member-frame
+/requirements/frame_detection.txt       @member-frame
+/requirements/geolocation.txt           @member-frame
+/.github/                               @member-frame
+/docker/                                @member-frame
 
-# Spread forecasting and frontend
-/src/emberwatch/forecasting/        @member-forecast
-/backend/app/forecasts/             @member-forecast
-/frontend/                          @member-forecast
-/configs/forecasting/               @member-forecast
-/notebooks/forecasting/             @member-forecast
-/tests/forecasting/                 @member-forecast
+# Member 3: spread forecasting and frontend
+/src/emberwatch/forecasting/            @member-forecast
+/backend/app/forecasts/                 @member-forecast
+/frontend/                              @member-forecast
+/configs/forecasting/                   @member-forecast
+/notebooks/forecasting/                 @member-forecast
+/tests/forecasting/                     @member-forecast
+/scripts/forecasting/                   @member-forecast
+/requirements/forecasting.txt           @member-forecast
 
 # Shared (whole team)
-/contracts/                         @member-temporal @member-frame @member-forecast
-/src/emberwatch/common/             @member-temporal @member-frame @member-forecast
-/pyproject.toml                     @member-temporal @member-frame @member-forecast
-/docker-compose.yml                 @member-temporal @member-frame @member-forecast
-/backend/app/main.py                @member-temporal @member-frame @member-forecast
+/contracts/                             @member-temporal @member-frame @member-forecast
+/src/emberwatch/common/                 @member-temporal @member-frame @member-forecast
+/src/emberwatch/__init__.py             @member-temporal @member-frame @member-forecast
+/backend/__init__.py                    @member-temporal @member-frame @member-forecast
+/backend/app/__init__.py                @member-temporal @member-frame @member-forecast
+/backend/app/main.py                    @member-temporal @member-frame @member-forecast
+/tests/test_app.py                      @member-temporal @member-frame @member-forecast
+/tests/test_contracts.py                @member-temporal @member-frame @member-forecast
+/requirements/base.txt                  @member-temporal @member-frame @member-forecast
+/requirements/dev.txt                   @member-temporal @member-frame @member-forecast
+/pyproject.toml                         @member-temporal @member-frame @member-forecast
+/docker-compose.yml                     @member-temporal @member-frame @member-forecast
+/README.md                              @member-temporal @member-frame @member-forecast
+/docs/                                  @member-temporal @member-frame @member-forecast
+/data/README.md                         @member-temporal @member-frame @member-forecast
+/.github/CODEOWNERS                     @member-temporal @member-frame @member-forecast

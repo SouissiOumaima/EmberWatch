@@ -25,11 +25,14 @@ Computer Vision capstone project.
 flowchart LR
     subgraph Detection["Detection branch (minutes)"]
         CAM[Tower cameras<br/>FIgLib replay] --> BUF[Rolling frame buffer]
-        BUF --> M2[M2 Frame detector<br/>YOLO + SAHI]
         BUF --> M3[M3 Spatio-temporal model]
-        M2 --> RULE[Alert rule<br/>k of n, hysteresis]
-        M3 --> RULE
-        RULE --> M5[M5 Geolocation<br/>bearing + DEM ray]
+        M3 --> RULE[Alert rule<br/>k of n, hysteresis]
+        RULE --> M5[M5 Geolocation<br/>locate, bearing + DEM ray]
+    end
+
+    subgraph Frame["Frame detector (offline)"]
+        BOX[D-Fire, HPWREN boxes] --> M2[M2 YOLO + SAHI]
+        M2 --> M4[M4 False-alarm study]
     end
 
     subgraph Forecasting["Forecasting branch (days)"]
@@ -41,8 +44,11 @@ flowchart LR
     CAL --> API
     API -- REST + WebSocket --> UI[React + Leaflet dashboard]
     UI -- confirm / dismiss --> API
-    API -. dismissed alerts .-> M4[M4 False-alarm analysis]
+    M3 -. I4 predictions .-> M4
 ```
+
+M2 is trained on its own box datasets and evaluated on the FIgLib test split; it is not part of
+the live alert pipeline. The only links between the three scopes are interfaces I1 to I4.
 
 Modules M1 to M7 and interfaces I1 to I4 are described in [docs/architecture.md](docs/architecture.md).
 Shared formats are defined in [contracts/](contracts/README.md).
@@ -61,7 +67,7 @@ EmberWatch/
 ├── models/                 trained weights (git-ignored)
 ├── notebooks/              exploration notebooks, one folder per module
 ├── requirements/           pip requirements per scope
-├── scripts/                dataset download scripts
+├── scripts/                dataset download scripts, one folder per scope
 ├── src/emberwatch/
 │   ├── common/             data contract models, geodesy and config helpers
 │   ├── temporal_detection/ FIgLib pipeline, spatio-temporal model, alert rule
@@ -115,28 +121,26 @@ cp .env.example .env
 docker compose up --build
 ```
 
-## Branches
+## Team & branches
 
-| Branch | Scope |
-|---|---|
-| `main` | Stable, demo-ready releases |
-| `develop` | Integration branch, target of all pull requests |
-| `feature/temporal-detection-backend` | FIgLib pipeline, spatio-temporal model (M3), alert rule, alerts API, worker, replay |
-| `feature/frame-detection-geolocation` | Box datasets, YOLO + SAHI (M2), false alarms (M4), geolocation (M5), CI / Docker, ONNX export |
-| `feature/spread-forecasting-frontend` | Datacubes, spread models (M6), calibration, Tunisia case study, forecasts API, dashboard |
-
-Each branch owns its own folders (see [.github/CODEOWNERS](.github/CODEOWNERS)). Shared files
-(`contracts/`, `src/emberwatch/common/`, `pyproject.toml`, `docker-compose.yml`,
-`backend/app/main.py`) change only through a pull request reviewed by the whole team.
-See [docs/contributing.md](docs/contributing.md).
-
-## Team
-
-| Member | Role | Branch |
+| Member | Branch | Scope |
 |---|---|---|
-| Member 1 (TBD) | Temporal detection and backend | `feature/temporal-detection-backend` |
-| Member 2 (TBD) | Frame detection, geolocation and infrastructure | `feature/frame-detection-geolocation` |
-| Member 3 (TBD) | Spread forecasting and frontend | `feature/spread-forecasting-frontend` |
+| Member 1 (TBD) | `feature/temporal-detection-backend` | FIgLib pipeline + splits (I1), spatio-temporal model M3 (baseline: same model on 1 frame, no YOLO), alert rule + hysteresis, backend FastAPI + PostGIS, alerts API + WebSocket (I3), inference worker, replay, 10-camera test, M3 predictions file (I4) |
+| Member 2 (TBD) | `feature/frame-detection-geolocation` | Box datasets D-Fire + HPWREN, YOLO + SAHI (M2), false alarms M4 (taxonomy, hard negatives, -30% study using I4), geolocation M5 (`locate()` = I2, pixel to bearing, ray / DEM, uncertainty), repo / CI / Docker, ONNX + INT8 export |
+| Member 3 (TBD) | `feature/spread-forecasting-frontend` | Datacubes NDWS + WildfireSpreadTS, spread models M6 (persistence, LR, U-Net, ConvLSTM, calibration), Tunisia case study, forecasts router, React + Leaflet dashboard |
+
+`main` holds stable, demo-ready releases and `develop` is the integration branch, target of all
+pull requests. Each feature branch owns its own folders (see [.github/CODEOWNERS](.github/CODEOWNERS)).
+Shared files (`contracts/`, `src/emberwatch/common/`, `pyproject.toml`, `requirements/base.txt`,
+`docker-compose.yml`, `backend/app/main.py`, `README.md`, `docs/`) change only through a pull
+request reviewed by the whole team. See [docs/contributing.md](docs/contributing.md).
+
+| Interface | From → to | Frozen |
+|---|---|---|
+| I1 `contracts/figlib_splits.csv` | 1 → 2 | end of week 2 |
+| I2 `emberwatch.geolocation.locate(box, camera) -> Location` | 2 → 1 | signature week 2, stub until week 6 |
+| I3 `contracts/openapi.yaml` alerts REST + WebSocket | 1 → 3 | end of week 2, frontend uses mocks |
+| I4 `contracts/m3_predictions.example.csv` | 1 → 2 | week 6 |
 
 ## Datasets
 
