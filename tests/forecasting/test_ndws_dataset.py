@@ -47,6 +47,18 @@ def test_random_crop_follows_torch_seed(ndws_config):
     assert torch.equal(first, train[0][0])
 
 
+def test_pickling_keeps_memmaps_as_paths(ndws_config):
+    import pickle
+
+    dataset = load_ndws(ndws_config, splits=["eval"])["eval"]
+    payload = pickle.dumps(dataset)
+    assert len(payload) < dataset.inputs.nbytes / 10  # the arrays themselves are not copied
+    restored = pickle.loads(payload)
+    assert isinstance(restored.inputs, np.memmap)
+    for a, b in zip(dataset[1], restored[1], strict=True):
+        assert torch.equal(a, b)
+
+
 def test_center_crop_and_invalid_size():
     inputs = np.arange(2 * 1 * 8 * 8, dtype=np.float32).reshape(2, 1, 8, 8)
     target = np.zeros((2, 8, 8), dtype=np.int8)
