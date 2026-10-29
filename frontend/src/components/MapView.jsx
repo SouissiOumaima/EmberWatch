@@ -1,21 +1,49 @@
-import { Circle, LayerGroup, LayersControl, MapContainer, Popup, TileLayer } from 'react-leaflet';
+import { useEffect } from 'react';
+import {
+  Circle,
+  LayerGroup,
+  LayersControl,
+  MapContainer,
+  Popup,
+  TileLayer,
+  useMap,
+} from 'react-leaflet';
 import ForecastLayer from './ForecastLayer.jsx';
 
 const DEFAULT_CENTER = [36.8, 10.18];
 
-export default function MapView({ alerts, forecasts }) {
+// MapContainer ignores later center changes, so the view follows the located alerts here.
+function FitToPoints({ points }) {
+  const map = useMap();
+  const key = points.map((p) => p.join(',')).join(';');
+
+  useEffect(() => {
+    if (points.length === 1) {
+      map.setView(points[0], 12);
+    } else if (points.length > 1) {
+      map.fitBounds(points, { padding: [40, 40], maxZoom: 13 });
+    }
+    // Only refit when the set of positions changes, not on every status update.
+  }, [map, key]);
+
+  return null;
+}
+
+export default function MapView({ alerts, forecasts, grids }) {
   const located = alerts.filter((a) => a.location);
-  const center = located.length
-    ? [located[0].location.lat, located[0].location.lon]
-    : DEFAULT_CENTER;
+  const points = located.map((a) => [a.location.lat, a.location.lon]);
 
   return (
-    <MapContainer center={center} zoom={11} className="map">
+    <MapContainer center={DEFAULT_CENTER} zoom={11} className="map">
       <TileLayer
         attribution="&copy; OpenStreetMap contributors"
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
+      <FitToPoints points={points} />
       <LayersControl position="topright">
+        <LayersControl.Overlay checked name="Spread forecast">
+          <ForecastLayer forecasts={forecasts} grids={grids} />
+        </LayersControl.Overlay>
         <LayersControl.Overlay checked name="Detections">
           <LayerGroup>
             {located.map((a) => (
@@ -30,14 +58,11 @@ export default function MapView({ alerts, forecasts }) {
                   <br />
                   Approximate location ({a.location.method}, &plusmn;{a.location.uncertainty_m} m)
                   <br />
-                  Confidence {Math.round(a.confidence * 100)}%
+                  Confidence {Math.round(a.confidence * 100)}% &middot; {a.status}
                 </Popup>
               </Circle>
             ))}
           </LayerGroup>
-        </LayersControl.Overlay>
-        <LayersControl.Overlay checked name="Spread forecast">
-          <ForecastLayer forecasts={forecasts} />
         </LayersControl.Overlay>
       </LayersControl>
     </MapContainer>

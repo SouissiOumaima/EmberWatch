@@ -23,6 +23,11 @@ npm-debug.log*
 .env
 .env.local
 
+# Kaggle credentials
+access_token
+access_token.txt
+kaggle.json
+
 # Data, models and experiment tracking
 data/**
 !data/README.md
