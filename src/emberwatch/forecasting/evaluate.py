@@ -6,6 +6,7 @@ probabilistic models is the one maximising F1 on the evaluation split, then appl
 
 Usage:
     python -m emberwatch.forecasting.evaluate --config configs/forecasting/default.yaml
+    python -m emberwatch.forecasting.evaluate --checkpoint models/forecasting/unet_ndws.pt
 """
 
 from __future__ import annotations
@@ -111,6 +112,35 @@ def _persistence(prev_masks: np.ndarray) -> np.ndarray:
     return np.stack([persistence_forecast(m) for m in prev_masks])
 
 
+def score_model(
+    name: str,
+    probs: dict[str, np.ndarray],
+    targets: dict[str, np.ndarray],
+    border: int,
+    choose_threshold: bool = True,
+    neighbourhood: int | None = None,
+) -> list[dict]:
+    """Metrics of one model on each split, with the protocol shared by every model.
+
+    The threshold maximising F1 on the `eval` split is applied to all splits, unless
+    `choose_threshold` is False (binary predictions, threshold 0.5).
+    """
+    threshold = 0.5
+    if choose_threshold:
+        eval_prob = crop_border(probs["eval"], border)
+        threshold, _ = best_f1_threshold(eval_prob, crop_border(targets["eval"], border))
+    rows = []
+    for split, prob in probs.items():
+        metrics = spread_metrics(
+            crop_border(prob, border), crop_border(targets[split], border), threshold
+        )
+        rows.append(
+            {"model": name, "split": split, **metrics, "border": border,
+             "neighbourhood": neighbourhood}  # fmt: skip
+        )
+    return rows
+
+
 def evaluate_baselines(config: dict[str, Any], log: Callable[[str], None] = print) -> list[dict]:
     """Persistence and logistic regression on the NDWS evaluation and test splits."""
     cfg = config["data"]["ndws"]
@@ -143,32 +173,51 @@ def evaluate_baselines(config: dict[str, Any], log: Callable[[str], None] = prin
     model = fit_logistic_regression(x, y, max_iter=int(lr_cfg.get("max_iter", 1000)))
     log(f"logistic regression fitted in {time.perf_counter() - t0:.0f} s")
 
-    predictions: dict[str, dict[str, np.ndarray]] = {"persistence": {}, "logistic_regression": {}}
-    for split, (inputs, _) in splits.items():
-        predictions["persistence"][split] = _persistence(inputs[:, prev_channel])
-        predictions["logistic_regression"][split] = predict_logistic_regression(
-            model, inputs, stats, size
-        )
-    rows = []
-    for name, by_split in predictions.items():
-        eval_target = crop_border(splits["eval"][1], border)
-        if name == "persistence":
-            threshold = 0.5
-        else:
-            threshold, _ = best_f1_threshold(crop_border(by_split["eval"], border), eval_target)
-        for split, prob in by_split.items():
-            target = crop_border(splits[split][1], border)
-            metrics = spread_metrics(crop_border(prob, border), target, threshold)
-            rows.append(
-                {
-                    "model": name,
-                    "split": split,
-                    **metrics,
-                    "border": border,
-                    "neighbourhood": size if name == "logistic_regression" else 1,
-                }
-            )
-    return rows
+    targets = {split: target for split, (_, target) in splits.items()}
+    persistence = {s: _persistence(inp[:, prev_channel]) for s, (inp, _) in splits.items()}
+    logistic = {
+        s: predict_logistic_regression(model, inp, stats, size) for s, (inp, _) in splits.items()
+    }
+    return [
+        *score_model("persistence", persistence, targets, border, choose_threshold=False,
+                     neighbourhood=1),
+        *score_model("logistic_regression", logistic, targets, border, neighbourhood=size),
+    ]  # fmt: skip
+
+
+def evaluate_checkpoint(
+    config: dict[str, Any],
+    checkpoint: str | Path,
+    max_samples: int | None = None,
+    log: Callable[[str], None] = print,
+) -> list[dict]:
+    """U-Net checkpoint on the full 64 x 64 tiles of the eval and test splits.
+
+    Data paths come from `config` (the model may have been trained elsewhere); the
+    normalisation statistics are the ones stored in the checkpoint.
+    """
+    from torch.utils.data import Subset
+
+    from emberwatch.forecasting.data.datacube import ChannelStats
+    from emberwatch.forecasting.data.ndws import load_ndws
+    from emberwatch.forecasting.inference import (
+        load_unet_checkpoint,
+        predict_tiles,
+        resolve_device,
+    )
+
+    device = resolve_device(config.get("train", {}).get("device", "auto"))
+    model, info = load_unet_checkpoint(checkpoint, device)
+    log(f"{checkpoint}: epoch {info.get('epoch')}, eval AP {info.get('eval_ap', float('nan')):.4f}")
+    border = int(config.get("evaluation", {}).get("border", 1))
+    stats = ChannelStats(**info["stats"])
+    probs, targets = {}, {}
+    for split, dataset in load_ndws(config, splits=("eval", "test"), stats=stats).items():
+        if max_samples is not None:
+            dataset = Subset(dataset, range(min(max_samples, len(dataset))))
+        probs[split], targets[split] = predict_tiles(model, dataset, device)
+    name = info["config"]["model"].get("name", "unet")
+    return score_model(name, probs, targets, border)
 
 
 def write_rows(rows: list[dict], path: str | Path) -> None:
@@ -198,10 +247,16 @@ def main() -> None:
     )
     parser.add_argument("--config", default="configs/forecasting/default.yaml")
     parser.add_argument("--out", type=Path, default=None, help="CSV path (default from config).")
+    parser.add_argument(
+        "--checkpoint", type=Path, action="append", default=[],
+        help="Also evaluate this model checkpoint (repeatable).",
+    )
     args = parser.parse_args()
     config = load_yaml(args.config)
     out = args.out or Path(config["evaluation"]["reports_dir"]) / "ndws_baselines.csv"
     rows = evaluate_baselines(config)
+    for checkpoint in args.checkpoint:
+        rows += evaluate_checkpoint(config, checkpoint)
     write_rows(rows, out)
     print(format_table(rows))
     print(f"saved to {out}")
