@@ -27,10 +27,22 @@ body {
   opacity: 0.7;
 }
 
+.badge {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: #9a6700;
+  font-size: 0.75rem;
+}
+
 .dashboard {
   display: grid;
   grid-template-columns: 2fr 1fr;
-  grid-template-rows: 60vh auto;
+  grid-template-rows: 36vh 36vh auto;
+  grid-template-areas:
+    'map alerts'
+    'map forecasts'
+    'cameras cameras';
   gap: 12px;
   padding: 12px;
 }
@@ -49,8 +61,17 @@ body {
 }
 
 .map-panel {
+  grid-area: map;
   padding: 0;
   overflow: hidden;
+}
+
+.alerts-panel {
+  grid-area: alerts;
+}
+
+.forecast-panel {
+  grid-area: forecasts;
 }
 
 .map {
@@ -81,8 +102,39 @@ body {
   margin-top: 6px;
 }
 
+.forecast-card {
+  border-left: 4px solid #f46d43;
+  padding: 8px;
+  margin-bottom: 8px;
+  background: #fff9f5;
+}
+
+.legend {
+  margin-top: 8px;
+}
+
+.legend-scale {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+  font-size: 0.8rem;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.legend-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 2px;
+}
+
 .camera-wall {
-  grid-column: 1 / -1;
+  grid-area: cameras;
 }
 
 .camera-tiles {
@@ -110,5 +162,11 @@ body {
 @media (max-width: 800px) {
   .dashboard {
     grid-template-columns: 1fr;
+    grid-template-rows: 50vh auto auto auto;
+    grid-template-areas:
+      'map'
+      'alerts'
+      'forecasts'
+      'cameras';
   }
 }

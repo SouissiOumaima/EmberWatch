@@ -1,4 +1,5 @@
 import alertsMock from '../mocks/alerts.json';
+import forecastGridsMock from '../mocks/forecast_grids.json';
 import forecastsMock from '../mocks/forecasts.json';
 
 export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000';
@@ -30,6 +31,11 @@ export function getAlerts() {
 
 export function getForecasts() {
   return USE_MOCKS ? mock('/forecasts') : request('/forecasts');
+}
+
+// Probability grids keyed by forecast_id. Mock only: the backend will serve map tiles instead.
+export function getForecastGrids() {
+  return Promise.resolve(USE_MOCKS ? structuredClone(forecastGridsMock) : {});
 }
 
 export function decideAlert(alertId, decision, reason) {
