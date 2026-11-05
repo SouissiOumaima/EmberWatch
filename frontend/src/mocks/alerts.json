@@ -19,7 +19,49 @@
     },
     "status": "PENDING_CONFIRMATION",
     "models": {
-      "M2": "yolo-smoke@0.5",
+      "M3": "st-smoke@1.2",
+      "M5": "locate@0.1"
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "alert_id": "8d4b1e7c-2f9a-4c56-a3e8-5b0f6d9c2a17",
+    "camera_id": "CAM-07",
+    "sequence_id": "20240718_FIRE_cam07",
+    "t_first_detection": "2024-07-18T13:02:45Z",
+    "confidence": 0.81,
+    "box": [920, 610, 1104, 788],
+    "tiles": [22, 23],
+    "evidence_frames": ["t-3min.jpg", "t-2min.jpg", "t-1min.jpg", "t0.jpg"],
+    "bearing_deg": 64.9,
+    "elevation_deg": -0.7,
+    "location": {
+      "lat": 36.8835,
+      "lon": 10.3127,
+      "uncertainty_m": 1200,
+      "method": "DEM_RAY"
+    },
+    "status": "CONFIRMED",
+    "models": {
+      "M3": "st-smoke@1.2",
+      "M5": "locate@0.1"
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "alert_id": "e2a7c9d1-6b3f-4e08-9c45-7f1d2b8a6e93",
+    "camera_id": "CAM-01",
+    "sequence_id": null,
+    "t_first_detection": "2024-07-18T11:47:20Z",
+    "confidence": 0.58,
+    "box": [2410, 1320, 2530, 1415],
+    "tiles": [63],
+    "evidence_frames": ["t-1min.jpg", "t0.jpg"],
+    "bearing_deg": null,
+    "elevation_deg": null,
+    "location": null,
+    "status": "DISMISSED",
+    "models": {
       "M3": "st-smoke@1.2"
     }
   }

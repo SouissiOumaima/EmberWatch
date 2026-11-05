@@ -1,7 +1,15 @@
 import { useEffect, useState } from 'react';
-import { decideAlert, getAlerts, getForecasts, subscribeAlerts } from '../api/client.js';
+import {
+  decideAlert,
+  getAlerts,
+  getCameras,
+  getForecastGrids,
+  getForecasts,
+  subscribeAlerts,
+} from '../api/client.js';
 import AlertPanel from '../components/AlertPanel.jsx';
 import CameraWall from '../components/CameraWall.jsx';
+import ForecastPanel from '../components/ForecastPanel.jsx';
 import MapView from '../components/MapView.jsx';
 
 function upsert(list, alert) {
@@ -11,12 +19,16 @@ function upsert(list, alert) {
 
 export default function Dashboard() {
   const [alerts, setAlerts] = useState([]);
+  const [cameras, setCameras] = useState([]);
   const [forecasts, setForecasts] = useState([]);
+  const [grids, setGrids] = useState({});
   const [error, setError] = useState(null);
 
   useEffect(() => {
     getAlerts().then(setAlerts).catch((e) => setError(e.message));
+    getCameras().then(setCameras).catch((e) => setError(e.message));
     getForecasts().then(setForecasts).catch((e) => setError(e.message));
+    getForecastGrids().then(setGrids).catch((e) => setError(e.message));
     return subscribeAlerts((alert) => setAlerts((list) => upsert(list, alert)));
   }, []);
 
@@ -32,14 +44,17 @@ export default function Dashboard() {
   return (
     <main className="dashboard">
       <section className="panel map-panel">
-        <MapView alerts={alerts} forecasts={forecasts} />
+        <MapView alerts={alerts} cameras={cameras} forecasts={forecasts} grids={grids} />
       </section>
-      <section className="panel">
+      <section className="panel alerts-panel">
         {error && <p className="muted">Error: {error}</p>}
         <AlertPanel alerts={alerts} onDecision={onDecision} />
       </section>
+      <section className="panel forecast-panel">
+        <ForecastPanel forecasts={forecasts} grids={grids} />
+      </section>
       <section className="panel camera-wall">
-        <CameraWall alerts={alerts} />
+        <CameraWall cameras={cameras} alerts={alerts} />
       </section>
     </main>
   );
