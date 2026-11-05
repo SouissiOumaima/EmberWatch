@@ -87,6 +87,11 @@ _service: AlertService | None = None
 def get_alert_service() -> AlertService:
     global _service
     if _service is None:
-        _service = AlertService()
+        if get_settings().alerts_backend == "postgres":
+            from backend.app.alerts.service_db import PostgresAlertService
+
+            _service = PostgresAlertService()
+        else:
+            _service = AlertService()
         _service.seed_from_examples()
     return _service
