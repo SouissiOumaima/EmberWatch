@@ -17,8 +17,20 @@ class DecisionKind(StrEnum):
     DISMISS = "DISMISS"
 
 
+class ReasonCode(StrEnum):
+    """Why an operator dismissed an alert. Draft list, to be replaced by the M4 taxonomy."""
+
+    CLOUD = "CLOUD"
+    FOG_DUST = "FOG_DUST"
+    SUN_GLARE = "SUN_GLARE"
+    INDUSTRIAL_STEAM = "INDUSTRIAL_STEAM"
+    CONTROLLED_BURN = "CONTROLLED_BURN"
+    OTHER = "OTHER"
+
+
 class Decision(BaseModel):
     decision: DecisionKind
+    reason_code: ReasonCode | None = None
     reason: str | None = None
     operator: str | None = None
 
