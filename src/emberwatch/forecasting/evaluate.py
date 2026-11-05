@@ -135,8 +135,13 @@ def score_model(
             crop_border(prob, border), crop_border(targets[split], border), threshold
         )
         rows.append(
-            {"model": name, "split": split, **metrics, "border": border,
-             "neighbourhood": neighbourhood}  # fmt: skip
+            {
+                "model": name,
+                "split": split,
+                **metrics,
+                "border": border,
+                "neighbourhood": neighbourhood,
+            }  # fmt: skip
         )
     return rows
 
@@ -248,7 +253,10 @@ def main() -> None:
     parser.add_argument("--config", default="configs/forecasting/default.yaml")
     parser.add_argument("--out", type=Path, default=None, help="CSV path (default from config).")
     parser.add_argument(
-        "--checkpoint", type=Path, action="append", default=[],
+        "--checkpoint",
+        type=Path,
+        action="append",
+        default=[],
         help="Also evaluate this model checkpoint (repeatable).",
     )
     args = parser.parse_args()

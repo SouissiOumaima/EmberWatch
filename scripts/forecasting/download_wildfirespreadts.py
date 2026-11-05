@@ -683,7 +683,11 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=Path("data/raw/wildfirespreadts"))
     years = parser.add_mutually_exclusive_group()
     years.add_argument(
-        "--years", type=int, nargs="+", choices=YEARS, default=list(DEFAULT_YEARS),
+        "--years",
+        type=int,
+        nargs="+",
+        choices=YEARS,
+        default=list(DEFAULT_YEARS),
         help="Years to download (default: %(default)s).",
     )
     years.add_argument("--all-years", action="store_true", help="Download all years (48 GB).")
@@ -691,15 +695,19 @@ def main() -> None:
         "--dry-run", action="store_true", help="Show sizes and what would be downloaded."
     )
     parser.add_argument(
-        "--to-hdf5", action="store_true",
+        "--to-hdf5",
+        action="store_true",
         help="Convert each fire to one float16 HDF5 file after its download.",
     )
     parser.add_argument(
-        "--processed", type=Path, default=Path("data/processed/wildfirespreadts"),
+        "--processed",
+        type=Path,
+        default=Path("data/processed/wildfirespreadts"),
         help="Output folder of the HDF5 files (default: %(default)s).",
     )
     parser.add_argument(
-        "--delete-raw", action="store_true",
+        "--delete-raw",
+        action="store_true",
         help="With --to-hdf5: delete the GeoTIFFs of a fire once its HDF5 check passed.",
     )
     args = parser.parse_args()
@@ -713,7 +721,8 @@ def main() -> None:
     fires = group_by_fire(selected)
     if args.to_hdf5:
         todo = {
-            key: days for key, days in fires.items()
+            key: days
+            for key, days in fires.items()
             if not is_converted(hdf5_path(args.processed, key), len(days))
         }
         candidates = [e for days in todo.values() for e in days]
@@ -730,8 +739,10 @@ def main() -> None:
         f"({_gb(pending_bytes)})"
     )
     if args.to_hdf5:
-        print(f"{len(fires)} fires selected, {len(fires) - len(todo)} already in "
-              f"{args.processed}, {len(todo)} to convert")
+        print(
+            f"{len(fires)} fires selected, {len(fires) - len(todo)} already in "
+            f"{args.processed}, {len(todo)} to convert"
+        )
     if args.dry_run:
         return
 
@@ -742,7 +753,10 @@ def main() -> None:
                 download_entry(ARCHIVE_URL, entry, args.out, archive_size, progress)
         for key, days in fires.items() if args.to_hdf5 else ():
             result = process_fire(
-                key, days, args.out, args.processed,
+                key,
+                days,
+                args.out,
+                args.processed,
                 lambda e: download_entry(ARCHIVE_URL, e, args.out, archive_size, progress),
                 delete_raw=args.delete_raw,
             )
