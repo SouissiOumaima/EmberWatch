@@ -17,6 +17,7 @@ class Settings:
     data_dir: Path = REPO_ROOT / "data"
     contracts_dir: Path = REPO_ROOT / "contracts"
     cors_origins: list[str] = field(default_factory=lambda: ["http://localhost:5173"])
+    alerts_backend: str = "memory"
 
 
 @lru_cache
@@ -30,4 +31,5 @@ def get_settings() -> Settings:
         data_dir=Path(os.getenv("DATA_DIR", defaults.data_dir)),
         contracts_dir=Path(os.getenv("CONTRACTS_DIR", defaults.contracts_dir)),
         cors_origins=origins.split(",") if origins else defaults.cors_origins,
+        alerts_backend=os.getenv("ALERTS_BACKEND", defaults.alerts_backend),
     )
