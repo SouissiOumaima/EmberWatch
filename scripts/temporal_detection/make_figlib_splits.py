@@ -1,8 +1,9 @@
 """Build the FIgLib splits file (interface I1) and its no-leakage report.
 
 Only sequence names are needed, not the images: the list comes from the HPWREN index
-(--index-url) or from a local download (--local). Sequences are grouped by date, so a fire
-never ends up in two splits, even when it is filed under several names.
+(--index-url) or from a local download (--local). Sequences of one fire (same date, or same
+fire name within a few days) stay in one split, and whole camera viewpoints are held out for
+test, so that test also measures generalisation to cameras never seen in training.
 
 By default, monochrome cameras ("-m") and night-time fires are left out, as in the
 SmokeyNet paper. --exclude-iqeye also leaves out the older iqeye cameras, which take one
@@ -24,6 +25,8 @@ from pathlib import Path
 import pandas as pd
 
 from emberwatch.temporal_detection.data.figlib import (
+    camera_viewpoint,
+    fire_groups,
     leakage_report,
     make_splits,
     parse_sequence_name,
@@ -67,37 +70,74 @@ def select(
 
 
 def report_markdown(
-    splits: pd.DataFrame, report: dict, excluded: dict[str, int], source: str, seed: int
+    splits: pd.DataFrame,
+    report: dict,
+    excluded: dict[str, int],
+    source: str,
+    seed: int,
+    window_days: int,
 ) -> str:
     dates = splits["sequence_id"].map(sequence_date)
+    viewpoints = splits["camera_id"].map(camera_viewpoint)
+    train_viewpoints = set(viewpoints[splits["split"] == "train"])
     lines = [
         "# FIgLib splits: no-leakage report",
         "",
         f"Generated {datetime.now(UTC):%Y-%m-%d %H:%M} UTC from {source} (seed {seed}).",
-        "Sequences are grouped by date: every sequence of a given day is in the same split.",
+        "",
+        "How the split is built:",
+        "",
+        "1. Sequences are grouped by fire: at most 1 day apart (any name, since many fires",
+        f'   are filed as a generic "FIRE"), or same fire name within {window_days} days.',
+        "   A whole group always goes to one split.",
+        "2. Whole camera viewpoints (site + direction, any camera model) are held out for test,",
+        "   so that test measures generalisation to cameras never seen in training (WP 1.8).",
+        "3. The remaining groups fill test, then val, then train.",
         "",
         f"**Result: {'no leakage' if report['ok'] else 'LEAKAGE FOUND'}**",
         "",
-        "| Split | Sequences | Dates | Fire names | Cameras |",
-        "| --- | --- | --- | --- | --- |",
+        "| Split | Sequences | Dates | Fire names | Viewpoints | Viewpoints also in train "
+        "| Sequences from new viewpoints |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
     ]
     for split in SPLITS:
         part = splits["split"] == split
+        in_train = len(set(viewpoints[part]) & train_viewpoints) if split != "train" else "-"
+        new = int((part & ~viewpoints.isin(train_viewpoints)).sum()) if split != "train" else "-"
         lines.append(
             f"| {split} | {int(part.sum())} | {dates[part].nunique()} | "
-            f"{splits.loc[part, 'fire_id'].nunique()} | {splits.loc[part, 'camera_id'].nunique()} |"
+            f"{splits.loc[part, 'fire_id'].nunique()} | {viewpoints[part].nunique()} | "
+            f"{in_train} | {new} |"
         )
+    groups = splits["sequence_id"].map(fire_groups(list(splits["sequence_id"]), window_days))
+    multi_day = [
+        sorted(splits.loc[groups == g, "sequence_id"])
+        for g in sorted(set(groups))
+        if dates[groups == g].nunique() > 1
+    ]
     lines += [
+        "",
+        f"Held-out viewpoints (test only, {report['unseen_test_sequences']} test sequences): "
+        + ", ".join(f"`{v}`" for v in report["unseen_viewpoints"])
+        + ".",
+        "",
+        f"Groups spanning several days, kept in one split ({len(multi_day)}):",
+        "",
+        *[f"- {', '.join(f'`{s}`' for s in group)}" for group in multi_day],
         "",
         "Excluded before splitting: "
         + ", ".join(f"{count} {reason}" for reason, count in excluded.items())
         + ".",
+        "",
+        "Camera name corrected: `tdllns-mobo-c` is read as `tdlln-s-mobo-c` (same site, day and",
+        "fire as `20250123_GilmanFire_tdlln-s-mobo-c`; probably a duplicate upload).",
     ]
     if not report["ok"]:
         lines += [
             "",
             f"Fires in several splits: {report['leaking_fires']}",
             f"Dates in several splits: {report['leaking_dates']}",
+            f"Fire groups in several splits: {report['leaking_groups']}",
         ]
     return "\n".join(lines) + "\n"
 
@@ -114,6 +154,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--val-frac", type=float, default=0.15)
     parser.add_argument("--test-frac", type=float, default=0.15)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument(
+        "--unseen-frac",
+        type=float,
+        default=0.5,
+        help="Share of the test sequences that come from held-out cameras.",
+    )
+    parser.add_argument(
+        "--window-days",
+        type=int,
+        default=7,
+        help="Sequences with the same fire name this many days apart are one fire.",
+    )
     parser.add_argument("--keep-monochrome", action="store_true")
     parser.add_argument("--keep-night", action="store_true")
     parser.add_argument("--exclude-iqeye", action="store_true")
@@ -142,19 +194,31 @@ def main(argv: list[str] | None = None) -> int:
     table, excluded = select(
         sequence_table(sequence_ids), args.keep_monochrome, args.keep_night, args.exclude_iqeye
     )
-    splits = make_splits(table, val_frac=args.val_frac, test_frac=args.test_frac, seed=args.seed)
-    report = leakage_report(splits)
+    splits = make_splits(
+        table,
+        val_frac=args.val_frac,
+        test_frac=args.test_frac,
+        seed=args.seed,
+        unseen_frac=args.unseen_frac,
+        window_days=args.window_days,
+    )
+    report = leakage_report(splits, window_days=args.window_days)
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     splits.to_csv(args.out, index=False)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(
-        report_markdown(splits, report, excluded, source_name, args.seed), encoding="utf-8"
+        report_markdown(splits, report, excluded, source_name, args.seed, args.window_days),
+        encoding="utf-8",
     )
 
     counts = splits["split"].value_counts()
     print(f"{len(sequence_ids)} sequences found, {sum(excluded.values())} excluded {excluded}")
     print(" | ".join(f"{s}: {int(counts.get(s, 0))}" for s in SPLITS))
+    print(
+        f"Held-out cameras: {len(report['unseen_viewpoints'])} viewpoints, "
+        f"{report['unseen_test_sequences']} test sequences"
+    )
     print(f"Leakage check: {'OK' if report['ok'] else 'FAILED'}")
     print(f"Splits written to {args.out}, report to {args.report}")
     return 0 if report["ok"] else 1

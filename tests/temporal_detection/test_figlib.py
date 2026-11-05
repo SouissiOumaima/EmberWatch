@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import numpy as np
 import pandas as pd
@@ -6,6 +6,9 @@ import pytest
 
 from emberwatch.temporal_detection.data.figlib import (
     SPLIT_COLUMNS,
+    camera_viewpoint,
+    fire_groups,
+    fire_name,
     index_sequences,
     leakage_report,
     make_splits,
@@ -13,6 +16,7 @@ from emberwatch.temporal_detection.data.figlib import (
     parse_sequence_name,
     sequence_flags,
     tile_frame,
+    unseen_viewpoints,
 )
 
 # Real FIgLib names. The two 20220302 sequences are the same fire under two names
@@ -51,7 +55,7 @@ def figlib_root(tmp_path):
         ("20220905-FairviewFire-smer-tcs3-mobo-c", "20220905-FairviewFire", "smer-tcs3-mobo-c"),
         ("20230718.131911-FIRE-bh-w-mobo-c", "20230718.131911-FIRE", "bh-w-mobo-c"),
         ("20231003.210106-Fallbrook_RV-rm-s-mobo-m", "20231003.210106-Fallbrook_RV", "rm-s-mobo-m"),
-        ("20250123_GilmanFire_tdllns-mobo-c", "20250123_GilmanFire", "tdllns-mobo-c"),
+        ("20250123_GilmanFire_tdllns-mobo-c", "20250123_GilmanFire", "tdlln-s-mobo-c"),
         (
             "20200807_AppleFire-backfire-operation_hp-n-mobo-c",
             "20200807_AppleFire-backfire-operation",
@@ -147,6 +151,7 @@ def test_leakage_report_detects_a_leak():
     assert not report["ok"]
     assert report["leaking_fires"] == []  # different names...
     assert report["leaking_dates"] == ["20220302"]  # ...but the same day: caught
+    assert report["leaking_groups"]
 
 
 def test_invalid_fractions(figlib_root):
@@ -250,3 +255,122 @@ def test_preprocess_rejects_bad_inputs():
         preprocess_frame(np.zeros((100, 100)))
     with pytest.raises(ValueError):
         preprocess_frame(np.zeros((100, 100, 3)), crop_top=2000)
+
+
+# --- fire groups and held-out cameras ---
+
+
+@pytest.mark.parametrize(
+    ("camera_id", "viewpoint"),
+    [
+        ("lp-s-mobo-c", "lp-s"),
+        ("lp-s-mobo-m", "lp-s"),
+        ("lp-s-iqeye", "lp-s"),
+        ("smer-tcs3-mobo-c", "smer-tcs3"),
+        ("rm-s-mobo", "rm-s"),
+    ],
+)
+def test_camera_viewpoint(camera_id, viewpoint):
+    assert camera_viewpoint(camera_id) == viewpoint
+
+
+@pytest.mark.parametrize(
+    ("fire_id", "name"),
+    [
+        ("20210110_Borderfire", "border"),
+        ("20200727_Border11Fire", "border"),
+        ("20190715_MLOSouth2", "mlosouth"),
+        ("20230718.131911-FIRE", ""),
+        ("20160604_FIRE", ""),
+        ("20231026.103052-prescribed", ""),
+    ],
+)
+def test_fire_name(fire_id, name):
+    assert fire_name(fire_id) == name
+
+
+def test_fire_groups_link_multi_day_fires_but_not_generic_names():
+    ids = [
+        "20210110_Borderfire_lp-s-mobo-c",
+        "20210113_Borderfire_pi-s-mobo-c",  # same name, 3 days later: same fire
+        "20210125_Borderfire_om-e-mobo-c",  # same name, 15 days later: another fire
+        "20190610_FIRE_bh-w-mobo-c",
+        "20190612_FIRE_rm-w-mobo-c",  # generic name: not linked
+        "20190612_Other_sm-n-mobo-c",  # same day as the previous one: linked
+    ]
+    group = fire_groups(ids, window_days=7)
+    assert group[ids[0]] == group[ids[1]] != group[ids[2]]
+    assert group[ids[3]] != group[ids[4]] == group[ids[5]]
+
+
+def _many_sequences(n_days=28, step_days=2):
+    """Two cameras of one site per fire, fires `step_days` apart (not linked if > 1)."""
+    sites = [f"s{i}" for i in range(12)]
+    rows = []
+    start = datetime(2020, 1, 1)
+    for i in range(n_days):
+        site = sites[i % len(sites)]
+        day = (start + timedelta(days=i * step_days)).strftime("%Y%m%d")
+        for direction in ("n", "e"):
+            name = f"{day}_FIRE_{site}-{direction}-mobo-c"
+            fire_id, camera_id = parse_sequence_name(name)
+            rows.append({"sequence_id": name, "fire_id": fire_id, "camera_id": camera_id})
+    return pd.DataFrame(rows)
+
+
+def test_held_out_viewpoints_never_appear_in_train_or_val():
+    index = _many_sequences()
+    for seed in range(10):
+        splits = make_splits(index, val_frac=0.2, test_frac=0.3, seed=seed, unseen_frac=0.5)
+        report = leakage_report(splits)
+        assert report["ok"], report
+        held_out = unseen_viewpoints(splits)
+        assert held_out
+        viewpoints = splits["camera_id"].map(camera_viewpoint)
+        assert not set(viewpoints[splits["split"] != "test"]) & held_out
+        assert report["unseen_test_sequences"] >= 0.5 * round(len(index) * 0.3) - 6
+
+
+def test_unseen_frac_zero_keeps_the_plain_fire_split():
+    splits = make_splits(_many_sequences(), val_frac=0.2, test_frac=0.3, seed=1, unseen_frac=0)
+    assert leakage_report(splits)["ok"]
+
+
+def test_invalid_unseen_frac():
+    with pytest.raises(ValueError):
+        make_splits(_many_sequences(), unseen_frac=1.5)
+
+
+def test_fire_groups_link_consecutive_days_whatever_the_name():
+    ids = [
+        "20190924_FIRE_wc-e-mobo-c",
+        "20190925_FIRE_wc-e-mobo-c",  # next day, generic name: may be the same fire
+        "20190927_FIRE_wc-e-mobo-c",  # two days later: another fire
+    ]
+    group = fire_groups(ids)
+    assert group[ids[0]] == group[ids[1]] != group[ids[2]]
+    assert len(set(fire_groups(ids, adjacent_days=0).values())) == 3
+
+
+def test_no_consecutive_days_across_splits():
+    # fires on alternating gaps of 1 and 3 days: every pair of consecutive days must stay together
+    index = pd.concat(
+        [
+            _many_sequences(14, 4),
+            _many_sequences(14, 4).assign(
+                sequence_id=lambda d: [
+                    (datetime.strptime(s[:8], "%Y%m%d") + timedelta(days=1)).strftime("%Y%m%d")
+                    + s[8:]
+                    for s in d["sequence_id"]
+                ]
+            ),
+        ],
+        ignore_index=True,
+    )
+    for seed in range(5):
+        splits = make_splits(index, val_frac=0.2, test_frac=0.3, seed=seed)
+        day = splits["sequence_id"].str[:8].map(lambda s: datetime.strptime(s, "%Y%m%d"))
+        split_of_day = dict(zip(day, splits["split"], strict=False))
+        for d, split in split_of_day.items():
+            if d + timedelta(days=1) in split_of_day:
+                assert split_of_day[d + timedelta(days=1)] == split

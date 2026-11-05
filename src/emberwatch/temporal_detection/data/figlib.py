@@ -39,6 +39,10 @@ SPLITS = ("train", "val", "test")
 
 _FRAME_NAME = re.compile(r"^(?P<ts>\d+)_(?P<offset>[+-]?\d+)\.jpe?g$", re.IGNORECASE)
 _SEQUENCE_DATE = re.compile(r"^(?P<date>\d{8})")
+_CAMERA_MODEL = re.compile(r"-(?:mobo|iqeye)(?:-[a-z])?$")
+# Known typos in FIgLib camera names (same site, same day, same fire as the right name)
+CAMERA_ALIASES = {"tdllns-mobo-c": "tdlln-s-mobo-c"}
+GENERIC_FIRE_NAMES = {"", "prescribed", "structure", "vegmgmt", "wildlanddrills"}
 # site, optional direction or sub-camera ("n", "tcs3"), model, optional colour/mono flag
 _SEQUENCE_CAMERA = re.compile(
     r"(?:^|[_-])(?P<camera>[A-Za-z0-9]+(?:-[A-Za-z0-9]+)?-(?:mobo|iqeye)(?:-[a-z])?)$"
@@ -71,7 +75,8 @@ def parse_sequence_name(name: str) -> tuple[str, str]:
     fire_id = name[: camera.start("camera")].rstrip("_-")
     if not fire_id:
         raise ValueError(f"not a FIgLib sequence folder name: {name!r}")
-    return fire_id, camera["camera"]
+    camera_id = camera["camera"]
+    return fire_id, CAMERA_ALIASES.get(camera_id, camera_id)
 
 
 def sequence_date(name: str) -> str:
@@ -80,6 +85,58 @@ def sequence_date(name: str) -> str:
     if match is None:
         raise ValueError(f"not a FIgLib sequence folder name: {name!r}")
     return match["date"]
+
+
+def camera_viewpoint(camera_id: str) -> str:
+    """Physical viewpoint of a camera: site and direction, without the camera model.
+
+    "lp-s-mobo-c", "lp-s-mobo-m" and "lp-s-iqeye" all look at the same scene -> "lp-s".
+    """
+    return _CAMERA_MODEL.sub("", camera_id)
+
+
+def fire_name(fire_id: str) -> str:
+    """Normalised fire name, without date, time, digits and the word "fire".
+
+    "20210110_Borderfire" and "20200727_Border11Fire" -> "border"; "20190610_FIRE" -> "".
+    """
+    name = _SEQUENCE_DATE.sub("", fire_id).lstrip(".0123456789_-")
+    name = re.sub(r"[^a-z]", "", name.lower()).replace("fire", "")
+    return "" if name in GENERIC_FIRE_NAMES else name
+
+
+def fire_groups(
+    sequence_ids: list[str], window_days: int = 7, adjacent_days: int = 1
+) -> dict[str, int]:
+    """Group id of each sequence. Two sequences are in the same group (same fire) when:
+
+    - they are at most `adjacent_days` apart, whatever their names: many fires are filed
+      as a generic "FIRE" and may burn over two days ("20190924_FIRE_wc-e" and
+      "20190925_FIRE_wc-e");
+    - or they have the same fire name at most `window_days` apart ("Borderfire" on 10 and
+      13 January 2021). Generic names ("FIRE", "prescribed") never link by name.
+    """
+    ids = sorted(set(sequence_ids))
+    parent = list(range(len(ids)))
+
+    def find(i: int) -> int:
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    def union(i: int, j: int) -> None:
+        parent[find(i)] = find(j)
+
+    days = [datetime.strptime(sequence_date(s), "%Y%m%d") for s in ids]
+    names = [fire_name(parse_sequence_name(s)[0]) for s in ids]
+    for i in range(len(ids)):
+        for j in range(i + 1, len(ids)):
+            gap = abs((days[j] - days[i]).days)
+            if gap <= adjacent_days or (names[i] and names[i] == names[j] and gap <= window_days):
+                union(i, j)
+    roots = {root: k for k, root in enumerate(sorted({find(i) for i in range(len(ids))}))}
+    return {s: roots[find(i)] for i, s in enumerate(ids)}
 
 
 def sequence_flags(name: str) -> dict[str, bool]:
@@ -138,56 +195,124 @@ def index_sequences(root: str | Path, exclude: set[str] | None = None) -> pd.Dat
 
 
 def make_splits(
-    index: pd.DataFrame, val_frac: float = 0.15, test_frac: float = 0.15, seed: int = 0
+    index: pd.DataFrame,
+    val_frac: float = 0.15,
+    test_frac: float = 0.15,
+    seed: int = 0,
+    unseen_frac: float = 0.5,
+    window_days: int = 7,
+    adjacent_days: int = 1,
 ) -> pd.DataFrame:
-    """Split sequences by fire event (I1 format: sequence_id, fire_id, camera_id, split).
+    """Split sequences by fire event, with held-out cameras (I1: sequence_id, fire_id,
+    camera_id, split).
 
-    Sequences are grouped by date, and a whole group goes to one split. FIgLib names the
-    same fire in several ways (other cameras, "-c" and "-m" versions, "Jimfire-0921" and
-    "Jimfire-1101"), so grouping by date is the safe way to keep a fire out of two splits.
+    1. Sequences are grouped (`fire_groups`): at most `adjacent_days` apart, or same fire
+       name within `window_days`. A whole group always goes to one split.
+    2. Whole camera viewpoints are held out: every group that contains them goes to test,
+       so they never appear in train or val, until about `unseen_frac` of the test
+       sequences come from cameras never seen in training (work package 1.8).
+    3. The remaining groups fill test, then val, then train.
     """
     if not (0 <= val_frac < 1 and 0 <= test_frac < 1 and val_frac + test_frac < 1):
         raise ValueError("val_frac and test_frac must be in [0, 1) and sum to less than 1")
+    if not 0 <= unseen_frac <= 1:
+        raise ValueError("unseen_frac must be in [0, 1]")
 
     sequences = (
         index[["sequence_id", "fire_id", "camera_id"]]
         .drop_duplicates()
         .sort_values("sequence_id", ignore_index=True)
     )
-    dates = sequences["sequence_id"].map(sequence_date)
-    groups = np.array(sorted(dates.unique()))
+    group_of = fire_groups(list(sequences["sequence_id"]), window_days, adjacent_days)
+    sequences["group"] = sequences["sequence_id"].map(group_of)
+    sequences["viewpoint"] = sequences["camera_id"].map(camera_viewpoint)
+    size = sequences["group"].value_counts().to_dict()
+    groups_of_viewpoint = sequences.groupby("viewpoint")["group"].agg(set).to_dict()
+
+    n_total = len(sequences)
+    n_test, n_val = round(n_total * test_frac), round(n_total * val_frac)
     rng = np.random.default_rng(seed)
-    rng.shuffle(groups)
+    split_of_group: dict[int, str] = {}
+    test_size = 0
 
-    n_test = round(len(groups) * test_frac)
-    n_val = round(len(groups) * val_frac)
-    split_of_group = {group: "test" for group in groups[:n_test]}
-    split_of_group |= {group: "val" for group in groups[n_test : n_test + n_val]}
-    split_of_group |= {group: "train" for group in groups[n_test + n_val :]}
+    held_out: set[str] = set()
+    viewpoints = sorted(groups_of_viewpoint)
+    rng.shuffle(viewpoints)
+    for viewpoint in viewpoints:
+        unseen = sequences["viewpoint"].isin(held_out).sum()
+        if unseen >= unseen_frac * n_test:
+            break
+        new = [g for g in groups_of_viewpoint[viewpoint] if g not in split_of_group]
+        extra = sum(size[g] for g in new)
+        if test_size + extra > n_test:
+            continue  # this camera has too many sequences to be held out
+        held_out.add(viewpoint)
+        for g in new:
+            split_of_group[g] = "test"
+        test_size += extra
 
-    sequences["split"] = dates.map(split_of_group)
+    remaining = sorted(set(sequences["group"]) - set(split_of_group))
+    rng.shuffle(remaining)
+    val_size = 0
+    for g in remaining:
+        if test_size + size[g] <= n_test:
+            split_of_group[g], test_size = "test", test_size + size[g]
+        elif val_size + size[g] <= n_val:
+            split_of_group[g], val_size = "val", val_size + size[g]
+        else:
+            split_of_group[g] = "train"
+
+    sequences["split"] = sequences["group"].map(split_of_group)
     return sequences[list(SPLIT_COLUMNS)]
 
 
-def leakage_report(splits: pd.DataFrame) -> dict[str, object]:
-    """Check that no fire and no date appears in two splits; return counts per split.
+def unseen_viewpoints(splits: pd.DataFrame) -> set[str]:
+    """Test camera viewpoints that never appear in train or val."""
+    viewpoints = splits["camera_id"].map(camera_viewpoint)
+    seen = set(viewpoints[splits["split"] != "test"])
+    return set(viewpoints[splits["split"] == "test"]) - seen
+
+
+def leakage_report(
+    splits: pd.DataFrame, window_days: int = 7, adjacent_days: int = 1
+) -> dict[str, object]:
+    """No fire, date or multi-day fire group in two splits; counts and camera overlap.
 
     The report is the "rapport de non-fuite" required by the specification (M1).
     """
     dates = splits["sequence_id"].map(sequence_date)
+    groups = splits["sequence_id"].map(
+        fire_groups(list(splits["sequence_id"]), window_days, adjacent_days)
+    )
+    viewpoints = splits["camera_id"].map(camera_viewpoint)
 
-    def leaking(keys: pd.Series) -> list[str]:
+    def leaking(keys: pd.Series) -> list:
         per_key = splits.groupby(keys)["split"].nunique()
         return sorted(per_key[per_key > 1].index)
 
     leaking_fires, leaking_dates = leaking(splits["fire_id"]), leaking(dates)
+    leaking_groups = [sorted(splits.loc[groups == g, "sequence_id"]) for g in leaking(groups)]
+    train_viewpoints = set(viewpoints[splits["split"] == "train"])
+    unseen = unseen_viewpoints(splits)
+    camera_overlap = {}
+    for split in ("val", "test"):
+        part = splits["split"] == split
+        camera_overlap[split] = {
+            "viewpoints": int(viewpoints[part].nunique()),
+            "viewpoints_in_train": len(set(viewpoints[part]) & train_viewpoints),
+            "sequences_from_new_viewpoints": int((part & ~viewpoints.isin(train_viewpoints)).sum()),
+        }
     return {
-        "ok": not leaking_fires and not leaking_dates,
+        "ok": not leaking_fires and not leaking_dates and not leaking_groups,
         "leaking_fires": leaking_fires,
         "leaking_dates": leaking_dates,
+        "leaking_groups": leaking_groups,
         "fires": splits.groupby("split")["fire_id"].nunique().to_dict(),
         "sequences": splits["split"].value_counts().to_dict(),
         "cameras": splits.groupby("split")["camera_id"].nunique().to_dict(),
+        "camera_overlap": camera_overlap,
+        "unseen_viewpoints": sorted(unseen),
+        "unseen_test_sequences": int(((splits["split"] == "test") & viewpoints.isin(unseen)).sum()),
     }
 
 
