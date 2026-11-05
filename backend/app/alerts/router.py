@@ -12,6 +12,7 @@ from backend.app.alerts.service import (
     Decision,
     get_alert_service,
 )
+from backend.app.alerts.ws import broadcaster
 from emberwatch.common.contracts import Alert, AlertStatus
 
 router = APIRouter(tags=["alerts"])
@@ -35,7 +36,7 @@ def get_alert(alert_id: UUID, service: AlertService = Depends(get_alert_service)
 
 
 @router.post("/alerts/{alert_id}/decision", response_model=Alert)
-def decide_alert(
+async def decide_alert(
     alert_id: UUID, decision: Decision, service: AlertService = Depends(get_alert_service)
 ) -> Alert:
     try:
@@ -44,13 +45,14 @@ def decide_alert(
         raise HTTPException(status_code=409, detail="alert already decided") from None
     if alert is None:
         raise HTTPException(status_code=404, detail="alert not found")
+    await broadcaster.broadcast(alert)
     return alert
 
 
 @router.websocket("/ws/alerts")
 async def alerts_ws(websocket: WebSocket) -> None:
-    """Send current pending alerts on connect, then keep the connection open."""
-    await websocket.accept()
+    """Send current pending alerts on connect, then push every change."""
+    await broadcaster.connect(websocket)
     service = get_alert_service()
     for alert in service.list(status=AlertStatus.PENDING_CONFIRMATION):
         await websocket.send_text(alert.model_dump_json())
@@ -58,4 +60,4 @@ async def alerts_ws(websocket: WebSocket) -> None:
         while True:
             await websocket.receive_text()
     except WebSocketDisconnect:
-        pass
+        broadcaster.disconnect(websocket)
