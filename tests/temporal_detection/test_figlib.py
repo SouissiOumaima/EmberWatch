@@ -185,3 +185,68 @@ def test_tile_content_is_copied_from_the_frame():
 def test_tiling_rejects_bad_inputs(shape, overlap):
     with pytest.raises(ValueError):
         tile_frame(np.zeros(shape), tile_size=224, overlap=overlap)
+
+
+# --- preprocessing (needs OpenCV: skipped when it is not installed, as in the CI) ---
+
+
+@pytest.mark.parametrize("shape", [(1536, 2048, 3), (2048, 3072, 3)])
+def test_preprocess_gives_smokeynet_size(shape):
+    pytest.importorskip("cv2")
+    from emberwatch.temporal_detection.data.figlib import preprocess_frame
+
+    out = preprocess_frame(np.zeros(shape, dtype=np.uint8))
+    assert out.shape == (1040, 1856, 3)
+
+
+def test_preprocess_removes_the_sky_rows():
+    pytest.importorskip("cv2")
+    from emberwatch.temporal_detection.data.figlib import preprocess_frame
+
+    frame = np.zeros((1392, 1856, 3), dtype=np.uint8)
+    frame[:352] = 255  # white sky band, exactly the rows that must go
+    out = preprocess_frame(frame)
+    assert out.max() == 0
+
+
+def test_preprocessed_frame_is_returned_unchanged():
+    pytest.importorskip("cv2")
+    from emberwatch.temporal_detection.data.figlib import preprocess_frame
+
+    frame = np.random.default_rng(0).integers(0, 255, (1040, 1856, 3), dtype=np.uint8)
+    assert preprocess_frame(frame) is frame
+
+
+def test_jpeg_round_trip_and_load_frame(tmp_path):
+    pytest.importorskip("cv2")
+    from emberwatch.temporal_detection.data.figlib import (
+        decode_frame,
+        encode_frame,
+        load_frame,
+        preprocess_jpeg,
+    )
+
+    rng = np.random.default_rng(0)
+    frame = rng.integers(0, 255, (1536, 2048, 3), dtype=np.uint8)
+    frame[:, :, 0] = 200  # strong red channel: checks the RGB/BGR order
+    raw = encode_frame(frame, quality=95)
+    assert decode_frame(raw).shape == (1536, 2048, 3)
+    assert abs(decode_frame(raw)[..., 0].mean() - 200) < 5
+
+    small = preprocess_jpeg(raw)
+    assert decode_frame(small).shape == (1040, 1856, 3)
+    assert len(small) < len(raw)
+
+    path = tmp_path / "dossier é" / "1465065308_-02400.jpg"  # non-ASCII path, as on Windows
+    path.parent.mkdir()
+    path.write_bytes(raw)
+    assert load_frame(path).shape == (1040, 1856, 3)
+
+
+def test_preprocess_rejects_bad_inputs():
+    from emberwatch.temporal_detection.data.figlib import preprocess_frame
+
+    with pytest.raises(ValueError):
+        preprocess_frame(np.zeros((100, 100)))
+    with pytest.raises(ValueError):
+        preprocess_frame(np.zeros((100, 100, 3)), crop_top=2000)

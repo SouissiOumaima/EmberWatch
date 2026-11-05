@@ -6,6 +6,7 @@ import tarfile
 import threading
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -15,10 +16,21 @@ SEQUENCES = ["20160604_FIRE_rm-n-mobo-c", "20190610_Pauma_bh-w-mobo-c"]
 OFFSETS = [-60, 0, 60]
 
 
+def _frame_bytes():
+    """A real small JPEG when OpenCV is installed (needed by --preprocess), else dummy bytes."""
+    try:
+        import cv2
+    except ModuleNotFoundError:
+        return b"jpg"
+    ok, buffer = cv2.imencode(".jpg", np.full((300, 400, 3), 128, dtype=np.uint8))
+    return buffer.tobytes()
+
+
 def _write_frames(folder, start=1465065308):
     folder.mkdir(parents=True)
+    data = _frame_bytes()
     for offset in OFFSETS:
-        (folder / f"{start + offset}_{offset:+06d}.jpg").write_bytes(b"jpg")
+        (folder / f"{start + offset}_{offset:+06d}.jpg").write_bytes(data)
 
 
 def _write_index(folder, entries):
@@ -111,3 +123,43 @@ def test_rejects_archive_escaping_the_folder(tmp_path):
     with pytest.raises(ValueError):
         download_figlib._safe_extract(archive, tmp_path / "dest")
     assert not (tmp_path / "outside.jpg").exists()
+
+
+def test_splits_option_keeps_only_listed_sequences(server, tmp_path):
+    splits = tmp_path / "splits.csv"
+    pd.DataFrame(
+        {
+            "sequence_id": [SEQUENCES[1]],
+            "fire_id": ["20190610_Pauma"],
+            "camera_id": ["bh-w-mobo-c"],
+            "split": ["train"],
+        }
+    ).to_csv(splits, index=False)
+    out = tmp_path / "figlib"
+    args = ["--index-url", f"{server}/data/index.html", "--out", str(out), "--splits", str(splits)]
+    assert download_figlib.main(args) == 0
+    assert [p.name for p in out.iterdir() if p.is_dir()] == [SEQUENCES[1]]
+
+
+@pytest.mark.parametrize("page", ["tar/", "data/index.html"])
+def test_preprocess_option_stores_model_ready_frames(server, tmp_path, page):
+    pytest.importorskip("cv2")
+    from emberwatch.temporal_detection.data.figlib import decode_frame
+
+    out = tmp_path / "figlib"
+    args = ["--index-url", f"{server}/{page}", "--out", str(out), "--preprocess", "--workers", "4"]
+    assert download_figlib.main(args) == 0
+    frames = sorted((out / SEQUENCES[0]).glob("*.jpg"))
+    assert len(frames) == len(OFFSETS)
+    assert decode_frame(frames[0].read_bytes()).shape == (1040, 1856, 3)
+    assert not list(out.rglob("*.part"))
+
+
+def test_folder_download_resumes(server, tmp_path):
+    out = tmp_path / "figlib"
+    url = f"{server}/data/index.html"
+    assert download_figlib.main(["--index-url", url, "--out", str(out), "--limit", "1"]) == 0
+    first = sorted((out / SEQUENCES[0]).glob("*.jpg"))
+    first[0].unlink()  # simulate an interrupted sequence
+    assert download_figlib.main(["--index-url", url, "--out", str(out), "--limit", "1"]) == 0
+    assert sorted((out / SEQUENCES[0]).glob("*.jpg")) == first

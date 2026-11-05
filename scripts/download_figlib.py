@@ -15,25 +15,38 @@ Examples:
     python scripts/download_figlib.py --index-url <URL> --dry-run
     python scripts/download_figlib.py --index-url <URL> --limit 10
     python scripts/download_figlib.py --index-url <URL> --only 20160604_FIRE_rm-n-mobo-c
+    python scripts/download_figlib.py --index-url <URL> --splits contracts/figlib_splits.csv \
+        --preprocess --workers 8
+
+With --preprocess, every frame is resized and cropped on arrival (1040 x 1856, as the model
+uses it) and the original is not kept: about 3 times less disk space.
 """
 
 from __future__ import annotations
 
 import argparse
+import functools
 import shutil
 import sys
 import tarfile
 import tempfile
+import time
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.parse import unquote, urljoin, urlparse
 from urllib.request import Request, urlopen
 
 from emberwatch.temporal_detection.data.figlib import (
+    CROP_TOP,
+    RESIZE,
     index_sequences,
+    load_splits,
     parse_frame_name,
     parse_sequence_name,
+    preprocess_jpeg,
     sequence_date,
     sequence_flags,
 )
@@ -154,6 +167,30 @@ def _download_file(url: str, dest: Path) -> None:
     partial.replace(dest)
 
 
+def _fetch(url: str, attempts: int = 3) -> bytes:
+    """Download a small file in memory, retrying on network errors and server errors."""
+    for attempt in range(1, attempts + 1):
+        try:
+            with _open(url) as response:
+                return response.read()
+        except HTTPError as error:
+            if error.code < 500 or attempt == attempts:
+                raise
+        except (URLError, TimeoutError, ConnectionError):
+            if attempt == attempts:
+                raise
+        time.sleep(2 ** (attempt - 1))
+    raise AssertionError("unreachable")
+
+
+def _write_atomic(data: bytes, dest: Path) -> None:
+    """Write through a .part file, so an interrupted run never leaves a truncated frame."""
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    partial = dest.with_suffix(dest.suffix + ".part")
+    partial.write_bytes(data)
+    partial.replace(dest)
+
+
 def _safe_extract(archive: Path, dest: Path) -> None:
     """Extract regular files and folders only, refusing paths that leave `dest`."""
     dest = dest.resolve()
@@ -181,7 +218,11 @@ def _frames_folder(root: Path) -> Path | None:
     return None
 
 
-def download_archive(url: str, sequence_id: str, out: Path) -> None:
+Transform = Callable[[bytes], bytes] | None
+
+
+def download_archive(url: str, sequence_id: str, out: Path, transform: Transform = None) -> int:
+    """Download and extract one archive; return the number of frames stored."""
     with tempfile.TemporaryDirectory(dir=out, prefix=".tmp-") as tmp:
         tmp_dir = Path(tmp)
         archive = tmp_dir / _entry_name(url)
@@ -191,18 +232,50 @@ def download_archive(url: str, sequence_id: str, out: Path) -> None:
         frames = _frames_folder(extracted)
         if frames is None:
             raise RuntimeError(f"no FIgLib frames found in {url}")
+        frame_files = [p for p in frames.iterdir() if parse_frame_name(p.name)]
+        if transform is not None:
+            for path in frame_files:
+                _write_atomic(transform(path.read_bytes()), path)
         target = out / sequence_id
         if target.exists():  # leftover of an interrupted run, without frames
             shutil.rmtree(target)
         shutil.move(str(frames), target)
+    return len(frame_files)
 
 
-def download_folder(url: str, sequence_id: str, out: Path) -> None:
+def download_folder(
+    url: str,
+    sequence_id: str,
+    out: Path,
+    transform: Transform = None,
+    workers: int = 8,
+    progress: Callable[[int, int], None] | None = None,
+) -> int:
+    """Download the frames of one sequence folder in parallel; return the number of frames.
+
+    Frames already on disk are skipped, so an interrupted sequence resumes where it stopped.
+    """
     target = out / sequence_id
-    for frame_url in list_links(url):
-        name = _entry_name(frame_url)
-        if parse_frame_name(name) and not (target / name).exists():
-            _download_file(frame_url, target / name)
+    names = sorted({_entry_name(u): u for u in list_links(url)}.items())
+    frames = [(name, frame_url) for name, frame_url in names if parse_frame_name(name)]
+    todo = [(name, frame_url) for name, frame_url in frames if not (target / name).exists()]
+
+    def fetch_one(item: tuple[str, str]) -> None:
+        name, frame_url = item
+        data = _fetch(frame_url)
+        _write_atomic(transform(data) if transform else data, target / name)
+
+    done = len(frames) - len(todo)
+    if progress:
+        progress(done, len(frames))
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
+        futures = [pool.submit(fetch_one, item) for item in todo]
+        for future in as_completed(futures):
+            future.result()  # re-raise the first error
+            done += 1
+            if progress:
+                progress(done, len(frames))
+    return len(frames)
 
 
 def write_sequence_index(out: Path) -> Path:
@@ -226,11 +299,28 @@ def main(argv: list[str] | None = None) -> int:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument("--index-url", default=FIGLIB_URL, help="HPWREN directory index URL.")
-    parser.add_argument("--out", type=Path, default=Path("data/raw/figlib"))
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=None,
+        help="Output folder (default: data/raw/figlib, or data/interim/figlib_1040x1856 "
+        "with --preprocess).",
+    )
     parser.add_argument("--limit", type=int, default=None, help="Only the first N sequences.")
     parser.add_argument("--only", nargs="+", default=None, help="Sequence ids to download.")
+    parser.add_argument("--splits", type=Path, help="Only the sequences of this I1 splits file.")
+    parser.add_argument(
+        "--preprocess",
+        action="store_true",
+        help=f"Resize to {RESIZE[0]}x{RESIZE[1]} and remove {CROP_TOP} sky rows on arrival; "
+        "the original frames are not kept.",
+    )
+    parser.add_argument("--jpeg-quality", type=int, default=90)
+    parser.add_argument("--workers", type=int, default=8, help="Parallel downloads.")
     parser.add_argument("--dry-run", action="store_true", help="List sequences only.")
     args = parser.parse_args(argv)
+    if args.out is None:
+        args.out = Path("data/interim/figlib_1040x1856" if args.preprocess else "data/raw/figlib")
 
     sequences = find_sequences(args.index_url)
     if not sequences:
@@ -245,6 +335,12 @@ def main(argv: list[str] | None = None) -> int:
         if missing:
             print(f"Not in the index: {', '.join(missing)}", file=sys.stderr)
         sequences = {k: v for k, v in sequences.items() if k in set(args.only)}
+    if args.splits:
+        wanted = set(load_splits(args.splits)["sequence_id"])
+        missing = sorted(wanted - set(sequences))
+        if missing:
+            print(f"{len(missing)} sequence(s) of the splits not in the index", file=sys.stderr)
+        sequences = {k: v for k, v in sequences.items() if k in wanted}
     if args.limit is not None:
         sequences = dict(list(sequences.items())[: args.limit])
 
@@ -254,21 +350,42 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{len(sequences)} sequence(s)")
         return 0
 
+    transform = None
+    if args.preprocess:
+        try:  # fail now rather than after the first download
+            import cv2  # noqa: F401
+        except ModuleNotFoundError:
+            print(
+                "--preprocess needs OpenCV: pip install -r requirements/temporal_detection.txt",
+                file=sys.stderr,
+            )
+            return 1
+        transform = functools.partial(preprocess_jpeg, quality=args.jpeg_quality)
+
     args.out.mkdir(parents=True, exist_ok=True)
     failed = []
+    start = time.monotonic()
     for i, (sequence_id, url) in enumerate(sequences.items(), start=1):
         prefix = f"[{i}/{len(sequences)}] {sequence_id}"
         if _has_frames(args.out / sequence_id) and url.endswith(ARCHIVE_SUFFIXES):
             print(f"{prefix}: already downloaded")
             continue
-        print(f"{prefix}: downloading", flush=True)
+
+        def progress(done: int, total: int, prefix: str = prefix) -> None:
+            print(f"\r{prefix}: {done}/{total} images", end="", flush=True)
+
         try:
             if url.endswith(ARCHIVE_SUFFIXES):
-                download_archive(url, sequence_id, args.out)
+                print(f"{prefix}: downloading archive", end="", flush=True)
+                n_frames = download_archive(url, sequence_id, args.out, transform)
             else:
-                download_folder(url, sequence_id, args.out)
+                n_frames = download_folder(
+                    url, sequence_id, args.out, transform, args.workers, progress
+                )
+            elapsed = time.monotonic() - start
+            print(f"\r{prefix}: {n_frames} images ok ({elapsed / 60:.1f} min in total)")
         except Exception as error:  # keep going: one broken sequence must not stop the rest
-            print(f"{prefix}: FAILED ({error})", file=sys.stderr)
+            print(f"\n{prefix}: FAILED ({error})", file=sys.stderr)
             failed.append(sequence_id)
 
     index_path = write_sequence_index(args.out)

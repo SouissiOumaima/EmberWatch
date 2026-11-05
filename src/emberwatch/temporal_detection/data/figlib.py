@@ -200,6 +200,77 @@ def load_splits(path: str | Path) -> pd.DataFrame:
     return df
 
 
+RESIZE = (1392, 1856)  # (height, width), as in SmokeyNet
+CROP_TOP = 352  # rows of sky removed after the resize -> 1040 x 1856 frames
+
+
+def _cv2():
+    try:
+        import cv2
+    except ModuleNotFoundError as error:  # heavy dependency, only needed for images
+        raise ModuleNotFoundError(
+            "OpenCV is required: pip install -r requirements/temporal_detection.txt"
+        ) from error
+    return cv2
+
+
+def preprocess_frame(
+    frame: np.ndarray, resize: tuple[int, int] = RESIZE, crop_top: int = CROP_TOP
+) -> np.ndarray:
+    """Resize a H x W x C frame to `resize` (height, width), then remove `crop_top` sky rows.
+
+    Frames already at the output size are returned unchanged, so raw and preprocessed
+    folders can be read the same way.
+    """
+    if frame.ndim != 3:
+        raise ValueError(f"expected a H x W x C frame, got shape {frame.shape}")
+    height, width = resize
+    if not 0 <= crop_top < height:
+        raise ValueError("crop_top must be in [0, height)")
+    if frame.shape[:2] == (height - crop_top, width):
+        return frame
+    cv2 = _cv2()
+    resized = cv2.resize(frame, (width, height), interpolation=cv2.INTER_AREA)
+    return resized[crop_top:]
+
+
+def decode_frame(data: bytes) -> np.ndarray:
+    """Decode JPEG bytes into an RGB H x W x 3 array."""
+    cv2 = _cv2()
+    image = cv2.imdecode(np.frombuffer(data, dtype=np.uint8), cv2.IMREAD_COLOR)
+    if image is None:
+        raise ValueError("not a readable image")
+    return cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+
+
+def encode_frame(frame: np.ndarray, quality: int = 90) -> bytes:
+    """Encode an RGB frame as JPEG bytes."""
+    cv2 = _cv2()
+    ok, buffer = cv2.imencode(
+        ".jpg", cv2.cvtColor(frame, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, quality]
+    )
+    if not ok:
+        raise ValueError("JPEG encoding failed")
+    return buffer.tobytes()
+
+
+def load_frame(
+    path: str | Path, resize: tuple[int, int] = RESIZE, crop_top: int = CROP_TOP
+) -> np.ndarray:
+    """Read a frame file (raw or already preprocessed) as a preprocessed RGB array."""
+    # np.fromfile + imdecode also works with non-ASCII Windows paths, unlike cv2.imread
+    return preprocess_frame(
+        decode_frame(np.fromfile(path, dtype=np.uint8).tobytes()), resize, crop_top
+    )
+
+
+def preprocess_jpeg(
+    data: bytes, resize: tuple[int, int] = RESIZE, crop_top: int = CROP_TOP, quality: int = 90
+) -> bytes:
+    """Raw JPEG bytes -> preprocessed JPEG bytes (used while downloading)."""
+    return encode_frame(preprocess_frame(decode_frame(data), resize, crop_top), quality)
+
+
 def _tile_starts(length: int, tile_size: int, stride: int) -> list[int]:
     starts = list(range(0, length - tile_size + 1, stride))
     if starts[-1] + tile_size < length:
