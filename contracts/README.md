@@ -26,7 +26,7 @@ forecasting). Everything else stays inside one scope.
 
 | ID | Interface | Producer → consumer | Frozen | Until then (mock) |
 |---|---|---|---|---|
-| I1 | 1 Hadil → 2 Wiem | week 2 | `figlib_splits.csv` | FIgLib split, columns `sequence_id,fire_id,camera_id,split` (`train`, `val`, `test`). Sequences of one fire are grouped (at most 1 day apart, same fire name within 7 days, or same camera viewpoint within 3 days) and a group never spans two splits. Some camera viewpoints (site + direction) are held out for test only: this unseen-camera subset is listed in `docs/figlib_splits_report.md` and returned by `unseen_viewpoints()` (`emberwatch.temporal_detection.data.figlib`). Monochrome, night and empty sequences are left out. Built by `scripts/temporal_detection/make_figlib_splits.py` |
+| I1 | `figlib_splits.csv` | 1 Hadil → 2 Wiem | end of week 2 | `figlib_splits.example.csv` gives the format |
 | I2 | `emberwatch.geolocation.locate(box: Box, camera: CameraMeta) -> Location` | 3 Oumaima → 1 Hadil (worker) | signature frozen week 2, implementation week 6 | stub returning the camera position with a large uncertainty |
 | I3 | `openapi.yaml` (alerts REST + `/ws/alerts`) | 2 Wiem → 1 Hadil (worker) and frontend | end of week 2 | worker writes its alerts as JSON; frontend runs on `frontend/src/mocks/alerts.json` |
 | I4 | `frame_predictions.csv` (YOLO + persistence scores on the FIgLib test split) and detector weights | 2 Wiem → 1 Hadil | week 4 | `m3_predictions.example.csv` gives the format; M3 is first compared to its own single-frame baseline |
