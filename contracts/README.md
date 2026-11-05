@@ -27,7 +27,7 @@ forecasting). Everything else stays inside one scope.
 | ID | Interface | Producer → consumer | Frozen | Until then (mock) |
 |---|---|---|---|---|
 | I1 | `figlib_splits.csv` | 1 Hadil → 2 Wiem | end of week 2 | `figlib_splits.example.csv` gives the format |
-| I2 | `emberwatch.geolocation.locate(box, camera) -> Location` | 3 Oumaima → 1 Hadil (worker) | signature week 2, implementation week 6 | stub returning the camera position with a large uncertainty |
+| I2 | `emberwatch.geolocation.locate(box: Box, camera: CameraMeta) -> Location` | 3 Oumaima → 1 Hadil (worker) | signature frozen week 2, implementation week 6 | stub returning the camera position with a large uncertainty |
 | I3 | `openapi.yaml` (alerts REST + `/ws/alerts`) | 2 Wiem → 1 Hadil (worker) and frontend | end of week 2 | worker writes its alerts as JSON; frontend runs on `frontend/src/mocks/alerts.json` |
 | I4 | `frame_predictions.csv` (YOLO + persistence scores on the FIgLib test split) and detector weights | 2 Wiem → 1 Hadil | week 4 | `m3_predictions.example.csv` gives the format; M3 is first compared to its own single-frame baseline |
 | I5 | camera metadata (`CameraMeta`, `src/emberwatch/geolocation/cameras.json`) | 3 Oumaima → 1 Hadil and 2 Wiem | end of week 2 | none: real values, one entry per FIgLib `camera_id` |
@@ -45,7 +45,13 @@ which also writes the no-leakage report. Member 2 only reads it to evaluate M2 o
 
 Plain Python function, no service in between. Input: a `Box` (`[x1, y1, x2, y2]` in original
 pixels) and a `CameraMeta` (`examples/camera.json`). Output: a `Location` in WGS84 with
-`uncertainty_m` and `method` (`examples/location.json`). Only the body changes after week 2.
+`uncertainty_m` and `method` (`examples/location.json`). Only the body changes after week 2;
+`tests/geolocation/test_locate.py` fails if the signature does.
+
+Until week 6 `locate()` is a stub: it returns the camera position with `method` `CAMERA_POSITION`
+and `uncertainty_m` of 10 km, doubled when `camera.orientation_uncertain` is true. The final
+version replaces it with the ray / DEM intersection. `pixel_to_bearing` and `pixel_to_elevation`
+in `emberwatch.geolocation` give the viewing angles of a pixel from the `CameraMeta` values.
 
 ### I3: alerts API
 
