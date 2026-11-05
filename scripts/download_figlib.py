@@ -8,7 +8,8 @@ Source: https://www.hpwren.ucsd.edu/FIgLib/ . The script reads an HPWREN directo
 
 Each sequence ends up in <out>/<sequence_id>/. Sequences already downloaded are skipped, so
 the script can be stopped and run again. At the end it writes <out>/index.csv with one row
-per sequence (sequence_id, fire_id, camera_id, n_frames, n_smoke_frames).
+per sequence (sequence_id, fire_id, camera_id, n_frames, n_smoke_frames, date, monochrome,
+night).
 
 Examples:
     python scripts/download_figlib.py --index-url <URL> --dry-run
@@ -32,10 +33,13 @@ from emberwatch.temporal_detection.data.figlib import (
     index_sequences,
     parse_frame_name,
     parse_sequence_name,
+    sequence_date,
+    sequence_flags,
 )
 
 FIGLIB_URL = "https://www.hpwren.ucsd.edu/FIgLib/HPWREN-FIgLib-Data/"
 ARCHIVE_SUFFIXES = (".tgz", ".tar.gz", ".tar")
+INDEX_PAGES = ("index.html", "index.htm")
 USER_AGENT = "EmberWatch-FIgLib-downloader/0.1"
 CHUNK = 1 << 20
 
@@ -56,17 +60,30 @@ def _open(url: str, timeout: float = 60):
     return urlopen(Request(url, headers={"User-Agent": USER_AGENT}), timeout=timeout)
 
 
+def _directory_url(url: str) -> str:
+    """Folder of an index page: ".../data/index.html" and ".../data/" both give ".../data/"."""
+    for page in INDEX_PAGES:
+        if url.endswith("/" + page):
+            return url[: -len(page)]
+    return url if url.endswith("/") else url + "/"
+
+
 def list_links(index_url: str) -> list[str]:
-    """Absolute URLs of the entries of a directory index (no parent, no sort links)."""
+    """Absolute URLs of the entries of a directory index (no parent, no sort links).
+
+    Links to a sub-folder's index page ("seq/index.html") are returned as the folder ("seq/").
+    """
     with _open(index_url) as response:
         parser = _LinkParser()
         parser.feed(response.read().decode("utf-8", errors="replace"))
-    base = index_url if index_url.endswith("/") else index_url + "/"
+    base = _directory_url(index_url)
     links = []
     for href in parser.links:
         if href.startswith(("?", "#", "mailto:")):
             continue
         url = urljoin(base, href)
+        if any(url.endswith("/" + page) for page in INDEX_PAGES):
+            url = _directory_url(url)
         if url.startswith(base) and url != base:
             links.append(url)
     return sorted(set(links))
@@ -174,8 +191,12 @@ def write_sequence_index(out: Path) -> Path:
     summary = (
         frames.groupby(["sequence_id", "fire_id", "camera_id"], as_index=False)
         .agg(n_frames=("label", "size"), n_smoke_frames=("label", "sum"))
-        .sort_values("sequence_id")
+        .sort_values("sequence_id", ignore_index=True)
     )
+    summary["date"] = summary["sequence_id"].map(sequence_date)
+    flags = summary["sequence_id"].map(sequence_flags)
+    summary["monochrome"] = flags.map(lambda f: f["monochrome"])
+    summary["night"] = flags.map(lambda f: f["night"])
     path = out / "index.csv"
     summary.to_csv(path, index=False)
     return path
@@ -195,6 +216,10 @@ def main(argv: list[str] | None = None) -> int:
     sequences = find_sequences(args.index_url)
     if not sequences:
         print(f"No FIgLib sequence found at {args.index_url}", file=sys.stderr)
+        links = list_links(args.index_url)
+        print(f"{len(links)} link(s) on the page, for example:", file=sys.stderr)
+        for url in links[:15]:
+            print(f"  {url}", file=sys.stderr)
         return 1
     if args.only:
         missing = sorted(set(args.only) - set(sequences))

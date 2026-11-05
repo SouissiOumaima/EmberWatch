@@ -40,7 +40,8 @@ def server(tmp_path):
             tar.add(data_dir / name, arcname=name)
     (tar_dir / "README.txt").write_text("not a sequence")
     _write_index(tar_dir, [f"{n}.tgz" for n in SEQUENCES] + ["README.txt"])
-    _write_index(data_dir, [f"{n}/" for n in SEQUENCES] + ["labels/"])
+    # Like the HPWREN CDN, the folder index links to each sequence's own index.html page.
+    _write_index(data_dir, [f"{n}/index.html" for n in SEQUENCES] + ["labels/"])
 
     handler = functools.partial(SimpleHTTPRequestHandler, directory=str(site))
     handler.log_message = lambda *args: None
@@ -57,10 +58,10 @@ def test_finds_only_sequences(server):
     assert all(url.endswith(".tgz") for url in found.values())
 
 
-@pytest.mark.parametrize("layout", ["tar", "data"])
-def test_downloads_both_layouts_and_writes_index(server, tmp_path, layout):
+@pytest.mark.parametrize("page", ["tar/", "tar/index.html", "data/", "data/index.html"])
+def test_downloads_both_layouts_and_writes_index(server, tmp_path, page):
     out = tmp_path / "figlib"
-    code = download_figlib.main(["--index-url", f"{server}/{layout}/", "--out", str(out)])
+    code = download_figlib.main(["--index-url", f"{server}/{page}", "--out", str(out)])
     assert code == 0
     for name in SEQUENCES:
         assert len(list((out / name).glob("*.jpg"))) == len(OFFSETS)

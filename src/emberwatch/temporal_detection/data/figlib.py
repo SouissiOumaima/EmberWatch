@@ -2,8 +2,13 @@
 
 Layout of a FIgLib download (one folder per sequence):
 
-    <root>/<YYYYMMDD>_<fire name>_<camera>/<unix timestamp>_<offset>.jpg
+    <root>/<sequence id>/<unix timestamp>_<offset>.jpg
     e.g. 20160604_FIRE_rm-n-mobo-c/1465065308_-02400.jpg
+
+Sequence ids start with the date and end with the camera, with "_" or "-" in between:
+    20160604_FIRE_rm-n-mobo-c, 20200906-BobcatFire-wilson-e-mobo-c,
+    20230718.131911-FIRE-bh-w-mobo-c, 20250123_GilmanFire_tdllns-mobo-c.
+Cameras ending in "-m" are the monochrome version of the "-c" (colour) camera.
 
 The offset is in seconds relative to the first frame where smoke is visible:
 negative before, zero on that frame, positive after. A frame is labelled smoke
@@ -33,6 +38,11 @@ INDEX_COLUMNS = (
 SPLITS = ("train", "val", "test")
 
 _FRAME_NAME = re.compile(r"^(?P<ts>\d+)_(?P<offset>[+-]?\d+)\.jpe?g$", re.IGNORECASE)
+_SEQUENCE_DATE = re.compile(r"^(?P<date>\d{8})")
+# site, optional direction or sub-camera ("n", "tcs3"), model, optional colour/mono flag
+_SEQUENCE_CAMERA = re.compile(
+    r"(?:^|[_-])(?P<camera>[A-Za-z0-9]+(?:-[A-Za-z0-9]+)?-(?:mobo|iqeye)(?:-[a-z])?)$"
+)
 
 
 @dataclass(frozen=True)
@@ -52,13 +62,30 @@ class FrameRecord:
 def parse_sequence_name(name: str) -> tuple[str, str]:
     """Split a sequence folder name into (fire_id, camera_id).
 
-    "20160604_FIRE_rm-n-mobo-c" -> ("20160604_FIRE", "rm-n-mobo-c")
+    "20160604_FIRE_rm-n-mobo-c"            -> ("20160604_FIRE", "rm-n-mobo-c")
+    "20200906-BobcatFire-wilson-e-mobo-c"  -> ("20200906-BobcatFire", "wilson-e-mobo-c")
     """
-    parts = name.split("_", 2)
-    if len(parts) != 3 or not (parts[0].isdigit() and len(parts[0]) == 8):
+    camera = _SEQUENCE_CAMERA.search(name)
+    if _SEQUENCE_DATE.match(name) is None or camera is None:
         raise ValueError(f"not a FIgLib sequence folder name: {name!r}")
-    date, fire, camera = parts
-    return f"{date}_{fire}", camera
+    fire_id = name[: camera.start("camera")].rstrip("_-")
+    if not fire_id:
+        raise ValueError(f"not a FIgLib sequence folder name: {name!r}")
+    return fire_id, camera["camera"]
+
+
+def sequence_date(name: str) -> str:
+    """Date (YYYYMMDD) of a sequence, used to group sequences of the same fire."""
+    match = _SEQUENCE_DATE.match(name)
+    if match is None:
+        raise ValueError(f"not a FIgLib sequence folder name: {name!r}")
+    return match["date"]
+
+
+def sequence_flags(name: str) -> dict[str, bool]:
+    """Sequences the SmokeyNet paper left out: monochrome cameras and night-time fires."""
+    _, camera = parse_sequence_name(name)
+    return {"monochrome": camera.endswith("-m"), "night": "night" in name.lower()}
 
 
 def parse_frame_name(name: str) -> tuple[datetime, int] | None:
@@ -115,8 +142,9 @@ def make_splits(
 ) -> pd.DataFrame:
     """Split sequences by fire event (I1 format: sequence_id, fire_id, camera_id, split).
 
-    All sequences of a fire (one per camera) go to the same split, so no fire is seen
-    both in training and in evaluation.
+    Sequences are grouped by date, and a whole group goes to one split. FIgLib names the
+    same fire in several ways (other cameras, "-c" and "-m" versions, "Jimfire-0921" and
+    "Jimfire-1101"), so grouping by date is the safe way to keep a fire out of two splits.
     """
     if not (0 <= val_frac < 1 and 0 <= test_frac < 1 and val_frac + test_frac < 1):
         raise ValueError("val_frac and test_frac must be in [0, 1) and sum to less than 1")
@@ -126,30 +154,37 @@ def make_splits(
         .drop_duplicates()
         .sort_values("sequence_id", ignore_index=True)
     )
-    fires = np.array(sorted(sequences["fire_id"].unique()))
+    dates = sequences["sequence_id"].map(sequence_date)
+    groups = np.array(sorted(dates.unique()))
     rng = np.random.default_rng(seed)
-    rng.shuffle(fires)
+    rng.shuffle(groups)
 
-    n_test = round(len(fires) * test_frac)
-    n_val = round(len(fires) * val_frac)
-    split_of_fire = {fire: "test" for fire in fires[:n_test]}
-    split_of_fire |= {fire: "val" for fire in fires[n_test : n_test + n_val]}
-    split_of_fire |= {fire: "train" for fire in fires[n_test + n_val :]}
+    n_test = round(len(groups) * test_frac)
+    n_val = round(len(groups) * val_frac)
+    split_of_group = {group: "test" for group in groups[:n_test]}
+    split_of_group |= {group: "val" for group in groups[n_test : n_test + n_val]}
+    split_of_group |= {group: "train" for group in groups[n_test + n_val :]}
 
-    sequences["split"] = sequences["fire_id"].map(split_of_fire)
+    sequences["split"] = dates.map(split_of_group)
     return sequences[list(SPLIT_COLUMNS)]
 
 
 def leakage_report(splits: pd.DataFrame) -> dict[str, object]:
-    """Check that no fire appears in two splits; return counts per split.
+    """Check that no fire and no date appears in two splits; return counts per split.
 
     The report is the "rapport de non-fuite" required by the specification (M1).
     """
-    splits_per_fire = splits.groupby("fire_id")["split"].nunique()
-    leaking = sorted(splits_per_fire[splits_per_fire > 1].index)
+    dates = splits["sequence_id"].map(sequence_date)
+
+    def leaking(keys: pd.Series) -> list[str]:
+        per_key = splits.groupby(keys)["split"].nunique()
+        return sorted(per_key[per_key > 1].index)
+
+    leaking_fires, leaking_dates = leaking(splits["fire_id"]), leaking(dates)
     return {
-        "ok": not leaking,
-        "leaking_fires": leaking,
+        "ok": not leaking_fires and not leaking_dates,
+        "leaking_fires": leaking_fires,
+        "leaking_dates": leaking_dates,
         "fires": splits.groupby("split")["fire_id"].nunique().to_dict(),
         "sequences": splits["split"].value_counts().to_dict(),
         "cameras": splits.groupby("split")["camera_id"].nunique().to_dict(),

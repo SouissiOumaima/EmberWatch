@@ -11,16 +11,19 @@ from emberwatch.temporal_detection.data.figlib import (
     make_splits,
     parse_frame_name,
     parse_sequence_name,
+    sequence_flags,
     tile_frame,
 )
 
-# Fire 20190610_Pauma is seen by two cameras: both sequences must stay in the same split.
+# Real FIgLib names. The two 20220302 sequences are the same fire under two names
+# (Jimfire-0921 and Jimfire-1101): they must stay in the same split.
 SEQUENCES = {
     "20160604_FIRE_rm-n-mobo-c": 1465065308,
-    "20170520_FIRE_lp-s-mobo-c": 1495300000,
-    "20190610_Pauma_bh-w-mobo-c": 1560180000,
-    "20190610_Pauma_ml-n-mobo-c": 1560180010,
-    "20200822_BrattonFire_lp-e-iqeye": 1598100000,
+    "20170520_FIRE_lp-s-iqeye": 1495300000,
+    "20200906-BobcatFire-wilson-e-mobo-c": 1599400000,
+    "20220302-Jimfire-0921-stgo-e-mobo-c": 1646212860,
+    "20220302-Jimfire-1101-stgo-s-mobo-c": 1646219000,
+    "20230718.131911-FIRE-bh-w-mobo-c": 1689686400,
 }
 OFFSETS = [-120, -60, 0, 60, 120]
 
@@ -37,10 +40,39 @@ def figlib_root(tmp_path):
     return tmp_path
 
 
-def test_parse_sequence_name():
-    assert parse_sequence_name("20160604_FIRE_rm-n-mobo-c") == ("20160604_FIRE", "rm-n-mobo-c")
+@pytest.mark.parametrize(
+    ("name", "fire_id", "camera_id"),
+    [
+        ("20160604_FIRE_rm-n-mobo-c", "20160604_FIRE", "rm-n-mobo-c"),
+        ("20160619_FIRE_lp-e-iqeye", "20160619_FIRE", "lp-e-iqeye"),
+        ("20171207_Lilac_rm-s-mobo", "20171207_Lilac", "rm-s-mobo"),
+        ("20190814_FIRE-pi-s-mobo-c", "20190814_FIRE", "pi-s-mobo-c"),
+        ("20200906-BobcatFire-wilson-e-mobo-c", "20200906-BobcatFire", "wilson-e-mobo-c"),
+        ("20220905-FairviewFire-smer-tcs3-mobo-c", "20220905-FairviewFire", "smer-tcs3-mobo-c"),
+        ("20230718.131911-FIRE-bh-w-mobo-c", "20230718.131911-FIRE", "bh-w-mobo-c"),
+        ("20231003.210106-Fallbrook_RV-rm-s-mobo-m", "20231003.210106-Fallbrook_RV", "rm-s-mobo-m"),
+        ("20250123_GilmanFire_tdllns-mobo-c", "20250123_GilmanFire", "tdllns-mobo-c"),
+        (
+            "20200807_AppleFire-backfire-operation_hp-n-mobo-c",
+            "20200807_AppleFire-backfire-operation",
+            "hp-n-mobo-c",
+        ),
+    ],
+)
+def test_parse_sequence_name(name, fire_id, camera_id):
+    assert parse_sequence_name(name) == (fire_id, camera_id)
+
+
+@pytest.mark.parametrize("name", ["labels", "Tar", "20160604", "FIRE_rm-n-mobo-c"])
+def test_parse_sequence_name_rejects_other_folders(name):
     with pytest.raises(ValueError):
-        parse_sequence_name("labels")
+        parse_sequence_name(name)
+
+
+def test_sequence_flags():
+    assert sequence_flags("20190610_Pauma_bh-w-mobo-m") == {"monochrome": True, "night": False}
+    night = "20201202_BondFire-nightime_sp-w-mobo-c"
+    assert sequence_flags(night) == {"monochrome": False, "night": True}
 
 
 def test_parse_frame_name():
@@ -82,12 +114,14 @@ def test_splits_have_i1_columns_and_one_row_per_sequence(figlib_root):
     assert set(splits["split"]) <= {"train", "val", "test"}
 
 
-def test_splits_keep_each_fire_in_one_split(figlib_root):
+def test_splits_keep_each_fire_and_date_in_one_split(figlib_root):
     index = index_sequences(figlib_root)
     for seed in range(20):
         splits = make_splits(index, val_frac=0.25, test_frac=0.25, seed=seed)
         report = leakage_report(splits)
-        assert report["ok"], report["leaking_fires"]
+        assert report["ok"], report
+        jimfire = splits[splits["sequence_id"].str.startswith("20220302")]
+        assert jimfire["split"].nunique() == 1
 
 
 def test_splits_are_reproducible(figlib_root):
@@ -100,15 +134,19 @@ def test_splits_are_reproducible(figlib_root):
 def test_leakage_report_detects_a_leak():
     splits = pd.DataFrame(
         {
-            "sequence_id": ["a_cam1", "a_cam2"],
-            "fire_id": ["fire_a", "fire_a"],
-            "camera_id": ["cam1", "cam2"],
+            "sequence_id": [
+                "20220302-Jimfire-0921-stgo-e-mobo-c",
+                "20220302-Jimfire-1101-stgo-s-mobo-c",
+            ],
+            "fire_id": ["20220302-Jimfire-0921", "20220302-Jimfire-1101"],
+            "camera_id": ["stgo-e-mobo-c", "stgo-s-mobo-c"],
             "split": ["train", "test"],
         }
     )
     report = leakage_report(splits)
     assert not report["ok"]
-    assert report["leaking_fires"] == ["fire_a"]
+    assert report["leaking_fires"] == []  # different names...
+    assert report["leaking_dates"] == ["20220302"]  # ...but the same day: caught
 
 
 def test_invalid_fractions(figlib_root):
