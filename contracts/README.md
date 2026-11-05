@@ -26,7 +26,7 @@ forecasting). Everything else stays inside one scope.
 
 | ID | Interface | Producer → consumer | Frozen | Until then (mock) |
 |---|---|---|---|---|
-| I1 | `figlib_splits.csv` | 1 Hadil → 2 Wiem | end of week 2 | `figlib_splits.example.csv` gives the format |
+| I1 | `figlib_splits.csv` (FIgLib train / val / test split) | 1 Hadil → 2 Wiem | end of week 2 | `figlib_splits.example.csv` |
 | I2 | `emberwatch.geolocation.locate(box: Box, camera: CameraMeta) -> Location` | 3 Oumaima → 1 Hadil (worker) | signature frozen week 2, implementation week 6 | stub returning the camera position with a large uncertainty |
 | I3 | `openapi.yaml` (alerts REST + `/ws/alerts`) | 2 Wiem → 1 Hadil (worker) and frontend | end of week 2 | worker writes its alerts as JSON; frontend runs on `frontend/src/mocks/alerts.json` |
 | I4 | `frame_predictions.csv` (YOLO + persistence scores on the FIgLib test split) and detector weights | 2 Wiem → 1 Hadil | week 4 | `m3_predictions.example.csv` gives the format; M3 is first compared to its own single-frame baseline |
@@ -36,10 +36,18 @@ forecasting). Everything else stays inside one scope.
 ### I1: FIgLib splits
 
 One row per sequence, columns `sequence_id,fire_id,camera_id,split`, with `split` in `train`,
-`val`, `test`. Sequences are grouped by date before splitting: FIgLib files the same fire under
-several names (other cameras, `-c` / `-m` versions, `Jimfire-0921` / `Jimfire-1101`), so grouping
-by date keeps every fire in a single split. Built by `scripts/temporal_detection/make_figlib_splits.py`,
-which also writes the no-leakage report. Member 2 only reads it to evaluate M2 on the test split.
+`val`, `test`. FIgLib files the same fire under several names (other cameras, `-c` / `-m`
+versions, `Jimfire-0921` / `Jimfire-1101`, generic `FIRE`), so sequences are grouped before
+splitting: at most 1 day apart whatever the name, same fire name within 7 days, or same camera
+viewpoint within 3 days. A group never spans two splits.
+
+A viewpoint is a site and a direction under the current HPWREN site code, as in the I5
+`viewpoint` field (`sp` → `stgo`, `ml` → `mp`, `lo` → `mlo`). Some viewpoints are held out for
+test only, to measure generalisation to unseen cameras: this subset is listed in
+`docs/figlib_splits_report.md` and returned by `unseen_viewpoints()`
+(`emberwatch.temporal_detection.data.figlib`). Monochrome, night and empty sequences are left
+out. Built by `scripts/temporal_detection/make_figlib_splits.py`, which also writes the
+no-leakage report. Member 2 only reads it to evaluate M2 on the test split.
 
 ### I2: `locate()`
 

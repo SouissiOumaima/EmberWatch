@@ -42,6 +42,12 @@ _SEQUENCE_DATE = re.compile(r"^(?P<date>\d{8})")
 _CAMERA_MODEL = re.compile(r"-(?:mobo|iqeye)(?:-[a-z])?$")
 # Known typos in FIgLib camera names (same site, same day, same fire as the right name)
 CAMERA_ALIASES = {"tdllns-mobo-c": "tdlln-s-mobo-c"}
+# Old HPWREN site codes, renamed later: same tower, same cameras (I5 `viewpoint` field)
+SITE_ALIASES = {
+    "sp": "stgo",  # Santiago Peak
+    "ml": "mp",  # Monument Peak, Laguna Mountains
+    "lo": "mlo",  # Mount Laguna Observatory
+}
 GENERIC_FIRE_NAMES = {"", "prescribed", "structure", "vegmgmt", "wildlanddrills"}
 # Sequences listed on HPWREN but with no frame to load
 EMPTY_SEQUENCES = {
@@ -95,8 +101,11 @@ def camera_viewpoint(camera_id: str) -> str:
     """Physical viewpoint of a camera: site and direction, without the camera model.
 
     "lp-s-mobo-c", "lp-s-mobo-m" and "lp-s-iqeye" all look at the same scene -> "lp-s".
+    Old site codes are renamed (`SITE_ALIASES`): "sp-n-mobo-c" -> "stgo-n".
     """
-    return _CAMERA_MODEL.sub("", camera_id)
+    site, _, direction = _CAMERA_MODEL.sub("", camera_id).partition("-")
+    site = SITE_ALIASES.get(site, site)
+    return f"{site}-{direction}" if direction else site
 
 
 def fire_name(fire_id: str) -> str:

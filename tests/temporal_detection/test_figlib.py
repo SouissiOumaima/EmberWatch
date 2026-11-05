@@ -1,4 +1,6 @@
+import json
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -268,10 +270,38 @@ def test_preprocess_rejects_bad_inputs():
         ("lp-s-iqeye", "lp-s"),
         ("smer-tcs3-mobo-c", "smer-tcs3"),
         ("rm-s-mobo", "rm-s"),
+        ("sp-n-mobo-c", "stgo-n"),  # old code of Santiago Peak
+        ("ml-w-mobo-c", "mp-w"),
+        ("lo-s-mobo-c", "mlo-s"),
+        ("smer-tcs9-mobo-c", "smer-tcs9"),  # "smer" is not "sm"
     ],
 )
 def test_camera_viewpoint(camera_id, viewpoint):
     assert camera_viewpoint(camera_id) == viewpoint
+
+
+CAMERAS_JSON = Path(__file__).parents[2] / "src/emberwatch/geolocation/cameras.json"
+
+
+def _camera_entries(data) -> list[tuple[str, dict]]:
+    """(camera_id, entry) pairs, whether cameras are a list or a map keyed by camera_id."""
+    if isinstance(data, dict) and "cameras" in data:
+        data = data["cameras"]
+    pairs = data.items() if isinstance(data, dict) else ((None, e) for e in data)
+    return [
+        (entry.get("camera_id", key), entry)
+        for key, entry in pairs
+        if isinstance(entry, dict) and entry.get("camera_id", key)
+    ]
+
+
+@pytest.mark.skipif(not CAMERAS_JSON.exists(), reason="no camera metadata (I5)")
+def test_camera_viewpoint_matches_camera_metadata():
+    entries = _camera_entries(json.loads(CAMERAS_JSON.read_text(encoding="utf-8")))
+    with_viewpoint = [(c, e["viewpoint"]) for c, e in entries if e.get("viewpoint")]
+    assert with_viewpoint, "no camera with a viewpoint field"
+    wrong = [(c, camera_viewpoint(c), v) for c, v in with_viewpoint if camera_viewpoint(c) != v]
+    assert not wrong, f"(camera_id, ours, cameras.json): {wrong}"
 
 
 @pytest.mark.parametrize(

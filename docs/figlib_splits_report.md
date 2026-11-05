@@ -1,6 +1,6 @@
 # FIgLib splits: no-leakage report
 
-Generated 2026-11-05 20:44 UTC from https://cdn.hpwren.ucsd.edu/HPWREN-FIgLib-Data/index.html (seed 0).
+Generated 2026-11-05 21:33 UTC from https://cdn.hpwren.ucsd.edu/HPWREN-FIgLib-Data/index.html (seed 0).
 
 How the split is built:
 
@@ -15,11 +15,11 @@ How the split is built:
 
 | Split | Sequences | Dates | Fire names | Viewpoints | Viewpoints also in train | Sequences from new viewpoints |
 | --- | --- | --- | --- | --- | --- | --- |
-| train | 346 | 189 | 219 | 91 | - | - |
-| val | 74 | 44 | 54 | 45 | 42 | 4 |
-| test | 74 | 30 | 47 | 42 | 27 | 32 |
+| train | 346 | 176 | 213 | 88 | - | - |
+| val | 74 | 49 | 53 | 38 | 37 | 1 |
+| test | 74 | 38 | 54 | 40 | 27 | 32 |
 
-Held-out viewpoints (test only, 32 test sequences): `buff-s`, `cp-w`, `dwpgm-w`, `hp-w`, `mg-w`, `mpo-w`, `sjh-w`, `so-n`, `starr-n`, `stgo-e`, `stgo-n`, `stgo-s`, `tdlln-n`, `wilson-s`, `ws-s`.
+Held-out viewpoints (test only, 32 test sequences): `buff-s`, `ch-s`, `cp-w`, `dwpgm-w`, `mg-w`, `rm-e`, `sjh-w`, `so-n`, `syp-n`, `syp-w`, `tdlln-s`, `tp-e`, `ws-s`.
 
 Groups spanning several days, kept in one split (39):
 
@@ -69,6 +69,9 @@ Empty sequences (no frame, left out): `20250123_GilmanFire_tdllns-mobo-c`.
 
 Camera name corrected: `tdllns-mobo-c` is read as `tdlln-s-mobo-c` (same site, day and
 fire as `20250123_GilmanFire_tdlln-s-mobo-c`; probably a duplicate upload).
+
+Old site codes merged with the new ones (same tower): `sp` = `stgo` (Santiago Peak),
+`ml` = `mp` (Monument Peak), `lo` = `mlo` (Mount Laguna Observatory).
 
 Known limits:
 
