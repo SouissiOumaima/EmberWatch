@@ -25,10 +25,12 @@ from pathlib import Path
 import pandas as pd
 
 from emberwatch.temporal_detection.data.figlib import (
+    EMPTY_SEQUENCES,
     camera_viewpoint,
     fire_groups,
     leakage_report,
     make_splits,
+    parse_frame_name,
     parse_sequence_name,
     sequence_date,
     sequence_flags,
@@ -37,8 +39,13 @@ from emberwatch.temporal_detection.data.figlib import (
 SPLITS = ("train", "val", "test")
 
 
-def sequence_table(sequence_ids: list[str]) -> pd.DataFrame:
-    """One row per sequence: ids, date and the exclusion flags."""
+def sequence_table(sequence_ids: list[str], empty: set[str] | None = None) -> pd.DataFrame:
+    """One row per sequence: ids, date and the exclusion flags.
+
+    `empty` lists sequences without frames (found on disk); the known empty sequences of
+    HPWREN (`EMPTY_SEQUENCES`) are always flagged.
+    """
+    empty = (empty or set()) | set(EMPTY_SEQUENCES)
     rows = []
     for sequence_id in sorted(set(sequence_ids)):
         fire_id, camera_id = parse_sequence_name(sequence_id)
@@ -49,6 +56,7 @@ def sequence_table(sequence_ids: list[str]) -> pd.DataFrame:
                 "camera_id": camera_id,
                 "date": sequence_date(sequence_id),
                 "iqeye": "iqeye" in camera_id,
+                "empty": sequence_id in empty,
                 **sequence_flags(sequence_id),
             }
         )
@@ -62,9 +70,10 @@ def select(
     reasons = {
         "monochrome": table["monochrome"] & (not keep_monochrome),
         "night": table["night"] & (not keep_night),
+        "empty": table["empty"],
         "iqeye": table["iqeye"] & exclude_iqeye,
     }
-    excluded = reasons["monochrome"] | reasons["night"] | reasons["iqeye"]
+    excluded = reasons["monochrome"] | reasons["night"] | reasons["empty"] | reasons["iqeye"]
     counts = {reason: int(mask.sum()) for reason, mask in reasons.items()}
     return table[~excluded].reset_index(drop=True), counts
 
@@ -76,6 +85,8 @@ def report_markdown(
     source: str,
     seed: int,
     window_days: int,
+    camera_days: int = 3,
+    empty: list[str] | None = None,
 ) -> str:
     dates = splits["sequence_id"].map(sequence_date)
     viewpoints = splits["camera_id"].map(camera_viewpoint)
@@ -88,8 +99,8 @@ def report_markdown(
         "How the split is built:",
         "",
         "1. Sequences are grouped by fire: at most 1 day apart (any name, since many fires",
-        f'   are filed as a generic "FIRE"), or same fire name within {window_days} days.',
-        "   A whole group always goes to one split.",
+        f'   are filed as a generic "FIRE"), same fire name within {window_days} days, or same',
+        f"   camera viewpoint within {camera_days} days. A whole group always goes to one split.",
         "2. Whole camera viewpoints (site + direction, any camera model) are held out for test,",
         "   so that test measures generalisation to cameras never seen in training (WP 1.8).",
         "3. The remaining groups fill test, then val, then train.",
@@ -109,7 +120,9 @@ def report_markdown(
             f"{splits.loc[part, 'fire_id'].nunique()} | {viewpoints[part].nunique()} | "
             f"{in_train} | {new} |"
         )
-    groups = splits["sequence_id"].map(fire_groups(list(splits["sequence_id"]), window_days))
+    groups = splits["sequence_id"].map(
+        fire_groups(list(splits["sequence_id"]), window_days, camera_days=camera_days)
+    )
     multi_day = [
         sorted(splits.loc[groups == g, "sequence_id"])
         for g in sorted(set(groups))
@@ -129,8 +142,22 @@ def report_markdown(
         + ", ".join(f"{count} {reason}" for reason, count in excluded.items())
         + ".",
         "",
+        "Empty sequences (no frame, left out): "
+        + (", ".join(f"`{e}`" for e in sorted(empty or [])) or "none")
+        + ".",
+        "",
         "Camera name corrected: `tdllns-mobo-c` is read as `tdlln-s-mobo-c` (same site, day and",
         "fire as `20250123_GilmanFire_tdlln-s-mobo-c`; probably a duplicate upload).",
+        "",
+        "Known limits:",
+        "",
+        "- Held-out cameras are new viewpoints, not always new sites: another direction of the",
+        "  same tower can be in train. `unseen_viewpoints()` gives the list used by the",
+        "  unseen-camera metrics.",
+        "- Groups only use names, dates and viewpoints. Two fires with different names more than",
+        f"  {window_days} days apart can still share a camera (for example `20200727_Border11Fire`",
+        "  and `20200806_BorderFire`, numbered CAL FIRE incidents 10 days apart): they are",
+        "  treated as different fires.",
     ]
     if not report["ok"]:
         lines += [
@@ -166,6 +193,12 @@ def main(argv: list[str] | None = None) -> int:
         default=7,
         help="Sequences with the same fire name this many days apart are one fire.",
     )
+    parser.add_argument(
+        "--camera-days",
+        type=int,
+        default=3,
+        help="Sequences of the same camera viewpoint this many days apart are one fire.",
+    )
     parser.add_argument("--keep-monochrome", action="store_true")
     parser.add_argument("--keep-night", action="store_true")
     parser.add_argument("--exclude-iqeye", action="store_true")
@@ -178,21 +211,28 @@ def main(argv: list[str] | None = None) -> int:
             from scripts.temporal_detection.download_figlib import find_sequences
 
         sequence_ids, source_name = list(find_sequences(args.index_url)), args.index_url
+        empty = set()
     else:
-        sequence_ids = []
+        sequence_ids, empty = [], set()
         for folder in sorted(p for p in args.local.iterdir() if p.is_dir()):
             try:
                 parse_sequence_name(folder.name)
             except ValueError:
                 continue
             sequence_ids.append(folder.name)
+            if not any(parse_frame_name(f.name) for f in folder.iterdir()):
+                empty.add(folder.name)
         source_name = str(args.local)
     if not sequence_ids:
         print("No FIgLib sequence found.", file=sys.stderr)
         return 1
 
+    table_all = sequence_table(sequence_ids, empty)
     table, excluded = select(
-        sequence_table(sequence_ids), args.keep_monochrome, args.keep_night, args.exclude_iqeye
+        table_all,
+        args.keep_monochrome,
+        args.keep_night,
+        args.exclude_iqeye,
     )
     splits = make_splits(
         table,
@@ -201,14 +241,24 @@ def main(argv: list[str] | None = None) -> int:
         seed=args.seed,
         unseen_frac=args.unseen_frac,
         window_days=args.window_days,
+        camera_days=args.camera_days,
     )
-    report = leakage_report(splits, window_days=args.window_days)
+    report = leakage_report(splits, window_days=args.window_days, camera_days=args.camera_days)
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     splits.to_csv(args.out, index=False)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(
-        report_markdown(splits, report, excluded, source_name, args.seed, args.window_days),
+        report_markdown(
+            splits,
+            report,
+            excluded,
+            source_name,
+            args.seed,
+            args.window_days,
+            args.camera_days,
+            sorted(set(table_all.loc[table_all["empty"], "sequence_id"])),
+        ),
         encoding="utf-8",
     )
 

@@ -230,7 +230,11 @@ def main() -> None:
     parser.add_argument("--config", default="configs/forecasting/unet.yaml")
     parser.add_argument("--quick", action="store_true", help="CPU smoke test (2 short epochs).")
     parser.add_argument(
-        "--set", dest="overrides", action="append", default=[], metavar="KEY=VALUE",
+        "--set",
+        dest="overrides",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
         help="Override a config value, e.g. --set train.epochs=10 (repeatable).",
     )
     args = parser.parse_args()

@@ -345,11 +345,24 @@ def test_fire_groups_link_consecutive_days_whatever_the_name():
     ids = [
         "20190924_FIRE_wc-e-mobo-c",
         "20190925_FIRE_wc-e-mobo-c",  # next day, generic name: may be the same fire
-        "20190927_FIRE_wc-e-mobo-c",  # two days later: another fire
+        "20190927_FIRE_hp-s-mobo-c",  # two days later, another camera: another fire
     ]
     group = fire_groups(ids)
     assert group[ids[0]] == group[ids[1]] != group[ids[2]]
-    assert len(set(fire_groups(ids, adjacent_days=0).values())) == 3
+    assert len(set(fire_groups(ids, adjacent_days=0, camera_days=0).values())) == 3
+
+
+def test_fire_groups_link_same_camera_within_a_few_days():
+    # real case: the 1 and 3 October 2019 fires were both seen by om-s, rm-w and smer-tcs9
+    ids = [
+        "20191001_FIRE_rm-w-mobo-c",
+        "20191003_FIRE_rm-w-mobo-c",  # same viewpoint two days later
+        "20191003_FIRE_om-s-mobo-c",  # same day as the previous one
+        "20191008_FIRE_rm-w-mobo-c",  # same viewpoint, five days later: another fire
+    ]
+    group = fire_groups(ids)
+    assert group[ids[0]] == group[ids[1]] == group[ids[2]] != group[ids[3]]
+    assert len(set(fire_groups(ids, camera_days=1).values())) == 3
 
 
 def test_no_consecutive_days_across_splits():

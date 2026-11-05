@@ -20,48 +20,83 @@ the JSON schemas.
 
 ## Interfaces
 
-These four interfaces are the only dependencies between the three members. Everything else
-(including the forecast model, rasters, endpoint and map layer) stays inside one scope.
+These six interfaces are the only dependencies between the three members (team plan: 1 = Hadil,
+temporal detection; 2 = Wiem, frame detection, API and frontend; 3 = Oumaima, geolocation and
+forecasting). Everything else stays inside one scope.
 
 | ID | Interface | Producer → consumer | Frozen | Until then (mock) |
 |---|---|---|---|---|
-| I1 | `figlib_splits.csv` | temporal (1) → frame (2) | end of week 2 | nothing to wait for: `figlib_splits.example.csv` gives the format |
-| I2 | `emberwatch.geolocation.locate(box, camera) -> Location` | frame (2) → temporal worker (1) | signature week 2, implementation week 6 | stub returning the camera position with a large uncertainty |
-| I3 | `openapi.yaml` (alerts REST + `/ws/alerts`) | temporal (1) → frontend (3) | end of week 2 | frontend runs on `frontend/src/mocks/alerts.json` |
-| I4 | `m3_predictions.csv` (M3 scores on the FIgLib test split) | temporal (1) → frame (2) | week 6 | `m3_predictions.example.csv`; M4 comparison done in week 6 |
+| I1 | 1 Hadil → 2 Wiem | week 2 | `figlib_splits.csv` | FIgLib split, columns `sequence_id,fire_id,camera_id,split` (`train`, `val`, `test`). Sequences of one fire are grouped (at most 1 day apart, same fire name within 7 days, or same camera viewpoint within 3 days) and a group never spans two splits. Some camera viewpoints (site + direction) are held out for test only: this unseen-camera subset is listed in `docs/figlib_splits_report.md` and returned by `unseen_viewpoints()` (`emberwatch.temporal_detection.data.figlib`). Monochrome, night and empty sequences are left out. Built by `scripts/temporal_detection/make_figlib_splits.py` |
+| I2 | `emberwatch.geolocation.locate(box: Box, camera: CameraMeta) -> Location` | 3 Oumaima → 1 Hadil (worker) | signature frozen week 2, implementation week 6 | stub returning the camera position with a large uncertainty |
+| I3 | `openapi.yaml` (alerts REST + `/ws/alerts`) | 2 Wiem → 1 Hadil (worker) and frontend | end of week 2 | worker writes its alerts as JSON; frontend runs on `frontend/src/mocks/alerts.json` |
+| I4 | `frame_predictions.csv` (YOLO + persistence scores on the FIgLib test split) and detector weights | 2 Wiem → 1 Hadil | week 4 | `m3_predictions.example.csv` gives the format; M3 is first compared to its own single-frame baseline |
+| I5 | camera metadata (`CameraMeta`, `src/emberwatch/geolocation/cameras.json`) | 3 Oumaima → 1 Hadil and 2 Wiem | end of week 2 | none: real values, one entry per FIgLib `camera_id` |
+| I6 | forecasts (`Forecast` JSON + probability GeoTIFF) | 3 Oumaima → 2 Wiem (router and map) | format week 2, real forecasts week 6 | `examples/forecast.json` and `frontend/src/mocks/forecasts.json` |
 
 ### I1: FIgLib splits
 
-One row per sequence, split by fire event so that no fire appears in two splits.
-Columns `sequence_id,fire_id,camera_id,split`, with `split` in `train`, `val`, `test`.
-Member 2 only reads it to evaluate M2 on the FIgLib test split.
+One row per sequence, columns `sequence_id,fire_id,camera_id,split`, with `split` in `train`,
+`val`, `test`. Sequences are grouped by date before splitting: FIgLib files the same fire under
+several names (other cameras, `-c` / `-m` versions, `Jimfire-0921` / `Jimfire-1101`), so grouping
+by date keeps every fire in a single split. Built by `scripts/temporal_detection/make_figlib_splits.py`,
+which also writes the no-leakage report. Member 2 only reads it to evaluate M2 on the test split.
 
 ### I2: `locate()`
 
 Plain Python function, no service in between. Input: a `Box` (`[x1, y1, x2, y2]` in original
 pixels) and a `CameraMeta` (`examples/camera.json`). Output: a `Location` in WGS84 with
-`uncertainty_m` and `method` (`examples/location.json`). Only the body changes after week 2.
+`uncertainty_m` and `method` (`examples/location.json`). Only the body changes after week 2;
+`tests/geolocation/test_locate.py` fails if the signature does.
+
+Until week 6 `locate()` is a stub: it returns the camera position with `method` `CAMERA_POSITION`
+and `uncertainty_m` of 10 km, doubled when `camera.orientation_uncertain` is true. The final
+version replaces it with the ray / DEM intersection. `pixel_to_bearing` and `pixel_to_elevation`
+in `emberwatch.geolocation` give the viewing angles of a pixel from the `CameraMeta` values.
 
 ### I3: alerts API
 
 `openapi.yaml` describes `GET /alerts`, `GET /alerts/{alert_id}`, `POST /alerts/{alert_id}/decision`
 and the `/ws/alerts` WebSocket. Each message and response body is an `Alert`
-(`alert.schema.json`, `examples/alert.json`).
+(`alert.schema.json`, `examples/alert.json`). Alerts are created by member 1's worker.
 
-### I4: M3 predictions
+### I4: per-frame predictions
 
-One row per frame of the FIgLib test split:
+One row per frame of the FIgLib test split. The same format is used for the YOLO + persistence
+baseline (I4, member 2 to member 1) and for the M3 predictions that member 1 shares in week 6 for
+the false-alarm comparison (M4); `model_version` tells them apart.
 
 | Column | Description |
 |---|---|
-| `schema_version`, `model_version` | Contract and M3 versions |
+| `schema_version`, `model_version` | Contract and model versions |
 | `sequence_id`, `fire_id`, `camera_id` | Same IDs as I1 |
 | `timestamp` | Frame time, UTC ISO-8601 |
-| `offset_s` | Seconds from ignition (negative before ignition) |
-| `label` | Ground truth, 1 if smoke is visible |
-| `score` | M3 smoke probability in [0, 1], using only frames up to `timestamp` |
+| `offset_s` | Seconds from the first frame with visible smoke (negative before) |
+| `label` | Ground truth, 1 if `offset_s >= 0` |
+| `score` | Smoke probability in [0, 1], using only frames up to `timestamp` |
 
-Member 2 uses it to compare false alarms per camera-day of M2 + M4 against M3 at equal recall.
+### I5: camera metadata
+
+One `CameraMeta` per camera: position, height, heading, fields of view, image size and tilt.
+`camera_id` is the FIgLib camera name (e.g. `rm-n-mobo-c`), the one the worker reads from the
+sequence name, so that alerts and cameras match on the map.
+
+`src/emberwatch/geolocation/cameras.json` has one entry per `camera_id` of `figlib_splits.csv`,
+under `cameras`. Values come from HPWREN's published site list and calibration, and each entry
+validates as a `CameraMeta`. Two optional fields were added to the record:
+
+| Field | Description |
+|---|---|
+| `viewpoint` | Site and direction, under the current HPWREN site code (e.g. `lp-s`, `mlo-s`). Ids of one viewpoint are separate entries with the same position and orientation |
+| `orientation_uncertain` | `true` when the heading cannot be trusted, default `false` |
+
+The `quality` map has the same keys and records where each entry comes from, the image sizes seen
+over time and, for flagged cameras, `note` and `bearing_uncertainty_deg`. Frame size changed for
+some cameras, so use the size of the frame being processed, not `image_width` / `image_height`.
+
+### I6: forecasts
+
+`Forecast` records (`forecast.schema.json`, `examples/forecast.json`) and their probability
+GeoTIFF, produced by member 3 and served by member 2's forecasts router.
 
 ## Files
 
@@ -69,8 +104,9 @@ Member 2 uses it to compare false alarms per camera-day of M2 + M4 against M3 at
 - `openapi.yaml`: alerts REST API (I3).
 - `examples/alert.json`, `examples/forecast.json`: reference records, also served by the mock API.
 - `examples/camera.json`, `examples/location.json`: I2 input and output.
+- `../src/emberwatch/geolocation/cameras.json`: I5, real camera metadata.
 - `figlib_splits.example.csv`: I1 format with placeholder rows.
-- `m3_predictions.example.csv`: I4 format with placeholder rows.
+- `m3_predictions.example.csv`: per-frame predictions format (I4) with placeholder rows.
 
-`forecast.schema.json` is owned in practice by the forecasting scope; it lives here because the
+`forecast.schema.json` is owned in practice by member 3 (forecasting); it lives here because the
 `Forecast` record is part of the shared data contract.
