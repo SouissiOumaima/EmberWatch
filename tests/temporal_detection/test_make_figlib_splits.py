@@ -1,7 +1,7 @@
 import pandas as pd
 
 from emberwatch.temporal_detection.data.figlib import SPLIT_COLUMNS
-from scripts import make_figlib_splits
+from scripts.temporal_detection import make_figlib_splits
 
 # Real FIgLib names, including a monochrome copy, a night fire and an iqeye camera.
 NAMES = [

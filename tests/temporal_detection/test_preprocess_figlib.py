@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from scripts import preprocess_figlib
+from scripts.temporal_detection import preprocess_figlib
 
 cv2 = pytest.importorskip("cv2")
 

@@ -12,11 +12,12 @@ per sequence (sequence_id, fire_id, camera_id, n_frames, n_smoke_frames, date, m
 night).
 
 Examples:
-    python scripts/download_figlib.py --index-url <URL> --dry-run
-    python scripts/download_figlib.py --index-url <URL> --limit 10
-    python scripts/download_figlib.py --index-url <URL> --only 20160604_FIRE_rm-n-mobo-c
-    python scripts/download_figlib.py --index-url <URL> --splits contracts/figlib_splits.csv \
-        --preprocess --workers 8
+    python scripts/temporal_detection/download_figlib.py --index-url <URL> --dry-run
+    python scripts/temporal_detection/download_figlib.py --index-url <URL> --limit 10
+    python scripts/temporal_detection/download_figlib.py --index-url <URL> \
+        --only 20160604_FIRE_rm-n-mobo-c
+    python scripts/temporal_detection/download_figlib.py --index-url <URL> \
+        --splits contracts/figlib_splits.csv --preprocess --workers 8
 
 With --preprocess, every frame is resized and cropped on arrival (1040 x 1856, as the model
 uses it) and the original is not kept: about 3 times less disk space.

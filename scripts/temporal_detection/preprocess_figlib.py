@@ -5,7 +5,8 @@ model uses, and prints how much disk space this saves. Frames already converted 
 skipped. The source folder is left untouched.
 
 Example:
-    python scripts/preprocess_figlib.py --src data/raw/figlib --dst data/interim/figlib_1040x1856
+    python scripts/temporal_detection/preprocess_figlib.py --src data/raw/figlib \
+        --dst data/interim/figlib_1040x1856
 """
 
 from __future__ import annotations

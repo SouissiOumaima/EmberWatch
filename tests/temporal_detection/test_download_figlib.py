@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from scripts import download_figlib
+from scripts.temporal_detection import download_figlib
 
 SEQUENCES = ["20160604_FIRE_rm-n-mobo-c", "20190610_Pauma_bh-w-mobo-c"]
 OFFSETS = [-60, 0, 60]

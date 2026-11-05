@@ -9,8 +9,9 @@ SmokeyNet paper. --exclude-iqeye also leaves out the older iqeye cameras, which 
 image every 2 minutes instead of every minute.
 
 Examples:
-    python scripts/make_figlib_splits.py --index-url <URL>
-    python scripts/make_figlib_splits.py --local data/raw/figlib --out data/interim/splits.csv
+    python scripts/temporal_detection/make_figlib_splits.py --index-url <URL>
+    python scripts/temporal_detection/make_figlib_splits.py --local data/raw/figlib \
+        --out data/interim/splits.csv
 """
 
 from __future__ import annotations
@@ -119,10 +120,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.index_url:
-        try:  # run as "python scripts/make_figlib_splits.py" or imported from the tests
+        try:  # run as a script, or imported from the tests
             from download_figlib import find_sequences
         except ModuleNotFoundError:
-            from scripts.download_figlib import find_sequences
+            from scripts.temporal_detection.download_figlib import find_sequences
 
         sequence_ids, source_name = list(find_sequences(args.index_url)), args.index_url
     else:
