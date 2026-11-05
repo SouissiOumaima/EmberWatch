@@ -1,4 +1,7 @@
-"""M3 and the alerts backend must not depend on the frame detector (team split v2)."""
+"""M3 and the alerts backend must not import the frame detector.
+
+The YOLO + persistence baseline of M3 comes from the I4 predictions file, not from an import.
+"""
 
 import ast
 from pathlib import Path

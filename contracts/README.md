@@ -20,21 +20,26 @@ the JSON schemas.
 
 ## Interfaces
 
-These four interfaces are the only dependencies between the three members. Everything else
-(including the forecast model, rasters, endpoint and map layer) stays inside one scope.
+These six interfaces are the only dependencies between the three members (team plan: 1 = Hadil,
+temporal detection; 2 = Wiem, frame detection, API and frontend; 3 = Oumaima, geolocation and
+forecasting). Everything else stays inside one scope.
 
 | ID | Interface | Producer → consumer | Frozen | Until then (mock) |
 |---|---|---|---|---|
-| I1 | `figlib_splits.csv` | temporal (1) → frame (2) | end of week 2 | nothing to wait for: `figlib_splits.example.csv` gives the format |
-| I2 | `emberwatch.geolocation.locate(box, camera) -> Location` | frame (2) → temporal worker (1) | signature week 2, implementation week 6 | stub returning the camera position with a large uncertainty |
-| I3 | `openapi.yaml` (alerts REST + `/ws/alerts`) | temporal (1) → frontend (3) | end of week 2 | frontend runs on `frontend/src/mocks/alerts.json` |
-| I4 | `m3_predictions.csv` (M3 scores on the FIgLib test split) | temporal (1) → frame (2) | week 6 | `m3_predictions.example.csv`; M4 comparison done in week 6 |
+| I1 | `figlib_splits.csv` | 1 Hadil → 2 Wiem | end of week 2 | `figlib_splits.example.csv` gives the format |
+| I2 | `emberwatch.geolocation.locate(box, camera) -> Location` | 3 Oumaima → 1 Hadil (worker) | signature week 2, implementation week 6 | stub returning the camera position with a large uncertainty |
+| I3 | `openapi.yaml` (alerts REST + `/ws/alerts`) | 2 Wiem → 1 Hadil (worker) and frontend | end of week 2 | worker writes its alerts as JSON; frontend runs on `frontend/src/mocks/alerts.json` |
+| I4 | `frame_predictions.csv` (YOLO + persistence scores on the FIgLib test split) and detector weights | 2 Wiem → 1 Hadil | week 4 | `m3_predictions.example.csv` gives the format; M3 is first compared to its own single-frame baseline |
+| I5 | camera metadata (`CameraMeta`, `examples/camera.json`) | 3 Oumaima → 1 Hadil and 2 Wiem | end of week 2 | `examples/camera.json` and `frontend/src/mocks/cameras.json` |
+| I6 | forecasts (`Forecast` JSON + probability GeoTIFF) | 3 Oumaima → 2 Wiem (router and map) | format week 2, real forecasts week 6 | `examples/forecast.json` and `frontend/src/mocks/forecasts.json` |
 
 ### I1: FIgLib splits
 
-One row per sequence, split by fire event so that no fire appears in two splits.
-Columns `sequence_id,fire_id,camera_id,split`, with `split` in `train`, `val`, `test`.
-Member 2 only reads it to evaluate M2 on the FIgLib test split.
+One row per sequence, columns `sequence_id,fire_id,camera_id,split`, with `split` in `train`,
+`val`, `test`. Sequences are grouped by date before splitting: FIgLib files the same fire under
+several names (other cameras, `-c` / `-m` versions, `Jimfire-0921` / `Jimfire-1101`), so grouping
+by date keeps every fire in a single split. Built by `scripts/temporal_detection/make_figlib_splits.py`,
+which also writes the no-leakage report. Member 2 only reads it to evaluate M2 on the test split.
 
 ### I2: `locate()`
 
@@ -46,22 +51,33 @@ pixels) and a `CameraMeta` (`examples/camera.json`). Output: a `Location` in WGS
 
 `openapi.yaml` describes `GET /alerts`, `GET /alerts/{alert_id}`, `POST /alerts/{alert_id}/decision`
 and the `/ws/alerts` WebSocket. Each message and response body is an `Alert`
-(`alert.schema.json`, `examples/alert.json`).
+(`alert.schema.json`, `examples/alert.json`). Alerts are created by member 1's worker.
 
-### I4: M3 predictions
+### I4: per-frame predictions
 
-One row per frame of the FIgLib test split:
+One row per frame of the FIgLib test split. The same format is used for the YOLO + persistence
+baseline (I4, member 2 to member 1) and for the M3 predictions that member 1 shares in week 6 for
+the false-alarm comparison (M4); `model_version` tells them apart.
 
 | Column | Description |
 |---|---|
-| `schema_version`, `model_version` | Contract and M3 versions |
+| `schema_version`, `model_version` | Contract and model versions |
 | `sequence_id`, `fire_id`, `camera_id` | Same IDs as I1 |
 | `timestamp` | Frame time, UTC ISO-8601 |
-| `offset_s` | Seconds from ignition (negative before ignition) |
-| `label` | Ground truth, 1 if smoke is visible |
-| `score` | M3 smoke probability in [0, 1], using only frames up to `timestamp` |
+| `offset_s` | Seconds from the first frame with visible smoke (negative before) |
+| `label` | Ground truth, 1 if `offset_s >= 0` |
+| `score` | Smoke probability in [0, 1], using only frames up to `timestamp` |
 
-Member 2 uses it to compare false alarms per camera-day of M2 + M4 against M3 at equal recall.
+### I5: camera metadata
+
+One `CameraMeta` per camera: position, height, heading, fields of view, image size and tilt.
+`camera_id` is the FIgLib camera name (e.g. `rm-n-mobo-c`), the one the worker reads from the
+sequence name, so that alerts and cameras match on the map.
+
+### I6: forecasts
+
+`Forecast` records (`forecast.schema.json`, `examples/forecast.json`) and their probability
+GeoTIFF, produced by member 3 and served by member 2's forecasts router.
 
 ## Files
 
@@ -70,7 +86,7 @@ Member 2 uses it to compare false alarms per camera-day of M2 + M4 against M3 at
 - `examples/alert.json`, `examples/forecast.json`: reference records, also served by the mock API.
 - `examples/camera.json`, `examples/location.json`: I2 input and output.
 - `figlib_splits.example.csv`: I1 format with placeholder rows.
-- `m3_predictions.example.csv`: I4 format with placeholder rows.
+- `m3_predictions.example.csv`: per-frame predictions format (I4) with placeholder rows.
 
-`forecast.schema.json` is owned in practice by the forecasting scope; it lives here because the
+`forecast.schema.json` is owned in practice by member 3 (forecasting); it lives here because the
 `Forecast` record is part of the shared data contract.
