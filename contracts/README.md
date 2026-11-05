@@ -30,7 +30,7 @@ forecasting). Everything else stays inside one scope.
 | I2 | `emberwatch.geolocation.locate(box, camera) -> Location` | 3 Oumaima → 1 Hadil (worker) | signature week 2, implementation week 6 | stub returning the camera position with a large uncertainty |
 | I3 | `openapi.yaml` (alerts REST + `/ws/alerts`) | 2 Wiem → 1 Hadil (worker) and frontend | end of week 2 | worker writes its alerts as JSON; frontend runs on `frontend/src/mocks/alerts.json` |
 | I4 | `frame_predictions.csv` (YOLO + persistence scores on the FIgLib test split) and detector weights | 2 Wiem → 1 Hadil | week 4 | `m3_predictions.example.csv` gives the format; M3 is first compared to its own single-frame baseline |
-| I5 | camera metadata (`CameraMeta`, `examples/camera.json`) | 3 Oumaima → 1 Hadil and 2 Wiem | end of week 2 | `examples/camera.json` and `frontend/src/mocks/cameras.json` |
+| I5 | camera metadata (`CameraMeta`, `src/emberwatch/geolocation/cameras.json`) | 3 Oumaima → 1 Hadil and 2 Wiem | end of week 2 | none: real values, one entry per FIgLib `camera_id` |
 | I6 | forecasts (`Forecast` JSON + probability GeoTIFF) | 3 Oumaima → 2 Wiem (router and map) | format week 2, real forecasts week 6 | `examples/forecast.json` and `frontend/src/mocks/forecasts.json` |
 
 ### I1: FIgLib splits
@@ -74,6 +74,19 @@ One `CameraMeta` per camera: position, height, heading, fields of view, image si
 `camera_id` is the FIgLib camera name (e.g. `rm-n-mobo-c`), the one the worker reads from the
 sequence name, so that alerts and cameras match on the map.
 
+`src/emberwatch/geolocation/cameras.json` has one entry per `camera_id` of `figlib_splits.csv`,
+under `cameras`. Values come from HPWREN's published site list and calibration, and each entry
+validates as a `CameraMeta`. Two optional fields were added to the record:
+
+| Field | Description |
+|---|---|
+| `viewpoint` | Site and direction, under the current HPWREN site code (e.g. `lp-s`, `mlo-s`). Ids of one viewpoint are separate entries with the same position and orientation |
+| `orientation_uncertain` | `true` when the heading cannot be trusted, default `false` |
+
+The `quality` map has the same keys and records where each entry comes from, the image sizes seen
+over time and, for flagged cameras, `note` and `bearing_uncertainty_deg`. Frame size changed for
+some cameras, so use the size of the frame being processed, not `image_width` / `image_height`.
+
 ### I6: forecasts
 
 `Forecast` records (`forecast.schema.json`, `examples/forecast.json`) and their probability
@@ -85,6 +98,7 @@ GeoTIFF, produced by member 3 and served by member 2's forecasts router.
 - `openapi.yaml`: alerts REST API (I3).
 - `examples/alert.json`, `examples/forecast.json`: reference records, also served by the mock API.
 - `examples/camera.json`, `examples/location.json`: I2 input and output.
+- `../src/emberwatch/geolocation/cameras.json`: I5, real camera metadata.
 - `figlib_splits.example.csv`: I1 format with placeholder rows.
 - `m3_predictions.example.csv`: per-frame predictions format (I4) with placeholder rows.
 
