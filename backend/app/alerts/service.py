@@ -17,8 +17,20 @@ class DecisionKind(StrEnum):
     DISMISS = "DISMISS"
 
 
+class ReasonCode(StrEnum):
+    """Why an operator dismissed an alert. Draft list, to be replaced by the M4 taxonomy."""
+
+    CLOUD = "CLOUD"
+    FOG_DUST = "FOG_DUST"
+    SUN_GLARE = "SUN_GLARE"
+    INDUSTRIAL_STEAM = "INDUSTRIAL_STEAM"
+    CONTROLLED_BURN = "CONTROLLED_BURN"
+    OTHER = "OTHER"
+
+
 class Decision(BaseModel):
     decision: DecisionKind
+    reason_code: ReasonCode | None = None
     reason: str | None = None
     operator: str | None = None
 
@@ -75,6 +87,11 @@ _service: AlertService | None = None
 def get_alert_service() -> AlertService:
     global _service
     if _service is None:
-        _service = AlertService()
+        if get_settings().alerts_backend == "postgres":
+            from backend.app.alerts.service_db import PostgresAlertService
+
+            _service = PostgresAlertService()
+        else:
+            _service = AlertService()
         _service.seed_from_examples()
     return _service

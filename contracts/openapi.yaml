@@ -105,9 +105,13 @@ components:
         decision:
           type: string
           enum: [CONFIRM, DISMISS]
+        reason_code:
+          type: string
+          enum: [CLOUD, FOG_DUST, SUN_GLARE, INDUSTRIAL_STEAM, CONTROLLED_BURN, OTHER]
+          description: Structured dismissal reason (taxonomy of false alarms, M4). Draft list.
         reason:
           type: string
-          description: Required by the UI when dismissing (feeds false-alarm analysis, M4).
+          description: Free-text comment. Required by the UI when dismissing (feeds false-alarm analysis, M4).
         operator:
           type: string
     Location:
