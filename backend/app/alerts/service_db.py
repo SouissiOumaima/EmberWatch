@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from datetime import timezone
+from datetime import UTC
 from uuid import UUID
 
 from geoalchemy2 import WKTElement
@@ -56,7 +56,7 @@ def _to_alert(row: AlertRow, lon: float | None, lat: float | None) -> Alert:
         alert_id=row.alert_id,
         camera_id=row.camera_id,
         sequence_id=row.sequence_id,
-        t_first_detection=row.t_first_detection.astimezone(timezone.utc),
+        t_first_detection=row.t_first_detection.astimezone(UTC),
         confidence=row.confidence,
         box=row.box,
         tiles=row.tiles,
