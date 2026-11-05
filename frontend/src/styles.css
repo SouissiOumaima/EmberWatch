@@ -149,9 +149,21 @@ body {
   background: #24292f;
   color: #c9d1d9;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 4px;
   border-radius: 4px;
+  border: 2px solid transparent;
+}
+
+.camera-tile.alerting {
+  border-color: #d1242f;
+}
+
+.camera-meta {
+  font-size: 0.75rem;
+  opacity: 0.7;
 }
 
 .muted {

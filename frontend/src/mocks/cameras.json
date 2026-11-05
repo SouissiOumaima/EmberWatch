@@ -1,0 +1,62 @@
+[
+  {
+    "camera_id": "CAM-01",
+    "lat": 36.3804,
+    "lon": 10.1173,
+    "height_m": 1295.0,
+    "heading_deg": 20.0,
+    "hfov_deg": 110.0,
+    "vfov_deg": 70.0,
+    "image_width": 3072,
+    "image_height": 2048,
+    "tilt_deg": -2.0
+  },
+  {
+    "camera_id": "CAM-02",
+    "lat": 36.7175,
+    "lon": 10.341,
+    "height_m": 576.0,
+    "heading_deg": 300.0,
+    "hfov_deg": 110.0,
+    "vfov_deg": 70.0,
+    "image_width": 3072,
+    "image_height": 2048,
+    "tilt_deg": -1.0
+  },
+  {
+    "camera_id": "CAM-03",
+    "lat": 36.8012,
+    "lon": 10.1795,
+    "height_m": 512.0,
+    "heading_deg": 210.0,
+    "hfov_deg": 110.0,
+    "vfov_deg": 70.0,
+    "image_width": 3072,
+    "image_height": 2048,
+    "tilt_deg": 0.0
+  },
+  {
+    "camera_id": "CAM-04",
+    "lat": 36.605,
+    "lon": 10.319,
+    "height_m": 795.0,
+    "heading_deg": 250.0,
+    "hfov_deg": 110.0,
+    "vfov_deg": 70.0,
+    "image_width": 3072,
+    "image_height": 2048,
+    "tilt_deg": -1.5
+  },
+  {
+    "camera_id": "CAM-07",
+    "lat": 36.8415,
+    "lon": 10.2008,
+    "height_m": 210.0,
+    "heading_deg": 65.0,
+    "hfov_deg": 110.0,
+    "vfov_deg": 70.0,
+    "image_width": 3072,
+    "image_height": 2048,
+    "tilt_deg": 0.0
+  }
+]

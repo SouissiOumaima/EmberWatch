@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
@@ -19,6 +20,11 @@ from emberwatch.forecasting.data.datacube import (
     load_or_compute_stats,
     normalize,
 )
+
+
+@dataclass(frozen=True)
+class _MemmapPath:
+    path: str
 
 
 class NdwsDataset(Dataset):
@@ -52,6 +58,22 @@ class NdwsDataset(Dataset):
     def __len__(self) -> int:
         return len(self.target)
 
+    # DataLoader workers started with "spawn" (Windows) receive a pickled copy of the
+    # dataset: pickle the memory-mapped files by path instead of copying their content.
+    def __getstate__(self) -> dict[str, Any]:
+        state = self.__dict__.copy()
+        for key in ("inputs", "target"):
+            array = state[key]
+            if isinstance(array, np.memmap) and array.filename:
+                state[key] = _MemmapPath(array.filename)
+        return state
+
+    def __setstate__(self, state: dict[str, Any]) -> None:
+        for key in ("inputs", "target"):
+            if isinstance(state[key], _MemmapPath):
+                state[key] = np.load(state[key].path, mmap_mode="r")
+        self.__dict__.update(state)
+
     def _crop_origin(self, height: int, width: int) -> tuple[int, int]:
         size = self.crop_size
         if self.random_crop:
@@ -76,13 +98,15 @@ class NdwsDataset(Dataset):
 
 
 def load_ndws(
-    config: Mapping[str, Any], splits: Sequence[str] = NDWS_SPLITS
+    config: Mapping[str, Any],
+    splits: Sequence[str] = NDWS_SPLITS,
+    stats: ChannelStats | None = None,
 ) -> dict[str, NdwsDataset]:
     """Build the NDWS datasets described by `config["data"]["ndws"]`.
 
     Statistics come from the training split only (computed once, then read from
-    `stats_file`). The training set uses random crops of `crop_size`; evaluation
-    and test sets keep the full tiles.
+    `stats_file`), unless given (e.g. those stored in a model checkpoint). The training
+    set uses random crops of `crop_size`; evaluation and test sets keep the full tiles.
     """
     cfg = config["data"]["ndws"]
     channels = list(cfg.get("channels", NDWS_CHANNELS))
@@ -90,7 +114,10 @@ def load_ndws(
     def arrays(split: str) -> tuple[np.ndarray, np.ndarray]:
         return load_ndws_arrays(cfg["raw_dir"], cfg["cache_dir"], split, channels)
 
-    stats = load_or_compute_stats(arrays("train")[0], cfg)
+    if stats is None:
+        stats = load_or_compute_stats(arrays("train")[0], cfg)
+    elif stats.channels != channels:
+        raise ValueError(f"statistics for channels {stats.channels}, config uses {channels}")
     datasets = {}
     for split in splits:
         inputs, target = arrays(split)
