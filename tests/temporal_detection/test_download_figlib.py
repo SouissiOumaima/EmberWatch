@@ -26,6 +26,19 @@ def _write_index(folder, entries):
     (folder / "index.html").write_text(f"<html><body>{links}</body></html>")
 
 
+class _CdnLikeHandler(SimpleHTTPRequestHandler):
+    """Like the HPWREN CDN: bare folder URLs get "403 Forbidden", index.html pages are served."""
+
+    def do_GET(self):
+        if self.path.split("?")[0].endswith("/"):
+            self.send_error(403)
+            return
+        super().do_GET()
+
+    def log_message(self, *args):
+        pass
+
+
 @pytest.fixture
 def server(tmp_path):
     """Serve tmp_path/site over HTTP with two layouts: /tar/ (archives) and /data/ (folders)."""
@@ -40,11 +53,10 @@ def server(tmp_path):
             tar.add(data_dir / name, arcname=name)
     (tar_dir / "README.txt").write_text("not a sequence")
     _write_index(tar_dir, [f"{n}.tgz" for n in SEQUENCES] + ["README.txt"])
-    # Like the HPWREN CDN, the folder index links to each sequence's own index.html page.
-    _write_index(data_dir, [f"{n}/index.html" for n in SEQUENCES] + ["labels/"])
+    # One link to a bare folder (refused by the server), one to the folder's index.html page.
+    _write_index(data_dir, [f"{SEQUENCES[0]}/", f"{SEQUENCES[1]}/index.html", "labels/"])
 
-    handler = functools.partial(SimpleHTTPRequestHandler, directory=str(site))
-    handler.log_message = lambda *args: None
+    handler = functools.partial(_CdnLikeHandler, directory=str(site))
     httpd = ThreadingHTTPServer(("127.0.0.1", 0), handler)
     thread = threading.Thread(target=httpd.serve_forever, daemon=True)
     thread.start()

@@ -26,6 +26,7 @@ import tarfile
 import tempfile
 from html.parser import HTMLParser
 from pathlib import Path, PurePosixPath
+from urllib.error import HTTPError
 from urllib.parse import unquote, urljoin, urlparse
 from urllib.request import Request, urlopen
 
@@ -60,6 +61,25 @@ def _open(url: str, timeout: float = 60):
     return urlopen(Request(url, headers={"User-Agent": USER_AGENT}), timeout=timeout)
 
 
+def _read_index(url: str) -> str:
+    """HTML of an index page. The HPWREN CDN refuses bare folder URLs ("403 Forbidden"),
+    so a folder is read through its index.html page."""
+    candidates = [url]
+    if url.endswith("/"):
+        candidates = [url + page for page in INDEX_PAGES] + [url]
+    error: HTTPError | None = None
+    for candidate in candidates:
+        try:
+            with _open(candidate) as response:
+                return response.read().decode("utf-8", errors="replace")
+        except HTTPError as exc:
+            if exc.code not in (403, 404):
+                raise
+            error = exc
+    assert error is not None
+    raise error
+
+
 def _directory_url(url: str) -> str:
     """Folder of an index page: ".../data/index.html" and ".../data/" both give ".../data/"."""
     for page in INDEX_PAGES:
@@ -73,9 +93,8 @@ def list_links(index_url: str) -> list[str]:
 
     Links to a sub-folder's index page ("seq/index.html") are returned as the folder ("seq/").
     """
-    with _open(index_url) as response:
-        parser = _LinkParser()
-        parser.feed(response.read().decode("utf-8", errors="replace"))
+    parser = _LinkParser()
+    parser.feed(_read_index(index_url))
     base = _directory_url(index_url)
     links = []
     for href in parser.links:
