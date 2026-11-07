@@ -17,10 +17,16 @@ GeoTIFFs. With --delete-raw the GeoTIFFs of that fire are removed once the check
 so the disk never holds more than one fire in raw format. Fires whose HDF5 file already exists
 are skipped.
 
+With --no-crop each fire is stored as full images in data/processed/wildfirespreadts_full/, in
+the same format and with the same attributes (crop_offset (0, 0)). The crop depends on the
+detections of the whole event, future days included, so test metrics use these files. Cropped
+and full-image files never share a folder.
+
 Usage:
     python scripts/forecasting/download_wildfirespreadts.py --dry-run --all-years
     python scripts/forecasting/download_wildfirespreadts.py --years 2019 2020
     python scripts/forecasting/download_wildfirespreadts.py --years 2020 --to-hdf5 --delete-raw
+    python scripts/forecasting/download_wildfirespreadts.py --years 2021 --to-hdf5 --no-crop
 """
 
 from __future__ import annotations
@@ -47,6 +53,8 @@ ZENODO_RECORD = "8006177"
 ARCHIVE_URL = f"https://zenodo.org/api/records/{ZENODO_RECORD}/files/WildfireSpreadTS.zip/content"
 YEARS = (2018, 2019, 2020, 2021)
 DEFAULT_YEARS = (2019,)
+CROPPED_DIR = Path("data/processed/wildfirespreadts")
+FULL_IMAGE_DIR = Path("data/processed/wildfirespreadts_full")
 
 _EOCD = struct.Struct("<4sHHHHIIH")
 _ZIP64_LOCATOR = struct.Struct("<4sIQI")
@@ -480,15 +488,18 @@ def crop_geotransform(geotransform: Iterable[float], crop: Crop) -> list[float]:
     return [x, dx, rx, y, ry, dy]
 
 
-def convert_fire(tifs: list[Path], dest: Path, key: str) -> Crop:
-    """Write the GeoTIFFs of one fire (sorted by date) to a float16 HDF5 file at `dest`."""
+def convert_fire(tifs: list[Path], dest: Path, key: str, full_image: bool = False) -> Crop:
+    """Write the GeoTIFFs of one fire (sorted by date) to a float16 HDF5 file at `dest`.
+
+    The images are cropped around the detections unless `full_image` is set.
+    """
     import h5py
     import rasterio
     from rasterio.windows import Window
 
     ref = _read_reference(tifs)
     count, height, width, _, _ = ref["grid"]
-    crop = fire_crop(ref["union"])
+    crop = Crop(0, 0, height, width) if full_image else fire_crop(ref["union"])
     window = Window(crop.col_off, crop.row_off, crop.width, crop.height)
     year, fire = key.split("/")
 
@@ -597,6 +608,7 @@ def process_fire(
     processed: Path,
     download: Callable[[ZipEntry], None],
     delete_raw: bool = False,
+    full_image: bool = False,
 ) -> FireCheck | None:
     """Download, convert and check one fire; returns None if it was already converted.
 
@@ -622,7 +634,7 @@ def process_fire(
             download(entry)
     partial = dest.with_name(dest.name + ".part")
     try:
-        convert_fire(tifs, partial, key)
+        convert_fire(tifs, partial, key, full_image=full_image)
         result = check_fire_hdf5(partial, tifs, key)
     except (OSError, ValueError) as error:
         partial.unlink(missing_ok=True)
@@ -634,6 +646,20 @@ def process_fire(
     if delete_raw:
         delete_raw_fire(tifs)
     return result
+
+
+def resolve_processed(processed: Path | None, full_image: bool) -> Path:
+    """Output folder of the HDF5 files.
+
+    An existing file counts as converted whatever its crop, so sharing a folder would skip fires
+    without converting them.
+    """
+    folder, other = (FULL_IMAGE_DIR, CROPPED_DIR) if full_image else (CROPPED_DIR, FULL_IMAGE_DIR)
+    folder = processed or folder
+    if folder.resolve() == other.resolve():
+        kind = "full-image" if full_image else "cropped"
+        raise ValueError(f"{other} is not the folder of {kind} files")
+    return folder
 
 
 def processed_summary(processed: Path, years: Iterable[int]) -> dict[int, YearStats]:
@@ -702,8 +728,13 @@ def main() -> None:
     parser.add_argument(
         "--processed",
         type=Path,
-        default=Path("data/processed/wildfirespreadts"),
-        help="Output folder of the HDF5 files (default: %(default)s).",
+        help=f"Output folder of the HDF5 files (default: {CROPPED_DIR}, or {FULL_IMAGE_DIR} "
+        "with --no-crop).",
+    )
+    parser.add_argument(
+        "--no-crop",
+        action="store_true",
+        help="With --to-hdf5: keep the full images instead of cropping around the detections.",
     )
     parser.add_argument(
         "--delete-raw",
@@ -713,6 +744,12 @@ def main() -> None:
     args = parser.parse_args()
     if args.delete_raw and not args.to_hdf5:
         parser.error("--delete-raw requires --to-hdf5")
+    if args.no_crop and not args.to_hdf5:
+        parser.error("--no-crop requires --to-hdf5")
+    try:
+        args.processed = resolve_processed(args.processed, args.no_crop)
+    except ValueError as error:
+        parser.error(str(error))
     selected_years = list(YEARS) if args.all_years else sorted(set(args.years))
 
     print(f"Reading the archive index from Zenodo record {ZENODO_RECORD}...")
@@ -759,6 +796,7 @@ def main() -> None:
                 args.processed,
                 lambda e: download_entry(ARCHIVE_URL, e, args.out, archive_size, progress),
                 delete_raw=args.delete_raw,
+                full_image=args.no_crop,
             )
             if result is not None:
                 tqdm.write(format_check(result))

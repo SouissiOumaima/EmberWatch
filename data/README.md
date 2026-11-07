@@ -81,6 +81,52 @@ the full benchmark needs all four years. The band list of each GeoTIFF is descri
 `WildfireSpreadTS_Documentation.pdf` on the Zenodo record; the authors' reference loader and
 GeoTIFF to HDF5 conversion are at <https://github.com/SebastianGer/WildfireSpreadTS>.
 
+#### Crops for training, full images for testing
+
+Models are trained and validated on `processed/wildfirespreadts/`, where each fire is cropped
+around its detections. The crop depends on the detections of the whole event, future days
+included, so it reveals where the fire goes and raises the share of fire pixels about two times.
+The test metrics therefore use full images, stored in `processed/wildfirespreadts_full/` with the
+same format and attributes (`crop_offset` is `(0, 0)`). The two kinds of file never share a
+folder: the script refuses it.
+
+```powershell
+python scripts/forecasting/download_wildfirespreadts.py --years 2020 2021 --to-hdf5 --no-crop --delete-raw
+```
+
+The command downloads the GeoTIFFs again (29.6 GB) one fire at a time, so the disk holds a single
+fire in raw format, and it can be restarted after an interruption.
+
+| Year | Cropped (`wildfirespreadts/`) | Full images (`wildfirespreadts_full/`) |
+|---|---|---|
+| 2018 | 1.57 GB | not converted |
+| 2019 | 0.57 GB | not converted: training year in fold 1 |
+| 2020 | 1.99 GB | 3.70 GB |
+| 2021 | 1.81 GB | 3.26 GB |
+
+#### Known data issues
+
+Full check of the 607 fires: all files are complete and readable, and they match the Zenodo index.
+
+- **Index 17 is dropped (22 input channels).** This forecast precipitation band changes across
+  the splits, in the source files:
+
+  | Period | Band name | Behaviour |
+  |---|---|---|
+  | Until 2019-11-07 | `total_precipitation_surface_sum` | About 30 to 40 times observed rain |
+  | 2019-11-08 to 2021-03-22 | `total_precipitation_surface_last` | About 12 times observed rain |
+  | From 2021-03-23 | `total_precipitation_surface_last` | 73 to 95% zero pixels per month |
+
+  The last period covers 97.5% of the 2021 test days and no training or validation day.
+- **Select channels by index, not by name.** The `channels` attribute holds the names of the
+  first day of each fire, so `fire_23493978`, `fire_23493983` and `fire_23493986` show `_sum` on
+  27 days that are really `_last`. The other 22 names are the same in all 607 fires.
+- **2021 NDVI gaps, a known train/test difference.** NDVI and EVI2 are NaN on 19.6% of the 2021
+  pixels, against 2.0% in 2018, 1.7% in 2019 and 6.0% in 2020, mostly in July and August 2021.
+  74 of the 156 fires of 2021 have at least 5 consecutive days without NDVI (at most 16). The
+  gaps are in the source files. VIIRS bands are also more often missing in 2021 (10.8%), in gaps
+  of at most 3 days.
+
 ### Kaggle credentials (API token)
 
 Kaggle now issues an API token instead of a `kaggle.json` file (requires `kaggle>=2.0`, see
