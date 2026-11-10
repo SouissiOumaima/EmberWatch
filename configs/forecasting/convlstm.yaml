@@ -1,0 +1,49 @@
+# ConvLSTM on WildfireSpreadTS, fold 1 (data_fold_id=0 in the code of the dataset authors).
+# Values not set here come from default.yaml.
+extends: default.yaml
+data:
+  dataset: wildfirespreadts
+  wildfirespreadts:
+    stats_file: data/processed/wildfirespreadts/channel_stats_2018_2019.json  # training years
+    input_days: 5
+    feature_set: vegetation     # vegetation | multi | all, same sets as the paper
+    first_target_day: 6         # validation and test, so that T = 1, 3, 5 use the same targets
+    pad_multiple: 8             # the U-Net divides by 8, the ConvLSTM by 4
+    max_fires: null             # per year; a small value for tests
+evaluation:
+  border: 0                     # every pixel counts on full images, unlike NDWS tiles
+model:
+  name: convlstm-spread
+  architecture: convlstm        # convlstm | unet
+  convlstm:
+    base_channels: 32
+    hidden_channels: 64
+    num_layers: 2
+    kernel_size: 3
+  unet:
+    base_channels: 32
+    depth: 3
+    dropout: 0.1
+train:
+  epochs: 60
+  batch_size: 32
+  lr: 1.0e-3
+  weight_decay: 0.01            # AdamW default, as in the paper
+  loss: masked_weighted_bce
+  pos_weight: 236               # inverse fire frequency used by the authors for the ConvLSTM
+  grad_clip: 1.0
+  early_stopping_patience: 10   # on the AP of the 2020 crops
+  max_steps: null               # per epoch; a small value for tests
+  num_workers: 2                # Windows: start with 2, each worker reopens the files
+  amp: true                     # GPU only
+  device: auto                  # auto | cpu | cuda
+  checkpoint_dir: models/forecasting
+  seed: 0
+ablation:
+  input_days: [1, 3, 5]         # with first_feature_set; the best T on validation goes on
+  first_feature_set: vegetation
+  second_feature_set: multi
+mlflow:
+  enabled: true
+  tracking_uri: sqlite:///mlruns/mlflow.db
+  experiment: forecasting

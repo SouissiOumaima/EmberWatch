@@ -76,19 +76,27 @@ python scripts/forecasting/download_wildfirespreadts.py --years 2018 2019
 python scripts/forecasting/download_wildfirespreadts.py --all-years             # 48 GB
 ```
 
-`configs/forecasting/default.yaml` trains on 2018-2019, validates on 2020 and tests on 2021, so
-the full benchmark needs all four years. The band list of each GeoTIFF is described in
+`configs/forecasting/default.yaml` uses fold 1 (`data_fold_id=0` in the authors' code): train on
+2018-2019, validation on 2020 and test on 2021, so the full benchmark needs all four years. The band list of each GeoTIFF is described in
 `WildfireSpreadTS_Documentation.pdf` on the Zenodo record; the authors' reference loader and
 GeoTIFF to HDF5 conversion are at <https://github.com/SebastianGer/WildfireSpreadTS>.
 
-#### Crops for training, full images for testing
+#### Crops for training, full images for threshold and test
 
-Models are trained and validated on `processed/wildfirespreadts/`, where each fire is cropped
-around its detections. The crop depends on the detections of the whole event, future days
-included, so it reveals where the fire goes and raises the share of fire pixels about two times.
-The test metrics therefore use full images, stored in `processed/wildfirespreadts_full/` with the
-same format and attributes (`crop_offset` is `(0, 0)`). The two kinds of file never share a
-folder: the script refuses it.
+Each fire in `processed/wildfirespreadts/` is cropped around its detections. The crop depends on
+the detections of the whole event, future days included, so it reveals where the fire goes and
+raises the share of fire pixels about two times. Crops are therefore used only where this cannot
+bias the reported metrics. Fold 1 protocol:
+
+| Step | Years | Data |
+|---|---|---|
+| Training | 2018, 2019 | crops (`wildfirespreadts/`) |
+| Early stopping (best epoch) | 2020 | crops (`wildfirespreadts/`) |
+| Decision threshold (best F1) | 2020 | full images (`wildfirespreadts_full/`) |
+| Test (AP, precision, recall, F1) | 2021 | full images (`wildfirespreadts_full/`) |
+
+Full images are stored in `processed/wildfirespreadts_full/` with the same format and attributes
+(`crop_offset` is `(0, 0)`). The two kinds of file never share a folder: the script refuses it.
 
 ```powershell
 python scripts/forecasting/download_wildfirespreadts.py --years 2020 2021 --to-hdf5 --no-crop --delete-raw

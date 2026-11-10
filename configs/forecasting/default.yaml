@@ -26,8 +26,9 @@ data:
     crop_size: 32                  # random crop of training tiles (paper: 32 x 32); null = 64
     seed: 0
   wildfirespreadts:
-    # Train and validation use the fire crops. The crops depend on the detections of the whole
-    # event, future days included, so the test metrics use full images.
+    # Fold 1: train on 2018-2019 crops, early stopping on 2020 crops, F1 threshold on 2020 full
+    # images, test on 2021 full images. The crops depend on the detections of the whole event,
+    # future days included, so the threshold and the test metrics use full images.
     root: data/processed/wildfirespreadts            # crops, min 66 x 66, padded to patch_size
     test_root: data/processed/wildfirespreadts_full  # full images
     # Index 17 (forecast precipitation) changes across the splits: renamed from _sum to _last on
