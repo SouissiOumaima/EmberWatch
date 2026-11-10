@@ -3,6 +3,10 @@
 NDWS TFRecords are converted once into numpy arrays in the cache folder
 (`<split>_inputs.npy`: N x C x 64 x 64 float32, `<split>_target.npy`: N x 64 x 64 int8)
 and read back with memory mapping. The PyTorch datasets are in `ndws.py`.
+
+WildfireSpreadTS fires are HDF5 files (days x 23 x H x W float16) of different sizes, read
+lazily: see `load_wildfirespreadts`. Channels are always selected by index, because the
+`channels` attribute of a file only holds the names of the first day of that fire.
 """
 
 from __future__ import annotations
@@ -27,6 +31,37 @@ NDWS_CHANNELS = (
     "elevation", "pdsi", "NDVI", "pr", "sph", "th",
     "tmmn", "tmmx", "vs", "erc", "population", "PrevFireMask",
 )  # fmt: skip
+
+# WildfireSpreadTS bands, by index in the HDF5 files.
+WSTS_CHANNELS = (
+    "M11", "I2", "I1", "NDVI", "EVI2", "total_precipitation", "wind_speed", "wind_direction",
+    "minimum_temperature", "maximum_temperature", "energy_release_component",
+    "specific_humidity", "slope", "aspect", "elevation", "pdsi", "land_cover",
+    "forecast_precipitation", "forecast_wind_speed", "forecast_wind_direction",
+    "forecast_temperature", "forecast_specific_humidity", "active_fire",
+)  # fmt: skip
+WSTS_REFLECTANCE = (0, 1, 2)
+WSTS_FILL_VALUE = -100.0  # missing reflectance, other negative values are real measurements
+WSTS_VEGETATION_INDICES = (3, 4)  # NDVI and EVI2 come from one product, missing together
+WSTS_NDVI, WSTS_LAND_COVER, WSTS_FORECAST_PRECIPITATION, WSTS_ACTIVE_FIRE = 3, 16, 17, 22
+WSTS_N_LAND_COVER = 17  # classes 1 to 17
+# Degrees. Aspect and observed wind span 0-360, forecast wind -90 to 90: each angle gets its
+# own sin / cos pair, so the two wind conventions are never mixed.
+WSTS_CIRCULAR = (7, 13, 19)
+WSTS_GROUPS = {
+    "vegetation": (0, 1, 2, 3, 4),
+    "land_cover": (16,),
+    "topography": (12, 13, 14),
+    "weather": (5, 6, 7, 8, 9, 11),
+    "erc_drought": (10, 15),
+    "forecast": (17, 18, 19, 20, 21),
+}
+# Same sets as the WildfireSpreadTS paper; the fire mask is always added.
+WSTS_FEATURE_SETS = {
+    "vegetation": ("vegetation",),
+    "multi": ("vegetation", "land_cover", "topography", "weather"),
+    "all": tuple(WSTS_GROUPS),
+}
 
 
 @dataclass
@@ -303,8 +338,347 @@ def crop_border(a: np.ndarray, border: int) -> np.ndarray:
     return a[..., border:-border, border:-border]
 
 
+@dataclass(frozen=True)
+class WstsLayout:
+    """Channels of the encoded inputs: standardised, sin / cos, masks, one-hot, fire mask."""
+
+    continuous: tuple[int, ...]
+    circular: tuple[int, ...]
+    vegetation_mask: bool
+    land_cover: bool
+    names: tuple[str, ...]
+
+    @property
+    def fire_channel(self) -> int:
+        return len(self.names) - 1
+
+
+def wsts_layout(
+    feature_set: str = "vegetation", drop_channels: Sequence[int] = (WSTS_FORECAST_PRECIPITATION,)
+) -> WstsLayout:
+    """Encoded channels of a feature set, without the bands of `drop_channels`."""
+    if feature_set not in WSTS_FEATURE_SETS:
+        raise ValueError(f"unknown feature set {feature_set!r}, use {sorted(WSTS_FEATURE_SETS)}")
+    bands = {band for group in WSTS_FEATURE_SETS[feature_set] for band in WSTS_GROUPS[group]}
+    bands -= set(drop_channels)
+    circular = tuple(sorted(bands & set(WSTS_CIRCULAR)))
+    land_cover = WSTS_LAND_COVER in bands
+    continuous = tuple(sorted(bands - set(circular) - {WSTS_LAND_COVER}))
+    vegetation_mask = WSTS_NDVI in bands
+    names = [WSTS_CHANNELS[i] for i in continuous]
+    for i in circular:
+        names += [f"{WSTS_CHANNELS[i]}_sin", f"{WSTS_CHANNELS[i]}_cos"]
+    if vegetation_mask:
+        names.append("vegetation_missing")
+    if land_cover:
+        names += [f"land_cover_{k}" for k in range(1, WSTS_N_LAND_COVER + 1)]
+    names.append("active_fire_mask")
+    return WstsLayout(continuous, circular, vegetation_mask, land_cover, tuple(names))
+
+
+@dataclass
+class WstsStats:
+    """Mean and standard deviation of the 23 bands over the training years."""
+
+    mean: list[float]
+    std: list[float]
+    years: list[int]
+    n_days: int
+    max_fires: int | None = None
+
+    def save(self, path: str | Path) -> None:
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(asdict(self), indent=2) + "\n", encoding="utf-8")
+
+    @classmethod
+    def load(cls, path: str | Path) -> WstsStats:
+        return cls(**json.loads(Path(path).read_text(encoding="utf-8")))
+
+
+def active_fire_mask(values: np.ndarray) -> np.ndarray:
+    """Fire where the detection time is positive; NaN means no detection."""
+    return np.nan_to_num(values, nan=0.0) > 0
+
+
+def clean_wsts_days(days: np.ndarray) -> np.ndarray:
+    """float32 copy of T x 23 x H x W bands, with the reflectance fill value as NaN."""
+    days = days.astype(np.float32)
+    bands = list(WSTS_REFLECTANCE)
+    days[:, bands] = np.where(days[:, bands] == WSTS_FILL_VALUE, np.nan, days[:, bands])
+    return days
+
+
+def forward_fill_vegetation(days: np.ndarray, previous: np.ndarray | None = None) -> np.ndarray:
+    """Fill NDVI and EVI2 of T x 23 x H x W bands in time, in place.
+
+    `previous` (2 x H x W) holds the values before the first day. Returns the T x H x W mask
+    of pixels whose NDVI was missing, whether they could be filled or not.
+    """
+    bands = list(WSTS_VEGETATION_INDICES)
+    missing = np.isnan(days[:, WSTS_NDVI])
+    last = previous
+    for t in range(days.shape[0]):
+        if last is not None:
+            days[t, bands] = np.where(np.isnan(days[t, bands]), last, days[t, bands])
+        last = days[t, bands]
+    return missing
+
+
+def encode_wsts(
+    days: np.ndarray,
+    layout: WstsLayout,
+    stats: WstsStats,
+    vegetation_missing: np.ndarray | None = None,
+) -> np.ndarray:
+    """Encode cleaned T x 23 x H x W bands as T x C x H x W float32 inputs.
+
+    Missing continuous values become 0, the mean of the channel after standardisation.
+    """
+    n_days, _, height, width = days.shape
+    out = np.zeros((n_days, len(layout.names), height, width), dtype=np.float32)
+    c = 0
+    for band in layout.continuous:
+        out[:, c] = np.nan_to_num((days[:, band] - stats.mean[band]) / stats.std[band], nan=0.0)
+        c += 1
+    for band in layout.circular:
+        angle = np.deg2rad(days[:, band])
+        out[:, c] = np.nan_to_num(np.sin(angle), nan=0.0)
+        out[:, c + 1] = np.nan_to_num(np.cos(angle), nan=0.0)
+        c += 2
+    if layout.vegetation_mask:
+        if vegetation_missing is None:
+            vegetation_missing = np.isnan(days[:, WSTS_NDVI])
+        out[:, c] = vegetation_missing
+        c += 1
+    if layout.land_cover:
+        classes = np.nan_to_num(days[:, WSTS_LAND_COVER], nan=0.0).astype(np.int64)
+        for value in range(1, WSTS_N_LAND_COVER + 1):
+            out[:, c] = classes == value
+            c += 1
+    out[:, c] = active_fire_mask(days[:, WSTS_ACTIVE_FIRE])
+    return out
+
+
+def wsts_files(root: str | Path, years: Sequence[int], max_fires: int | None = None) -> list[Path]:
+    """HDF5 files of the selected years; `max_fires` keeps the first fires of each year."""
+    files: list[Path] = []
+    for year in years:
+        found = sorted((Path(root) / str(year)).glob("*.h5"))
+        if not found:
+            raise FileNotFoundError(
+                f"no WildfireSpreadTS file in {Path(root) / str(year)}; "
+                "run scripts/forecasting/download_wildfirespreadts.py"
+            )
+        files += found[:max_fires]
+    return files
+
+
+def compute_wsts_stats(files: Sequence[Path], years: Sequence[int]) -> WstsStats:
+    """Per-band mean and std over every valid value of the given fires."""
+    import h5py
+
+    n_bands = len(WSTS_CHANNELS)
+    total, total_sq, count = np.zeros(n_bands), np.zeros(n_bands), np.zeros(n_bands)
+    n_days = 0
+    for path in files:
+        with h5py.File(path, "r") as f:
+            data = f["data"]
+            for t in range(data.shape[0]):
+                values = clean_wsts_days(data[t : t + 1])[0].astype(np.float64)
+                valid = np.isfinite(values)
+                values = np.where(valid, values, 0.0)
+                total += values.sum(axis=(1, 2))
+                total_sq += np.square(values).sum(axis=(1, 2))
+                count += valid.sum(axis=(1, 2))
+            n_days += data.shape[0]
+    count = np.maximum(count, 1)
+    mean = total / count
+    std = np.sqrt(np.maximum(total_sq / count - np.square(mean), 0.0))
+    std = np.where(std > 0, std, 1.0)
+    return WstsStats(mean.tolist(), std.tolist(), [int(y) for y in years], n_days)
+
+
+def load_or_compute_wsts_stats(
+    root: str | Path,
+    train_years: Sequence[int],
+    stats_file: str | Path | None = None,
+    max_fires: int | None = None,
+) -> WstsStats:
+    """Statistics of the training years, read from `stats_file` when it matches them."""
+    years = [int(y) for y in train_years]
+    if stats_file is not None and Path(stats_file).is_file():
+        stats = WstsStats.load(stats_file)
+        if stats.years != years or stats.max_fires != max_fires:
+            raise ValueError(f"{stats_file} does not match the training years: delete it")
+        return stats
+    stats = compute_wsts_stats(wsts_files(root, years, max_fires), years)
+    stats.max_fires = max_fires
+    if stats_file is not None:
+        stats.save(stats_file)
+    return stats
+
+
+class WildfireSpreadTSDataset:
+    """Windows of `input_days` consecutive days and the fire mask of the next day.
+
+    Samples are (inputs T x C x h x w, target h x w, valid h x w). `valid` is False on padding.
+    Only real days are used as inputs: the first target of a fire is day `input_days + 1`, or
+    `first_target_day` (counted from 1) when it is later. With `random_crop`, a patch of
+    `patch_size` is chosen as in the paper of the dataset: the best of `crop_tries` random
+    positions, scored mainly on the fire of the target. Smaller images are padded to
+    `patch_size` and to a multiple of `pad_multiple`, at a random position with `random_crop`.
+    """
+
+    def __init__(
+        self,
+        files: Sequence[Path],
+        layout: WstsLayout,
+        stats: WstsStats,
+        input_days: int = 5,
+        first_target_day: int | None = None,
+        patch_size: int | None = None,
+        random_crop: bool = False,
+        pad_multiple: int = 1,
+        crop_tries: int = 10,
+    ) -> None:
+        import h5py
+
+        first_target_day = first_target_day or input_days + 1
+        if first_target_day <= input_days:
+            raise ValueError(f"day {first_target_day} has no {input_days} days of input")
+        if random_crop and patch_size is None:
+            raise ValueError("random_crop needs a patch_size")
+        self.files = [str(p) for p in files]
+        self.layout = layout
+        self.stats = stats
+        self.input_days = input_days
+        self.first_target_day = first_target_day
+        self.patch_size = patch_size
+        self.random_crop = random_crop
+        self.pad_multiple = pad_multiple
+        self.crop_tries = crop_tries
+        self.windows: list[tuple[int, int]] = []
+        for fire, path in enumerate(self.files):
+            with h5py.File(path, "r") as f:
+                n_days = f["data"].shape[0]
+            self.windows += [(fire, t) for t in range(first_target_day - 1, n_days)]
+
+    def __len__(self) -> int:
+        return len(self.windows)
+
+    @staticmethod
+    def _previous_vegetation(data: Any, first_day: int) -> np.ndarray | None:
+        """NDVI and EVI2 of the latest day with any value before `first_day`.
+
+        The search stops there, otherwise pixels that never have a value (up to 18% of a fire)
+        would read the whole fire for every window.
+        """
+        bands = list(WSTS_VEGETATION_INDICES)
+        for t in range(first_day - 1, -1, -1):
+            values = data[t, bands].astype(np.float32)
+            if np.isfinite(values).any():
+                return values
+        return None
+
+    def _crop_origin(self, fire: np.ndarray, target: np.ndarray) -> tuple[int, int]:
+        size = self.patch_size
+        height, width = target.shape
+        best, origin = -1.0, (0, 0)
+        for _ in range(self.crop_tries):
+            top = int(np.random.randint(0, max(height - size, 0) + 1))
+            left = int(np.random.randint(0, max(width - size, 0) + 1))
+            window = (slice(top, top + size), slice(left, left + size))
+            score = float(fire[(slice(None), *window)].mean() + 1000 * target[window].mean())
+            if score > best:
+                best, origin = score, (top, left)
+        return origin
+
+    def _pad(self, x: np.ndarray, target: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        height, width = target.shape
+        size = self.patch_size or 0
+        new_height = int(np.ceil(max(height, size) / self.pad_multiple)) * self.pad_multiple
+        new_width = int(np.ceil(max(width, size) / self.pad_multiple)) * self.pad_multiple
+        if self.random_crop:
+            top = int(np.random.randint(0, new_height - height + 1))
+            left = int(np.random.randint(0, new_width - width + 1))
+        else:
+            top, left = (new_height - height) // 2, (new_width - width) // 2
+        padded_x = np.zeros((*x.shape[:2], new_height, new_width), dtype=np.float32)
+        padded_x[..., top : top + height, left : left + width] = x
+        padded_target = np.zeros((new_height, new_width), dtype=np.float32)
+        padded_target[top : top + height, left : left + width] = target
+        valid = np.zeros((new_height, new_width), dtype=bool)
+        valid[top : top + height, left : left + width] = True
+        return padded_x, padded_target, valid
+
+    def __getitem__(self, index: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        import h5py
+
+        fire, t = self.windows[index]
+        first_day = t - self.input_days
+        with h5py.File(self.files[fire], "r") as f:
+            data = f["data"]
+            days = clean_wsts_days(data[first_day:t])
+            target = active_fire_mask(data[t, WSTS_ACTIVE_FIRE].astype(np.float32))
+            missing = None
+            if self.layout.vegetation_mask:
+                previous = None
+                if np.isnan(days[0, WSTS_NDVI]).any():
+                    previous = self._previous_vegetation(data, first_day)
+                missing = forward_fill_vegetation(days, previous)
+
+        if self.random_crop:
+            fire_days = active_fire_mask(days[:, WSTS_ACTIVE_FIRE])
+            top, left = self._crop_origin(fire_days, target)
+            rows, cols = slice(top, top + self.patch_size), slice(left, left + self.patch_size)
+            days, target = days[:, :, rows, cols], target[rows, cols]
+            missing = None if missing is None else missing[:, rows, cols]
+        return self._pad(encode_wsts(days, self.layout, self.stats, missing), target)
+
+
 def load_wildfirespreadts(
-    root: str | Path, years: list[int], input_days: int = 5
-) -> tuple[np.ndarray, np.ndarray, list[str]]:
-    """Load WildfireSpreadTS windows: inputs N x T x C x H x W, targets N x H x W, channel names."""
-    raise NotImplementedError
+    root: str | Path,
+    years: Sequence[int],
+    input_days: int = 5,
+    *,
+    stats: WstsStats,
+    feature_set: str = "vegetation",
+    drop_channels: Sequence[int] = (WSTS_FORECAST_PRECIPITATION,),
+    first_target_day: int | None = None,
+    patch_size: int | None = None,
+    random_crop: bool = False,
+    pad_multiple: int = 1,
+    max_fires: int | None = None,
+) -> WildfireSpreadTSDataset:
+    """Windows of the fires of `years` in `root`, read lazily.
+
+    Fires differ in size, so the samples cannot be stacked in one array. The result works with
+    a torch `DataLoader`. `stats` must come from the training years.
+    """
+    return WildfireSpreadTSDataset(
+        wsts_files(root, years, max_fires),
+        wsts_layout(feature_set, drop_channels),
+        stats,
+        input_days,
+        first_target_day,
+        patch_size,
+        random_crop,
+        pad_multiple,
+    )
+
+
+def summarize_windows(dataset: WildfireSpreadTSDataset) -> dict[str, int]:
+    """Number of windows, of windows without fire on the target day, and of fires."""
+    import h5py
+
+    empty = 0
+    targets_by_fire: dict[int, list[int]] = {}
+    for fire, t in dataset.windows:
+        targets_by_fire.setdefault(fire, []).append(t)
+    for fire, targets in targets_by_fire.items():
+        with h5py.File(dataset.files[fire], "r") as f:
+            data = f["data"]
+            for t in targets:
+                empty += not active_fire_mask(data[t, WSTS_ACTIVE_FIRE].astype(np.float32)).any()
+    return {"windows": len(dataset), "empty_target": empty, "fires": len(targets_by_fire)}
