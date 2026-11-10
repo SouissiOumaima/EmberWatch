@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -80,6 +81,42 @@ def sample_training_pixels(
         chosen = windows[tiles[keep], :, rows[keep], cols[keep]]
         features.append(chosen.reshape(len(chosen), -1))
         labels.append((label[keep] > 0).astype(np.int8))
+    return np.concatenate(features), np.concatenate(labels)
+
+
+def padded_neighbourhood_features(day: np.ndarray, size: int = 3) -> np.ndarray:
+    """Features (H x W x C * size^2) of a C x H x W day; image edges are repeated.
+
+    Unlike `neighbourhood_features`, every pixel gets a prediction: WildfireSpreadTS metrics
+    use all the pixels of the image.
+    """
+    r = size // 2
+    padded = np.pad(day, ((0, 0), (r, r), (r, r)), mode="edge")
+    return neighbourhood_features(padded[None], size)[0]
+
+
+def sample_window_pixels(
+    batches: Iterable[tuple[Any, Any, Any]],
+    n_windows: int,
+    size: int = 3,
+    max_pixels: int = 1_000_000,
+    seed: int = 0,
+) -> tuple[np.ndarray, np.ndarray]:
+    """Random valid pixels of one-day windows, with the natural class balance.
+
+    `batches` yields (inputs 1 x 1 x C x H x W, target 1 x H x W, valid 1 x H x W). Returns
+    features (M x C * size^2) and labels (M,).
+    """
+    rng = np.random.default_rng(seed)
+    per_window = int(np.ceil(max_pixels / n_windows))
+    features, labels = [], []
+    for x, target, valid in batches:
+        day, target, valid = np.asarray(x[0, -1]), np.asarray(target[0]), np.asarray(valid[0])
+        rows, cols = np.nonzero(valid)
+        chosen = rng.integers(0, rows.size, size=per_window)
+        rows, cols = rows[chosen], cols[chosen]
+        features.append(padded_neighbourhood_features(day, size)[rows, cols])
+        labels.append((target[rows, cols] > 0).astype(np.int8))
     return np.concatenate(features), np.concatenate(labels)
 
 
