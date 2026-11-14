@@ -452,18 +452,3 @@ def tile_frame(
     tiles = np.stack([frame[y : y + tile_size, x : x + tile_size] for y, x in corners])
     return tiles, corners
 
-
-class FrameStackDataset:
-    """Rolling stacks of the last N frames of each sequence, tiled, with labels."""
-
-    def __init__(self, index: pd.DataFrame, n_frames: int = 3, tile_size: int = 224) -> None:
-        self.index = index
-        self.n_frames = n_frames
-        self.tile_size = tile_size
-
-    def __len__(self) -> int:
-        raise NotImplementedError
-
-    def __getitem__(self, i: int) -> tuple[np.ndarray, np.ndarray, int]:
-        """Return (tiles T x N x C x H x W, tile labels, image label)."""
-        raise NotImplementedError
