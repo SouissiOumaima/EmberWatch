@@ -2,21 +2,112 @@
 
 from __future__ import annotations
 
+import shutil
+import zlib
 from pathlib import Path
 
 from emberwatch.common.contracts import Box
+
+IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png"}
+VAL_FRACTION_MODULO = 10  # about 1 train image out of 10 goes to validation
 
 
 def yolo_to_box(line: str, width: int, height: int) -> tuple[int, Box]:
     """Parse a YOLO label line `cls cx cy w h` (normalised) into a class id and a pixel box."""
     cls, cx, cy, w, h = line.split()
     cx, cy, w, h = float(cx) * width, float(cy) * height, float(w) * width, float(h) * height
-    return int(cls), Box(x1=cx - w / 2, y1=cy - h / 2, x2=cx + w / 2, y2=cy + h / 2)
+    # Boxes touching the border can land a hair below 0 through float rounding.
+    box = Box(
+        x1=max(cx - w / 2, 0.0),
+        y1=max(cy - h / 2, 0.0),
+        x2=min(cx + w / 2, width),
+        y2=min(cy + h / 2, height),
+    )
+    return int(cls), box
 
 
-def convert_dfire(src: str | Path, dst: str | Path, keep_classes: tuple[int, ...] = (0,)) -> int:
-    """Copy D-Fire images and keep only the smoke class; returns the number of images written."""
-    raise NotImplementedError
+def box_to_yolo(cls: int, box: Box, width: int, height: int) -> str:
+    """Format a pixel box as a YOLO label line `cls cx cy w h`, normalised by the image size."""
+    x1, y1 = max(box.x1, 0.0), max(box.y1, 0.0)
+    x2, y2 = min(box.x2, width), min(box.y2, height)
+    cx, cy = (x1 + x2) / 2 / width, (y1 + y2) / 2 / height
+    w, h = (x2 - x1) / width, (y2 - y1) / height
+    return f"{cls} {cx:.6f} {cy:.6f} {w:.6f} {h:.6f}"
+
+
+def _keep_labels(label_path: Path, keep_classes: tuple[int, ...]) -> list[str]:
+    """Return the label lines of the kept classes, with class ids renumbered from 0."""
+    if not label_path.exists():
+        return []
+    kept = []
+    for line in label_path.read_text(encoding="utf-8").splitlines():
+        parts = line.split()
+        if len(parts) == 5 and int(parts[0]) in keep_classes:
+            kept.append(" ".join([str(keep_classes.index(int(parts[0]))), *parts[1:]]))
+    return kept
+
+
+def convert_dfire(
+    src: str | Path,
+    dst: str | Path,
+    keep_classes: tuple[int, ...] = (0,),
+    seed: int = 0,
+) -> int:
+    """Copy D-Fire images and keep only the smoke class; returns the number of images written.
+
+    Images without a kept box are copied with an empty label file: they are the negatives that
+    teach the model not to fire on clouds or haze. If the source already has a `val` folder it
+    is kept as is (no train/val leak); otherwise a validation split is carved out of `train`
+    from a hash of `seed` and the file name, so it is the same on every run. `test` is left
+    untouched.
+    """
+    src, dst = Path(src), Path(dst)
+    has_val = any(p.parent.name == "val" for p in src.rglob("images"))
+    written = 0
+    for images_dir in sorted(src.rglob("images")):
+        labels_dir = images_dir.parent / "labels"
+        if not labels_dir.is_dir():
+            continue
+        for image in sorted(images_dir.iterdir()):
+            if image.suffix.lower() not in IMAGE_SUFFIXES:
+                continue
+            split = images_dir.parent.name
+            carve = split == "train" and not has_val
+            if carve and zlib.crc32(f"{seed}:{image.stem}".encode()) % VAL_FRACTION_MODULO == 0:
+                split = "val"
+            name = f"dfire_{image.stem}"
+            (dst / "images" / split).mkdir(parents=True, exist_ok=True)
+            (dst / "labels" / split).mkdir(parents=True, exist_ok=True)
+            shutil.copy2(image, dst / "images" / split / f"{name}{image.suffix.lower()}")
+            kept = _keep_labels(labels_dir / f"{image.stem}.txt", keep_classes)
+            text = "\n".join(kept) + ("\n" if kept else "")
+            (dst / "labels" / split / f"{name}.txt").write_text(text, encoding="utf-8")
+            written += 1
+    return written
+
+
+def split_counts(root: str | Path) -> dict[str, int]:
+    """Number of images in each split under `root/images`."""
+    images = Path(root) / "images"
+    if not images.is_dir():
+        return {}
+    return {
+        d.name: sum(p.suffix.lower() in IMAGE_SUFFIXES for p in d.iterdir())
+        for d in sorted(images.iterdir())
+        if d.is_dir()
+    }
+
+
+def split_overlap(root: str | Path) -> dict[str, list[str]]:
+    """File stems found in more than one split under `root/images`, mapped to their splits."""
+    seen: dict[str, list[str]] = {}
+    images = Path(root) / "images"
+    if images.is_dir():
+        for split_dir in sorted(d for d in images.iterdir() if d.is_dir()):
+            for image in split_dir.iterdir():
+                if image.suffix.lower() in IMAGE_SUFFIXES:
+                    seen.setdefault(image.stem, []).append(split_dir.name)
+    return {stem: splits for stem, splits in seen.items() if len(splits) > 1}
 
 
 def convert_hpwren(src: str | Path, dst: str | Path) -> int:
@@ -26,4 +117,15 @@ def convert_hpwren(src: str | Path, dst: str | Path) -> int:
 
 def write_dataset_yaml(root: str | Path, names: tuple[str, ...] = ("smoke",)) -> Path:
     """Write the Ultralytics dataset YAML for the merged dataset."""
-    raise NotImplementedError
+    root = Path(root).resolve()
+    lines = [
+        f"path: {root.as_posix()}",
+        "train: images/train",
+        "val: images/val",
+        "test: images/test",
+        "names:",
+        *[f"  {i}: {name}" for i, name in enumerate(names)],
+    ]
+    path = root / "dataset.yaml"
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return path
