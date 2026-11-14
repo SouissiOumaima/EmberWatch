@@ -36,11 +36,12 @@ def test_sequence_table_flags():
     assert not table["empty"].any()
 
 
-def test_known_empty_sequence_is_excluded():
-    table = make_figlib_splits.sequence_table([*NAMES, "20250123_GilmanFire_tdllns-mobo-c"])
+def test_known_empty_sequences_are_excluded():
+    unusable = ["20250123_GilmanFire_tdllns-mobo-c", "20200831_FIRE_wc-n-mobo-c"]
+    table = make_figlib_splits.sequence_table([*NAMES, *unusable])
     kept, excluded = make_figlib_splits.select(table, False, False, False)
-    assert excluded["empty"] == 1
-    assert "20250123_GilmanFire_tdllns-mobo-c" not in set(kept["sequence_id"])
+    assert excluded["empty"] == 2
+    assert not set(unusable) & set(kept["sequence_id"])
 
 
 def test_default_selection_drops_monochrome_and_night_only():
@@ -88,6 +89,27 @@ def test_report_lists_empty_sequences(tmp_path):
     report = tmp_path / "report.md"
     args = ["--local", str(local), "--out", str(tmp_path / "s.csv"), "--report", str(report)]
     assert make_figlib_splits.main(args) == 0
-    assert "Empty sequences (no frame, left out): `20160604_FIRE_rm-n-mobo-c`." in (
+    assert "left out): `20160604_FIRE_rm-n-mobo-c` (no frame on disk)." in (
         report.read_text(encoding="utf-8")
     )
+
+
+def test_sequence_list_gives_the_same_split_as_a_local_folder(tmp_path):
+    local = _local_figlib(tmp_path / "figlib", NAMES)
+    names = tmp_path / "sequences.txt"
+    names.write_text("# frozen list\n\n" + "\n".join(NAMES) + "\n", encoding="utf-8")
+    outputs = []
+    for source in (["--local", str(local)], ["--sequence-list", str(names)]):
+        out = tmp_path / f"splits_{source[0][2:]}.csv"
+        args = [*source, "--out", str(out), "--report", str(tmp_path / "r.md")]
+        assert make_figlib_splits.main(args) == 0
+        outputs.append(out.read_text())
+    assert outputs[0] == outputs[1]
+
+
+def test_frozen_sequence_list_of_the_repo():
+    from pathlib import Path
+
+    path = Path(__file__).parents[2] / "configs/temporal_detection/figlib_sequences.txt"
+    names = [n for n in path.read_text(encoding="utf-8").splitlines() if n and n[0] != "#"]
+    assert len(names) == len(set(names)) == 525

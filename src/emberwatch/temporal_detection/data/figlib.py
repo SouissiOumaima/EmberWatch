@@ -49,9 +49,10 @@ SITE_ALIASES = {
     "lo": "mlo",  # Mount Laguna Observatory
 }
 GENERIC_FIRE_NAMES = {"", "prescribed", "structure", "vegmgmt", "wildlanddrills"}
-# Sequences listed on HPWREN but with no frame to load
+# Sequences listed on HPWREN but without any labelled frame to load
 EMPTY_SEQUENCES = {
-    "20250123_GilmanFire_tdllns-mobo-c": "no frame on HPWREN (duplicate of tdlln-s-mobo-c)",
+    "20250123_GilmanFire_tdllns-mobo-c": "no frame on HPWREN, duplicate of tdlln-s-mobo-c",
+    "20200831_FIRE_wc-n-mobo-c": "frames named <timestamp>.jpg without smoke offset, so no label",
 }
 # site, optional direction or sub-camera ("n", "tcs3"), model, optional colour/mono flag
 _SEQUENCE_CAMERA = re.compile(

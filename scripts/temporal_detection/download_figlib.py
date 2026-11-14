@@ -52,7 +52,7 @@ from emberwatch.temporal_detection.data.figlib import (
     sequence_flags,
 )
 
-FIGLIB_URL = "https://www.hpwren.ucsd.edu/FIgLib/HPWREN-FIgLib-Data/"
+FIGLIB_URL = "https://cdn.hpwren.ucsd.edu/HPWREN-FIgLib-Data/index.html"
 ARCHIVE_SUFFIXES = (".tgz", ".tar.gz", ".tar")
 INDEX_PAGES = ("index.html", "index.htm")
 USER_AGENT = "EmberWatch-FIgLib-downloader/0.1"
@@ -255,15 +255,22 @@ def download_folder(
     """Download the frames of one sequence folder in parallel; return the number of frames.
 
     Frames already on disk are skipped, so an interrupted sequence resumes where it stopped.
+    Frames that HPWREN serves empty (0 bytes) are left out with a warning, instead of failing
+    the whole sequence (e.g. one frame of 20231110.112257-Border36Fire-om-w-mobo-c).
     """
     target = out / sequence_id
     names = sorted({_entry_name(u): u for u in list_links(url)}.items())
     frames = [(name, frame_url) for name, frame_url in names if parse_frame_name(name)]
     todo = [(name, frame_url) for name, frame_url in frames if not (target / name).exists()]
 
+    empty: list[str] = []
+
     def fetch_one(item: tuple[str, str]) -> None:
         name, frame_url = item
         data = _fetch(frame_url)
+        if not data:
+            empty.append(name)
+            return
         _write_atomic(transform(data) if transform else data, target / name)
 
     done = len(frames) - len(todo)
@@ -276,7 +283,9 @@ def download_folder(
             done += 1
             if progress:
                 progress(done, len(frames))
-    return len(frames)
+    if empty:
+        print(f"\n  {len(empty)} empty frame(s) on HPWREN, left out: {', '.join(sorted(empty))}")
+    return len(frames) - len(empty)
 
 
 def write_sequence_index(out: Path) -> Path:
@@ -384,6 +393,9 @@ def main(argv: list[str] | None = None) -> int:
                     url, sequence_id, args.out, transform, args.workers, progress
                 )
             elapsed = time.monotonic() - start
+            if n_frames == 0:
+                print(f"\r{prefix}: no labelled frame (names without smoke offset), skipped")
+                continue
             print(f"\r{prefix}: {n_frames} images ok ({elapsed / 60:.1f} min in total)")
         except Exception as error:  # keep going: one broken sequence must not stop the rest
             print(f"\n{prefix}: FAILED ({error})", file=sys.stderr)

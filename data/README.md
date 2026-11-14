@@ -172,3 +172,29 @@ Lookup order (the same as the Kaggle client):
 `access_token`, `access_token.txt` and `kaggle.json` are listed in `.gitignore` as a safety net.
 The token is personal: do not commit it, paste it in notebooks or share it in screenshots.
 If it leaks, revoke it on the same Kaggle settings page and generate a new one.
+
+
+
+
+
+
+## FIgLib (temporal detection, member 1)
+
+Two private Kaggle datasets built by `notebooks/temporal_detection/kaggle_figlib_download.ipynb`
+from `contracts/figlib_splits.csv` (493 sequences, from the frozen list
+`configs/temporal_detection/figlib_sequences.txt`):
+
+| Dataset | Sequences | Frames | Size |
+|---|---|---|---|
+| [ljhadil/figlib-1040x1856-part1](https://www.kaggle.com/datasets/ljhadil/figlib-1040x1856-part1) | 247 | 19,370 | 7.95 GB |
+| [ljhadil/figlib-1040x1856-part2](https://www.kaggle.com/datasets/ljhadil/figlib-1040x1856-part2) | 246 | 18,475 | 6.19 GB |
+
+Each sequence is a folder `figlib_1040x1856_partN/<sequence_id>/<sequence_id>/` of
+`<timestamp>_<offset>.jpg` frames, already resized and cropped to 1040 x 1856 (sky rows removed),
+plus `index.csv`. The notebook packs one `.tar` per sequence (Kaggle turns at most about 500
+output files into a dataset) and Kaggle extracts them, hence the repeated folder name. In a
+Kaggle notebook, add both datasets as input; they appear under `/kaggle/input/`. Ask member 1
+for access.
+
+Locally: `python scripts/temporal_detection/download_figlib.py --splits contracts/figlib_splits.csv --preprocess`
+(slow on a home connection, resumes where it stopped).

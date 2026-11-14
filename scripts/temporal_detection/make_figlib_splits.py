@@ -1,15 +1,19 @@
 """Build the FIgLib splits file (interface I1) and its no-leakage report.
 
-Only sequence names are needed, not the images: the list comes from the HPWREN index
-(--index-url) or from a local download (--local). Sequences of one fire (same date, or same
-fire name within a few days) stay in one split, and whole camera viewpoints are held out for
-test, so that test also measures generalisation to cameras never seen in training.
+Only sequence names are needed, not the images: the list comes from a frozen list of names
+(--sequence-list, the I1 reference), the live HPWREN index (--index-url) or a local download
+(--local). HPWREN keeps adding sequences, so the I1 split is built from the frozen list.
+Sequences of one fire (close dates, same fire name, or same camera within a few days) stay in
+one split, and whole camera viewpoints are held out for test, so that test also measures
+generalisation to cameras never seen in training.
 
 By default, monochrome cameras ("-m") and night-time fires are left out, as in the
 SmokeyNet paper. --exclude-iqeye also leaves out the older iqeye cameras, which take one
 image every 2 minutes instead of every minute.
 
 Examples:
+    python scripts/temporal_detection/make_figlib_splits.py \
+        --sequence-list configs/temporal_detection/figlib_sequences.txt
     python scripts/temporal_detection/make_figlib_splits.py --index-url <URL>
     python scripts/temporal_detection/make_figlib_splits.py --local data/raw/figlib \
         --out data/interim/splits.csv
@@ -142,8 +146,13 @@ def report_markdown(
         + ", ".join(f"{count} {reason}" for reason, count in excluded.items())
         + ".",
         "",
-        "Empty sequences (no frame, left out): "
-        + (", ".join(f"`{e}`" for e in sorted(empty or [])) or "none")
+        "Empty sequences (no labelled frame, left out): "
+        + (
+            ", ".join(
+                f"`{e}` ({EMPTY_SEQUENCES.get(e, 'no frame on disk')})" for e in sorted(empty or [])
+            )
+            or "none"
+        )
         + ".",
         "",
         "Camera name corrected: `tdllns-mobo-c` is read as `tdlln-s-mobo-c` (same site, day and",
@@ -179,6 +188,11 @@ def main(argv: list[str] | None = None) -> int:
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--index-url", help="HPWREN index page listing the sequences.")
     source.add_argument("--local", type=Path, help="Folder of a local FIgLib download.")
+    source.add_argument(
+        "--sequence-list",
+        type=Path,
+        help="Text file with one sequence id per line ('#' starts a comment).",
+    )
     parser.add_argument("--out", type=Path, default=Path("contracts/figlib_splits.csv"))
     parser.add_argument("--report", type=Path, default=Path("docs/figlib_splits_report.md"))
     parser.add_argument("--val-frac", type=float, default=0.15)
@@ -215,6 +229,10 @@ def main(argv: list[str] | None = None) -> int:
 
         sequence_ids, source_name = list(find_sequences(args.index_url)), args.index_url
         empty = set()
+    elif args.sequence_list:
+        lines = args.sequence_list.read_text(encoding="utf-8").splitlines()
+        sequence_ids = [line.strip() for line in lines if line.strip() and not line.startswith("#")]
+        source_name, empty = args.sequence_list.as_posix(), set()
     else:
         sequence_ids, empty = [], set()
         for folder in sorted(p for p in args.local.iterdir() if p.is_dir()):

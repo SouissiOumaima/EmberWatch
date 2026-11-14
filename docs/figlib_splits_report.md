@@ -1,6 +1,6 @@
 # FIgLib splits: no-leakage report
 
-Generated 2026-11-05 21:33 UTC from https://cdn.hpwren.ucsd.edu/HPWREN-FIgLib-Data/index.html (seed 0).
+Generated 2026-11-13 18:01 UTC from configs/temporal_detection/figlib_sequences.txt (seed 0).
 
 How the split is built:
 
@@ -15,8 +15,8 @@ How the split is built:
 
 | Split | Sequences | Dates | Fire names | Viewpoints | Viewpoints also in train | Sequences from new viewpoints |
 | --- | --- | --- | --- | --- | --- | --- |
-| train | 346 | 176 | 213 | 88 | - | - |
-| val | 74 | 49 | 53 | 38 | 37 | 1 |
+| train | 345 | 174 | 211 | 87 | - | - |
+| val | 74 | 50 | 54 | 41 | 39 | 2 |
 | test | 74 | 38 | 54 | 40 | 27 | 32 |
 
 Held-out viewpoints (test only, 32 test sequences): `buff-s`, `ch-s`, `cp-w`, `dwpgm-w`, `mg-w`, `rm-e`, `sjh-w`, `so-n`, `syp-n`, `syp-w`, `tdlln-s`, `tp-e`, `ws-s`.
@@ -63,9 +63,9 @@ Groups spanning several days, kept in one split (39):
 - `20260816_SorrentoFire_sdsc-e-mobo-c`, `20260817_Church2Fire_mlo-s-mobo-c`
 - `20261015_HendersonFire_buff-s-mobo-c`, `20261016_NorteFire_sjh-w-mobo-c`
 
-Excluded before splitting: 26 monochrome, 4 night, 1 empty, 0 iqeye.
+Excluded before splitting: 26 monochrome, 4 night, 2 empty, 0 iqeye.
 
-Empty sequences (no frame, left out): `20250123_GilmanFire_tdllns-mobo-c`.
+Empty sequences (no labelled frame, left out): `20200831_FIRE_wc-n-mobo-c` (frames named <timestamp>.jpg without smoke offset, so no label), `20250123_GilmanFire_tdllns-mobo-c` (no frame on HPWREN, duplicate of tdlln-s-mobo-c).
 
 Camera name corrected: `tdllns-mobo-c` is read as `tdlln-s-mobo-c` (same site, day and
 fire as `20250123_GilmanFire_tdlln-s-mobo-c`; probably a duplicate upload).
