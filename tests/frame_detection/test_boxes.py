@@ -1,9 +1,15 @@
+import json
+import os
+import zlib
 from pathlib import Path
 
+import numpy as np
 import pytest
+from PIL import Image
 
 from emberwatch.common.contracts import Box
 from emberwatch.frame_detection.data.boxes import (
+    box_counts,
     box_to_yolo,
     convert_dfire,
     split_counts,
@@ -11,10 +17,31 @@ from emberwatch.frame_detection.data.boxes import (
     write_dataset_yaml,
     yolo_to_box,
 )
+from emberwatch.frame_detection.data.near_duplicates import (
+    cross_split_near_duplicates,
+    near_duplicate_report,
+    phash_images,
+)
 from scripts.frame_detection.prepare_dfire import main as prepare_main
 
 SMOKE = "0 0.500000 0.400000 0.200000 0.100000"
 FIRE = "1 0.250000 0.750000 0.100000 0.200000"
+
+
+def _pattern(stem: str) -> np.ndarray:
+    """A random 16x16 RGB pattern seeded by the file stem: distinct stems look unrelated."""
+    rng = np.random.default_rng(zlib.crc32(stem.encode()))
+    return rng.integers(0, 256, size=(16, 16, 3), dtype=np.uint8)
+
+
+def _write_image(path: Path, pattern: np.ndarray) -> None:
+    image = Image.fromarray(pattern).resize((96, 96), Image.Resampling.NEAREST)
+    image.save(path, format="JPEG", quality=95)
+
+
+def _near_copy(pattern: np.ndarray) -> np.ndarray:
+    """The same scene slightly brighter, like the next frame of a static camera."""
+    return np.clip(pattern.astype(int) + 6, 0, 255).astype(np.uint8)
 
 
 def _make_dfire(root: Path, splits: dict[str, dict[str, list[str]]]) -> Path:
@@ -25,7 +52,7 @@ def _make_dfire(root: Path, splits: dict[str, dict[str, list[str]]]) -> Path:
         images.mkdir(parents=True)
         labels.mkdir(parents=True)
         for stem, lines in files.items():
-            (images / f"{stem}.jpg").write_bytes(b"\xff\xd8 fake jpeg")
+            _write_image(images / f"{stem}.jpg", _pattern(stem))
             (labels / f"{stem}.txt").write_text("\n".join(lines), encoding="utf-8")
     return root
 
@@ -169,6 +196,119 @@ def test_write_dataset_yaml(tmp_path):
     assert "fire" not in text
 
 
+def test_images_are_hard_linked_not_duplicated(tmp_path):
+    src = _make_dfire(tmp_path / "raw", {"train": {"a": [SMOKE]}, "val": {}})
+    dst = tmp_path / "out"
+    convert_dfire(src, dst)
+    convert_dfire(src, dst)  # re-running over existing links is fine
+    raw = src / "data" / "train" / "images" / "a.jpg"
+    assert os.path.samefile(raw, dst / "images" / "train" / "dfire_a.jpg")
+
+
+def test_images_are_copied_when_linking_fails(tmp_path, monkeypatch):
+    def no_link(*_args):
+        raise OSError("cross-device link")
+
+    monkeypatch.setattr(os, "link", no_link)
+    src = _make_dfire(tmp_path / "raw", {"train": {"a": [SMOKE]}, "val": {}})
+    dst = tmp_path / "out"
+    assert convert_dfire(src, dst) == 1
+    raw = src / "data" / "train" / "images" / "a.jpg"
+    copy = dst / "images" / "train" / "dfire_a.jpg"
+    assert not os.path.samefile(raw, copy)
+    assert copy.read_bytes() == raw.read_bytes()
+
+
+def test_box_counts_per_split(tmp_path):
+    src = _make_dfire(
+        tmp_path / "raw",
+        {
+            "train": {"a": [SMOKE, SMOKE, FIRE], "b": [FIRE], "c": []},
+            "val": {"d": [SMOKE]},
+            "test": {"e": []},
+        },
+    )
+    dst = tmp_path / "out"
+    convert_dfire(src, dst)
+    assert box_counts(dst) == {
+        "test": {"smoke": 0, "negative_images": 1},
+        "train": {"smoke": 2, "negative_images": 2},
+        "val": {"smoke": 1, "negative_images": 0},
+    }
+
+
+# --- near-duplicates (pHash) ----------------------------------------------------------------
+
+
+def _split_tree(root: Path, files: dict[str, dict[str, np.ndarray]]) -> Path:
+    for split, images in files.items():
+        (root / "images" / split).mkdir(parents=True)
+        for name, pattern in images.items():
+            _write_image(root / "images" / split / name, pattern)
+    return root
+
+
+def test_phash_close_for_near_copy_and_far_for_other_image(tmp_path):
+    base = _pattern("frame_001")
+    root = _split_tree(
+        tmp_path,
+        {"train": {"a.jpg": base, "b.jpg": _near_copy(base), "c.jpg": _pattern("other")}},
+    )
+    hashes, unreadable = phash_images(root)
+    h = hashes["train"]
+    assert unreadable == []
+    assert bin(h["a.jpg"] ^ h["b.jpg"]).count("1") <= 4
+    assert bin(h["a.jpg"] ^ h["c.jpg"]).count("1") > 10
+
+
+def test_cross_split_near_duplicates_found_despite_different_names(tmp_path):
+    frame = _pattern("video_frame")
+    root = _split_tree(
+        tmp_path,
+        {
+            "train": {"vid_0001.jpg": frame, "x.jpg": _pattern("x")},
+            "val": {"y.jpg": _pattern("y")},
+            "test": {"vid_0002.jpg": _near_copy(frame), "z.jpg": _pattern("z")},
+        },
+    )
+    assert split_overlap(root) == {}  # file names see nothing
+    report = near_duplicate_report(root)
+    assert report["count"] == 1
+    assert report["by_split_pair"] == {"test-train": 1}
+    pair = report["pairs"][0]
+    assert {pair["a"], pair["b"]} == {"train/vid_0001.jpg", "test/vid_0002.jpg"}
+    assert 0 <= pair["distance"] <= 4
+    assert report["images_hashed"] == {"train": 2, "val": 1, "test": 2}
+    assert report["images_with_match"] == {"train": 1, "val": 0, "test": 1}
+    assert sum(report["by_distance"].values()) == 1
+
+
+def test_near_duplicates_inside_one_split_are_not_reported(tmp_path):
+    frame = _pattern("burst")
+    root = _split_tree(
+        tmp_path,
+        {"train": {"a.jpg": frame, "b.jpg": _near_copy(frame)}, "val": {"c.jpg": _pattern("c")}},
+    )
+    assert near_duplicate_report(root)["count"] == 0
+
+
+def test_cross_split_threshold_and_sorting():
+    hashes = {"train": {"a": 0b0000, "b": 0xFFFF}, "val": {"c": 0b0111, "d": 0b0001}}
+    assert cross_split_near_duplicates(hashes, max_distance=3) == [
+        {"a": "train/a", "b": "val/d", "distance": 1},
+        {"a": "train/a", "b": "val/c", "distance": 3},
+    ]
+    assert cross_split_near_duplicates(hashes, max_distance=0) == []
+
+
+def test_unreadable_image_is_listed_not_fatal(tmp_path):
+    root = _split_tree(tmp_path, {"train": {"ok.jpg": _pattern("ok")}})
+    (root / "images" / "train" / "broken.jpg").write_bytes(b"not an image")
+    hashes, unreadable = phash_images(root)
+    assert list(hashes["train"]) == ["ok.jpg"]
+    assert unreadable == ["train/broken.jpg"]
+
+
 # --- prepare_dfire script -------------------------------------------------------------------
 
 
@@ -178,13 +318,44 @@ def test_prepare_script_end_to_end(tmp_path, capsys):
         {"train": {"a": [SMOKE], "b": [FIRE]}, "val": {"c": [SMOKE]}, "test": {"d": []}},
     )
     dst = tmp_path / "out"
-    assert prepare_main(["--src", str(src), "--dst", str(dst)]) == 0
-    assert "4 images written" in capsys.readouterr().out
+    assert prepare_main(["--src", str(src), "--dst", str(dst), "--seed", "7"]) == 0
+    out = capsys.readouterr().out
+    assert "4 images written" in out
+    assert "train: 2 images, 1 smoke boxes" in out
     assert (dst / "dataset.yaml").exists()
+
+    report = json.loads((dst / "report.json").read_text(encoding="utf-8"))
+    assert report["seed"] == 7
+    assert report["classes"] == ["smoke"]
+    assert report["images"] == {"test": 1, "train": 2, "val": 1}
+    assert {s: c["smoke"] for s, c in report["boxes"].items()} == {"test": 0, "train": 1, "val": 1}
+    assert report["split_overlap"] == {"count": 0, "files": {}}
+    assert report["near_duplicates"]["count"] == 0
+    assert report["near_duplicates"]["unreadable"] == []
 
     # a second run must not mix with the previous output
     assert prepare_main(["--src", str(src), "--dst", str(dst)]) == 1
     assert prepare_main(["--src", str(src), "--dst", str(dst), "--overwrite"]) == 0
+
+
+def test_prepare_script_reports_near_duplicates_without_failing(tmp_path):
+    src = _make_dfire(tmp_path / "raw", {"train": {"a": [SMOKE]}, "val": {}, "test": {"b": []}})
+    # the test image is a near copy of the train image under another name
+    _write_image(src / "data" / "test" / "images" / "b.jpg", _near_copy(_pattern("a")))
+    dst = tmp_path / "out"
+    assert prepare_main(["--src", str(src), "--dst", str(dst)]) == 0
+    dup = json.loads((dst / "report.json").read_text(encoding="utf-8"))["near_duplicates"]
+    assert dup["count"] == 1
+    assert {dup["pairs"][0]["a"], dup["pairs"][0]["b"]} == {"train/dfire_a.jpg", "test/dfire_b.jpg"}
+
+
+def test_prepare_script_no_phash(tmp_path):
+    src = _make_dfire(tmp_path / "raw", {"train": {"a": [SMOKE]}, "val": {}})
+    dst = tmp_path / "out"
+    assert prepare_main(["--src", str(src), "--dst", str(dst), "--no-phash"]) == 0
+    report = json.loads((dst / "report.json").read_text(encoding="utf-8"))
+    assert "near_duplicates" not in report
+    assert report["split_overlap"]["count"] == 0
 
 
 def test_prepare_script_missing_source(tmp_path):

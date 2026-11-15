@@ -4,6 +4,10 @@ Only the smoke class (D-Fire class 0) is kept; images without smoke stay as nega
 The existing D-Fire `val` split is kept as is. A split is only carved out of `train`
 (deterministically, from --seed) when the archive has no `val` folder.
 
+A report.json is written next to the dataset: images and smoke boxes per split, the
+file-name overlap check, the seed, and cross-split near-duplicates found by perceptual
+hashing (documented only: D-Fire ships its own splits, so they do not fail the run).
+
 Needs the `emberwatch` package importable (`pip install -e .`, or PYTHONPATH=src).
 
 Example:
@@ -14,17 +18,20 @@ Example:
 from __future__ import annotations
 
 import argparse
+import json
 import random
 import shutil
 import sys
 from pathlib import Path
 
 from emberwatch.frame_detection.data.boxes import (
+    box_counts,
     convert_dfire,
     split_counts,
     split_overlap,
     write_dataset_yaml,
 )
+from emberwatch.frame_detection.data.near_duplicates import near_duplicate_report
 
 DFIRE_CLASSES = ("smoke", "fire")
 
@@ -42,6 +49,13 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="D-Fire class ids to keep (0 = smoke, 1 = fire), renumbered from 0.",
     )
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument(
+        "--phash-distance",
+        type=int,
+        default=4,
+        help="Max Hamming distance (out of 64 bits) for two images to count as near-duplicates.",
+    )
+    parser.add_argument("--no-phash", action="store_true", help="Skip the near-duplicate search.")
     parser.add_argument(
         "--overwrite", action="store_true", help="Delete --dst first if it is not empty."
     )
@@ -65,7 +79,8 @@ def main(argv: list[str] | None = None) -> int:
     if written == 0:
         print(f"error: no image found under {args.src}", file=sys.stderr)
         return 1
-    yaml_path = write_dataset_yaml(args.dst, names=tuple(DFIRE_CLASSES[c] for c in keep))
+    names = tuple(DFIRE_CLASSES[c] for c in keep)
+    yaml_path = write_dataset_yaml(args.dst, names=names)
 
     overlap = split_overlap(args.dst)
     if overlap:
@@ -73,9 +88,41 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {len(overlap)} files in several splits: {sample}", file=sys.stderr)
         return 1
 
-    for split, count in split_counts(args.dst).items():
-        print(f"{split:>6}: {count} images")
+    images = split_counts(args.dst)
+    boxes = box_counts(args.dst, names=names)
+    report = {
+        "source": args.src.as_posix(),
+        "seed": args.seed,
+        "classes": list(names),
+        "images_written": written,
+        "images": images,
+        "boxes": boxes,
+        "split_overlap": {"count": len(overlap), "files": overlap},
+    }
+    if not args.no_phash:
+        report["near_duplicates"] = near_duplicate_report(
+            args.dst, max_distance=args.phash_distance, progress=True
+        )
+    report_path = args.dst / "report.json"
+    report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+
+    for split, count in images.items():
+        smoke = boxes.get(split, {}).get(names[0], 0)
+        print(f"{split:>6}: {count} images, {smoke} {names[0]} boxes")
+    print("split overlap (file names): 0")
+    if "near_duplicates" in report:
+        dup = report["near_duplicates"]
+        detail = ", ".join(f"{k}: {v}" for k, v in dup["by_split_pair"].items()) or "none"
+        print(
+            f"near-duplicates across splits (pHash <= {args.phash_distance}): "
+            f"{dup['count']} pairs ({detail})"
+        )
+        matched = ", ".join(f"{k}: {v}" for k, v in dup["images_with_match"].items())
+        by_distance = ", ".join(f"d={k}: {v}" for k, v in dup["by_distance"].items())
+        print(f"  images with a match in another split: {matched}")
+        print(f"  pairs by distance: {by_distance or 'none'}")
     print(f"{written} images written, dataset file: {yaml_path}")
+    print(f"report: {report_path}")
     return 0
 
 

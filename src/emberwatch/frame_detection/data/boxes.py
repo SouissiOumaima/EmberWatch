@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 import zlib
 from pathlib import Path
@@ -35,6 +36,19 @@ def box_to_yolo(cls: int, box: Box, width: int, height: int) -> str:
     return f"{cls} {cx:.6f} {cy:.6f} {w:.6f} {h:.6f}"
 
 
+def _link_or_copy(src: Path, dst: Path) -> None:
+    """Hard-link `src` to `dst` (no extra disk space), or copy it if linking is not possible.
+
+    Linking fails across drives or on file systems without hard links; the copy keeps the
+    pipeline working there. Images are never edited in place, so sharing the data is safe.
+    """
+    dst.unlink(missing_ok=True)
+    try:
+        os.link(src, dst)
+    except OSError:
+        shutil.copy2(src, dst)
+
+
 def _keep_labels(label_path: Path, keep_classes: tuple[int, ...]) -> list[str]:
     """Return the label lines of the kept classes, with class ids renumbered from 0."""
     if not label_path.exists():
@@ -54,6 +68,8 @@ def convert_dfire(
     seed: int = 0,
 ) -> int:
     """Copy D-Fire images and keep only the smoke class; returns the number of images written.
+
+    Images are hard-linked rather than duplicated when source and destination share a drive.
 
     Images without a kept box are copied with an empty label file: they are the negatives that
     teach the model not to fire on clouds or haze. If the source already has a `val` folder it
@@ -78,7 +94,7 @@ def convert_dfire(
             name = f"dfire_{image.stem}"
             (dst / "images" / split).mkdir(parents=True, exist_ok=True)
             (dst / "labels" / split).mkdir(parents=True, exist_ok=True)
-            shutil.copy2(image, dst / "images" / split / f"{name}{image.suffix.lower()}")
+            _link_or_copy(image, dst / "images" / split / f"{name}{image.suffix.lower()}")
             kept = _keep_labels(labels_dir / f"{image.stem}.txt", keep_classes)
             text = "\n".join(kept) + ("\n" if kept else "")
             (dst / "labels" / split / f"{name}.txt").write_text(text, encoding="utf-8")
@@ -96,6 +112,25 @@ def split_counts(root: str | Path) -> dict[str, int]:
         for d in sorted(images.iterdir())
         if d.is_dir()
     }
+
+
+def box_counts(root: str | Path, names: tuple[str, ...] = ("smoke",)) -> dict[str, dict[str, int]]:
+    """Per split, the number of boxes of each class and of images without any box."""
+    labels = Path(root) / "labels"
+    counts: dict[str, dict[str, int]] = {}
+    if not labels.is_dir():
+        return counts
+    for split_dir in sorted(d for d in labels.iterdir() if d.is_dir()):
+        split = {name: 0 for name in names} | {"negative_images": 0}
+        for label in split_dir.glob("*.txt"):
+            lines = label.read_text(encoding="utf-8").split("\n")
+            ids = [int(line.split()[0]) for line in lines if line.strip()]
+            if not ids:
+                split["negative_images"] += 1
+            for cls in ids:
+                split[names[cls]] += 1
+        counts[split_dir.name] = split
+    return counts
 
 
 def split_overlap(root: str | Path) -> dict[str, list[str]]:
