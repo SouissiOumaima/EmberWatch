@@ -106,9 +106,7 @@ def kaggle_credentials_source(
 
 def summarize(out: Path) -> NdwsSummary:
     """Count files and samples per split and read the variable names of the first record."""
-    summary = NdwsSummary(
-        files=dict.fromkeys(SPLITS, 0), samples=dict.fromkeys(SPLITS, 0)
-    )
+    summary = NdwsSummary(files=dict.fromkeys(SPLITS, 0), samples=dict.fromkeys(SPLITS, 0))
     for path in sorted(out.glob("*.tfrecord")):
         split = split_of(path.name)
         if split is None:

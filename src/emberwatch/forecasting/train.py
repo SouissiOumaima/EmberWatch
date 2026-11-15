@@ -9,6 +9,8 @@ Usage:
     python -m emberwatch.forecasting.train --config configs/forecasting/unet.yaml
     python -m emberwatch.forecasting.train --config configs/forecasting/unet.yaml \
         --set data.ndws.raw_dir=/kaggle/input/next-day-wildfire-spread --set train.num_workers=4
+
+Configs with `data.dataset: wildfirespreadts` run `train_wildfirespreadts.py`.
 """
 
 from __future__ import annotations
@@ -230,11 +232,20 @@ def main() -> None:
     parser.add_argument("--config", default="configs/forecasting/unet.yaml")
     parser.add_argument("--quick", action="store_true", help="CPU smoke test (2 short epochs).")
     parser.add_argument(
-        "--set", dest="overrides", action="append", default=[], metavar="KEY=VALUE",
+        "--set",
+        dest="overrides",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
         help="Override a config value, e.g. --set train.epochs=10 (repeatable).",
     )
     args = parser.parse_args()
     config = load_config(args.config)
+    if config["data"].get("dataset") == "wildfirespreadts":
+        from emberwatch.forecasting.train_wildfirespreadts import run
+
+        run(config, "train", args.quick, args.overrides)
+        return
     if args.quick:
         config = deep_merge(config, QUICK_OVERRIDES)
     train(apply_overrides(config, args.overrides))

@@ -6,6 +6,8 @@ from emberwatch.common.contracts import Box, CameraMeta, Location, LocationMetho
 
 # Placeholder uncertainty until the DEM ray intersection is implemented.
 FALLBACK_UNCERTAINTY_M = 10_000.0
+# Applied when the heading of the camera cannot be trusted (`orientation_uncertain`).
+ORIENTATION_UNCERTAINTY_FACTOR = 2.0
 
 
 def locate(box: Box, camera: CameraMeta) -> Location:
@@ -14,10 +16,13 @@ def locate(box: Box, camera: CameraMeta) -> Location:
     Temporary implementation: returns the camera position with a large uncertainty.
     The signature is frozen (I2); only the body will change.
     """
+    uncertainty_m = FALLBACK_UNCERTAINTY_M
+    if camera.orientation_uncertain:
+        uncertainty_m *= ORIENTATION_UNCERTAINTY_FACTOR
     return Location(
         lat=camera.lat,
         lon=camera.lon,
-        uncertainty_m=FALLBACK_UNCERTAINTY_M,
+        uncertainty_m=uncertainty_m,
         method=LocationMethod.CAMERA_POSITION,
     )
 

@@ -10,9 +10,23 @@ HTTP range requests and fetches only the files of the selected years (default: 2
 smallest). Each file is checked against its CRC-32. Files already present with the right size
 are skipped, so an interrupted run can be restarted.
 
+With --to-hdf5 the fires are processed one at a time: the GeoTIFFs of a fire are downloaded,
+then written to one gzip-compressed float16 HDF5 file (days x 23 channels x H x W, cropped
+around the active-fire detections of the event), which is read back and compared with the
+GeoTIFFs. With --delete-raw the GeoTIFFs of that fire are removed once the check has passed,
+so the disk never holds more than one fire in raw format. Fires whose HDF5 file already exists
+are skipped.
+
+With --no-crop each fire is stored as full images in data/processed/wildfirespreadts_full/, in
+the same format and with the same attributes (crop_offset (0, 0)). The crop depends on the
+detections of the whole event, future days included, so test metrics use these files. Cropped
+and full-image files never share a folder.
+
 Usage:
     python scripts/forecasting/download_wildfirespreadts.py --dry-run --all-years
     python scripts/forecasting/download_wildfirespreadts.py --years 2019 2020
+    python scripts/forecasting/download_wildfirespreadts.py --years 2020 --to-hdf5 --delete-raw
+    python scripts/forecasting/download_wildfirespreadts.py --years 2021 --to-hdf5 --no-crop
 """
 
 from __future__ import annotations
@@ -32,12 +46,15 @@ from typing import TypeVar
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+import numpy as np
 from tqdm import tqdm
 
 ZENODO_RECORD = "8006177"
 ARCHIVE_URL = f"https://zenodo.org/api/records/{ZENODO_RECORD}/files/WildfireSpreadTS.zip/content"
 YEARS = (2018, 2019, 2020, 2021)
 DEFAULT_YEARS = (2019,)
+CROPPED_DIR = Path("data/processed/wildfirespreadts")
+FULL_IMAGE_DIR = Path("data/processed/wildfirespreadts_full")
 
 _EOCD = struct.Struct("<4sHHHHIIH")
 _ZIP64_LOCATOR = struct.Struct("<4sIQI")
@@ -60,6 +77,14 @@ _CHUNK_SIZE = 1 << 20
 _RETRIES = 4
 _TIMEOUT_S = 60
 _USER_AGENT = "EmberWatch-data-download"
+
+# HDF5 conversion. The last GeoTIFF band is the active-fire detection time (hhmm), NaN without
+# detection; the crop covers the union of detections plus a margin, with a minimum size.
+CROP_MARGIN = 32
+MIN_CROP = 64
+_FLOAT16_MAX = float(np.finfo(np.float16).max)
+_GZIP_LEVEL = 4
+_CHECK_DAYS = 3
 
 T = TypeVar("T")
 
@@ -341,6 +366,325 @@ def download_entry(url: str, entry: ZipEntry, out: Path, archive_size: int, prog
     progress.update(entry.compressed_size)
 
 
+# --- HDF5 conversion -------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class Crop:
+    row_off: int
+    col_off: int
+    height: int
+    width: int
+
+
+@dataclass
+class FireCheck:
+    fire: str
+    days: int
+    errors: list[str]
+    crop: Crop | None = None
+    source_shape: tuple[int, int] = (0, 0)
+    raw_bytes: int = 0
+    hdf5_bytes: int = 0
+    days_compared: int = 0
+    max_rel_error: float = 0.0
+
+    @property
+    def passed(self) -> bool:
+        return not self.errors
+
+
+def _span(lo: int, hi: int, size: int, margin: int, minimum: int) -> tuple[int, int]:
+    """(start, length) covering [lo, hi] plus `margin`, at least `minimum`, inside [0, size)."""
+    length = min(max(hi - lo + 1 + 2 * margin, minimum), size)
+    start = (lo + hi + 1 - length) // 2
+    return min(max(start, 0), size - length), length
+
+
+def fire_crop(fire_mask: np.ndarray, margin: int = CROP_MARGIN, minimum: int = MIN_CROP) -> Crop:
+    """Crop window centred on the detections of an H x W mask; whole image if there are none.
+
+    The window is shifted, not shrunk, when it reaches the image border.
+    """
+    height, width = fire_mask.shape
+    if not fire_mask.any():
+        return Crop(0, 0, height, width)
+    rows = np.flatnonzero(fire_mask.any(axis=1))
+    cols = np.flatnonzero(fire_mask.any(axis=0))
+    row_off, crop_h = _span(int(rows[0]), int(rows[-1]), height, margin, minimum)
+    col_off, crop_w = _span(int(cols[0]), int(cols[-1]), width, margin, minimum)
+    return Crop(row_off, col_off, crop_h, crop_w)
+
+
+def to_float16(values: np.ndarray, name: str = "") -> np.ndarray:
+    """Cast to float16, refusing finite values outside the float16 range."""
+    finite = np.isfinite(values)
+    if np.any(np.abs(values[finite]) > _FLOAT16_MAX):
+        raise ValueError(f"{name}: values outside the float16 range")
+    return values.astype(np.float16)
+
+
+def fire_key(entry: ZipEntry) -> str | None:
+    """`<year>/<fire folder>` of a GeoTIFF entry, None for other entries."""
+    parts = entry.name.split("/")
+    return "/".join(parts[:2]) if len(parts) == 3 and parts[2].endswith(".tif") else None
+
+
+def group_by_fire(entries: Iterable[ZipEntry]) -> dict[str, list[ZipEntry]]:
+    """GeoTIFF entries per fire, fires in archive order, days sorted by date."""
+    fires: dict[str, list[ZipEntry]] = {}
+    for entry in entries:
+        key = fire_key(entry)
+        if key is not None:
+            fires.setdefault(key, []).append(entry)
+    return {key: sorted(days, key=lambda e: e.name) for key, days in fires.items()}
+
+
+def hdf5_path(processed: Path, key: str) -> Path:
+    year, fire = key.split("/")
+    return processed / year / f"{fire}.h5"
+
+
+def is_converted(path: Path, n_days: int) -> bool:
+    """True if `path` is a readable HDF5 file holding `n_days` days."""
+    import h5py
+
+    if not path.is_file():
+        return False
+    try:
+        with h5py.File(path, "r") as f:
+            return f["data"].shape[0] == n_days
+    except (OSError, KeyError):
+        return False
+
+
+def _read_reference(tifs: list[Path]) -> dict:
+    """Grid, channel names and union of detections of a fire; all days must share one grid."""
+    import rasterio
+
+    ref: dict = {}
+    for tif in tifs:
+        with rasterio.open(tif) as src:
+            grid = (src.count, src.height, src.width, tuple(src.transform), src.crs)
+            if not ref:
+                ref = {
+                    "grid": grid,
+                    "channels": list(src.descriptions),
+                    "transform": src.transform,
+                    "crs": src.crs,
+                    "union": np.zeros((src.height, src.width), dtype=bool),
+                }
+            elif grid != ref["grid"]:
+                raise ValueError(f"{tif.name}: grid differs from {tifs[0].name}")
+            ref["union"] |= np.nan_to_num(src.read(src.count)) > 0
+    return ref
+
+
+def crop_geotransform(geotransform: Iterable[float], crop: Crop) -> list[float]:
+    """GDAL geotransform of a crop: the origin moves to its upper-left pixel."""
+    x0, dx, rx, y0, ry, dy = geotransform
+    x = x0 + crop.col_off * dx + crop.row_off * rx
+    y = y0 + crop.col_off * ry + crop.row_off * dy
+    return [x, dx, rx, y, ry, dy]
+
+
+def convert_fire(tifs: list[Path], dest: Path, key: str, full_image: bool = False) -> Crop:
+    """Write the GeoTIFFs of one fire (sorted by date) to a float16 HDF5 file at `dest`.
+
+    The images are cropped around the detections unless `full_image` is set.
+    """
+    import h5py
+    import rasterio
+    from rasterio.windows import Window
+
+    ref = _read_reference(tifs)
+    count, height, width, _, _ = ref["grid"]
+    crop = Crop(0, 0, height, width) if full_image else fire_crop(ref["union"])
+    window = Window(crop.col_off, crop.row_off, crop.width, crop.height)
+    year, fire = key.split("/")
+
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with h5py.File(dest, "w") as f:
+        data = f.create_dataset(
+            "data",
+            shape=(len(tifs), count, crop.height, crop.width),
+            dtype=np.float16,
+            chunks=(1, count, crop.height, crop.width),
+            compression="gzip",
+            compression_opts=_GZIP_LEVEL,
+            shuffle=True,
+        )
+        for day, tif in enumerate(tifs):
+            with rasterio.open(tif) as src:
+                data[day] = to_float16(src.read(window=window), tif.name)
+        f.attrs.update(
+            {
+                "source": f"WildfireSpreadTS, Zenodo record {ZENODO_RECORD}",
+                "year": int(year),
+                "fire": fire,
+                "n_days": len(tifs),
+                "dates": [t.stem for t in tifs],
+                "channels": ref["channels"],
+                "layout": "day, channel, row, col",
+                "crop_offset": [crop.row_off, crop.col_off],
+                "crop_shape": [crop.height, crop.width],
+                "source_shape": [height, width],
+                "geotransform": list(ref["transform"].to_gdal()),
+                "crop_geotransform": crop_geotransform(ref["transform"].to_gdal(), crop),
+                "crs": ref["crs"].to_wkt() if ref["crs"] else "",
+            }
+        )
+    return crop
+
+
+def check_days(n_days: int, n_check: int = _CHECK_DAYS) -> list[int]:
+    """Indices of the days compared with the GeoTIFFs: first, last and evenly spaced ones."""
+    return sorted({round(i * (n_days - 1) / max(n_check - 1, 1)) for i in range(n_check)})
+
+
+def check_fire_hdf5(path: Path, tifs: list[Path], key: str) -> FireCheck:
+    """Read the HDF5 file back and compare its metadata and a few days with the GeoTIFFs."""
+    import h5py
+    import rasterio
+    from rasterio.windows import Window
+
+    result = FireCheck(fire=key, days=len(tifs), errors=[])
+    with h5py.File(path, "r") as f:
+        data = f["data"]
+        attrs = dict(f.attrs)
+        row_off, col_off = (int(v) for v in attrs["crop_offset"])
+        crop_h, crop_w = (int(v) for v in attrs["crop_shape"])
+        result.crop = Crop(row_off, col_off, crop_h, crop_w)
+        result.source_shape = tuple(int(v) for v in attrs["source_shape"])
+        window = Window(col_off, row_off, crop_w, crop_h)
+
+        with rasterio.open(tifs[0]) as src:
+            if list(attrs["channels"]) != list(src.descriptions):
+                result.errors.append("channel names differ")
+            if list(attrs["geotransform"]) != list(src.transform.to_gdal()):
+                result.errors.append("geotransform differs")
+            if attrs["crs"] != (src.crs.to_wkt() if src.crs else ""):
+                result.errors.append("CRS differs")
+        if data.dtype != np.float16:
+            result.errors.append(f"dtype {data.dtype}, expected float16")
+        if list(attrs["dates"]) != [t.stem for t in tifs]:
+            result.errors.append("dates differ from the GeoTIFF file names")
+        if data.shape[0] != len(tifs):
+            result.errors.append(f"{data.shape[0]} days, expected {len(tifs)}")
+
+        for day in [] if result.errors else check_days(len(tifs)):
+            with rasterio.open(tifs[day]) as src:
+                original = src.read(window=window)
+            stored = data[day]
+            if stored.shape != original.shape:
+                result.errors.append(f"day {day}: shape {stored.shape} != {original.shape}")
+            elif not np.array_equal(stored, original.astype(np.float16), equal_nan=True):
+                result.errors.append(f"day {day}: values differ from the GeoTIFF")
+            else:
+                finite = np.isfinite(original)
+                ref = original[finite]
+                error = np.abs(stored[finite].astype(np.float32) - ref)
+                rel = error / np.maximum(np.abs(ref), np.finfo(np.float16).tiny)
+                result.max_rel_error = max(result.max_rel_error, float(rel.max(initial=0)))
+                result.days_compared += 1
+    result.raw_bytes = sum(t.stat().st_size for t in tifs)
+    result.hdf5_bytes = path.stat().st_size
+    return result
+
+
+def delete_raw_fire(tifs: list[Path]) -> None:
+    """Delete the GeoTIFFs of one fire, then its folder if it is empty."""
+    for tif in tifs:
+        tif.unlink(missing_ok=True)
+    folder = tifs[0].parent
+    if folder.is_dir() and not any(folder.iterdir()):
+        folder.rmdir()
+
+
+def process_fire(
+    key: str,
+    days: list[ZipEntry],
+    out: Path,
+    processed: Path,
+    download: Callable[[ZipEntry], None],
+    delete_raw: bool = False,
+    full_image: bool = False,
+) -> FireCheck | None:
+    """Download, convert and check one fire; returns None if it was already converted.
+
+    The HDF5 file is written under a temporary name and renamed only after the check passed,
+    so an existing `<fire>.h5` is always a checked file. Raw files are deleted only after that.
+    """
+    dest = hdf5_path(processed, key)
+    tifs = [target_path(out, e) for e in days]
+    if is_converted(dest, len(days)):
+        # An earlier run may have stopped between the rename and the deletion.
+        if delete_raw and any(t.exists() for t in tifs):
+            if any(needs_download(e, out) for e in days):
+                delete_raw_fire(tifs)  # leftovers of an interrupted deletion
+                return None
+            result = check_fire_hdf5(dest, tifs, key)
+            if result.passed:
+                delete_raw_fire(tifs)
+            return result
+        return None
+
+    for entry in days:
+        if needs_download(entry, out):
+            download(entry)
+    partial = dest.with_name(dest.name + ".part")
+    try:
+        convert_fire(tifs, partial, key, full_image=full_image)
+        result = check_fire_hdf5(partial, tifs, key)
+    except (OSError, ValueError) as error:
+        partial.unlink(missing_ok=True)
+        return FireCheck(fire=key, days=len(days), errors=[str(error)])
+    if not result.passed:
+        partial.unlink(missing_ok=True)
+        return result
+    os.replace(partial, dest)
+    if delete_raw:
+        delete_raw_fire(tifs)
+    return result
+
+
+def resolve_processed(processed: Path | None, full_image: bool) -> Path:
+    """Output folder of the HDF5 files.
+
+    An existing file counts as converted whatever its crop, so sharing a folder would skip fires
+    without converting them.
+    """
+    folder, other = (FULL_IMAGE_DIR, CROPPED_DIR) if full_image else (CROPPED_DIR, FULL_IMAGE_DIR)
+    folder = processed or folder
+    if folder.resolve() == other.resolve():
+        kind = "full-image" if full_image else "cropped"
+        raise ValueError(f"{other} is not the folder of {kind} files")
+    return folder
+
+
+def processed_summary(processed: Path, years: Iterable[int]) -> dict[int, YearStats]:
+    """HDF5 fires and bytes on disk per year."""
+    stats = {}
+    for year in sorted(years):
+        files = list((processed / str(year)).glob("*.h5"))
+        size = sum(p.stat().st_size for p in files)
+        stats[year] = YearStats(fires=len(files), files=len(files), bytes=size)
+    return stats
+
+
+def format_check(result: FireCheck) -> str:
+    status = "ok" if result.passed else "FAILED: " + "; ".join(result.errors)
+    if result.crop is None:
+        return f"{result.fire}: {result.days} days, {status}"
+    crop, (height, width) = result.crop, result.source_shape
+    return (
+        f"{result.fire}: {result.days} days, {height}x{width} -> {crop.height}x{crop.width} "
+        f"at ({crop.row_off}, {crop.col_off}), {result.raw_bytes / 1e6:.1f} -> "
+        f"{result.hdf5_bytes / 1e6:.1f} MB, {result.days_compared} days compared, "
+        f"max rel. error {result.max_rel_error:.1e}, {status}"
+    )
+
+
 def _gb(n_bytes: int) -> str:
     return f"{n_bytes / 1e9:.2f} GB"
 
@@ -365,38 +709,108 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=Path("data/raw/wildfirespreadts"))
     years = parser.add_mutually_exclusive_group()
     years.add_argument(
-        "--years", type=int, nargs="+", choices=YEARS, default=list(DEFAULT_YEARS),
+        "--years",
+        type=int,
+        nargs="+",
+        choices=YEARS,
+        default=list(DEFAULT_YEARS),
         help="Years to download (default: %(default)s).",
     )
     years.add_argument("--all-years", action="store_true", help="Download all years (48 GB).")
     parser.add_argument(
         "--dry-run", action="store_true", help="Show sizes and what would be downloaded."
     )
+    parser.add_argument(
+        "--to-hdf5",
+        action="store_true",
+        help="Convert each fire to one float16 HDF5 file after its download.",
+    )
+    parser.add_argument(
+        "--processed",
+        type=Path,
+        help=f"Output folder of the HDF5 files (default: {CROPPED_DIR}, or {FULL_IMAGE_DIR} "
+        "with --no-crop).",
+    )
+    parser.add_argument(
+        "--no-crop",
+        action="store_true",
+        help="With --to-hdf5: keep the full images instead of cropping around the detections.",
+    )
+    parser.add_argument(
+        "--delete-raw",
+        action="store_true",
+        help="With --to-hdf5: delete the GeoTIFFs of a fire once its HDF5 check passed.",
+    )
     args = parser.parse_args()
+    if args.delete_raw and not args.to_hdf5:
+        parser.error("--delete-raw requires --to-hdf5")
+    if args.no_crop and not args.to_hdf5:
+        parser.error("--no-crop requires --to-hdf5")
+    try:
+        args.processed = resolve_processed(args.processed, args.no_crop)
+    except ValueError as error:
+        parser.error(str(error))
     selected_years = list(YEARS) if args.all_years else sorted(set(args.years))
 
     print(f"Reading the archive index from Zenodo record {ZENODO_RECORD}...")
     entries, archive_size = read_remote_entries(ARCHIVE_URL)
     selected = select_year_entries(entries, selected_years)
-    pending = [e for e in selected if needs_download(e, args.out)]
+    fires = group_by_fire(selected)
+    if args.to_hdf5:
+        todo = {
+            key: days
+            for key, days in fires.items()
+            if not is_converted(hdf5_path(args.processed, key), len(days))
+        }
+        candidates = [e for days in todo.values() for e in days]
+    else:
+        todo, candidates = {}, selected
+    pending = [e for e in candidates if needs_download(e, args.out)]
     pending_bytes = sum(e.compressed_size for e in pending)
 
     remote_stats = summarize_years(entries)
     print(format_year_table(remote_stats, local_summary(args.out, YEARS), selected_years))
     print(
-        f"{len(selected)} files selected, {len(selected) - len(pending)} already in {args.out}, "
-        f"{len(pending)} to download ({_gb(pending_bytes)})"
+        f"{len(selected)} files selected, {len(selected) - len(pending)} already in {args.out}"
+        f"{' or converted' if args.to_hdf5 else ''}, {len(pending)} to download "
+        f"({_gb(pending_bytes)})"
     )
-    if args.dry_run or not pending:
+    if args.to_hdf5:
+        print(
+            f"{len(fires)} fires selected, {len(fires) - len(todo)} already in "
+            f"{args.processed}, {len(todo)} to convert"
+        )
+    if args.dry_run:
         return
 
+    failed = []
     with tqdm(total=pending_bytes, unit="B", unit_scale=True, desc="WildfireSpreadTS") as progress:
-        for entry in pending:
-            download_entry(ARCHIVE_URL, entry, args.out, archive_size, progress)
+        if not args.to_hdf5:
+            for entry in pending:
+                download_entry(ARCHIVE_URL, entry, args.out, archive_size, progress)
+        for key, days in fires.items() if args.to_hdf5 else ():
+            result = process_fire(
+                key,
+                days,
+                args.out,
+                args.processed,
+                lambda e: download_entry(ARCHIVE_URL, e, args.out, archive_size, progress),
+                delete_raw=args.delete_raw,
+                full_image=args.no_crop,
+            )
+            if result is not None:
+                tqdm.write(format_check(result))
+                if not result.passed:
+                    failed.append(key)
 
     print("On disk:")
     for year, stats in local_summary(args.out, selected_years).items():
-        print(f"  {year}: {stats.fires} fires, {stats.files} files, {_gb(stats.bytes)}")
+        print(f"  {year}: {stats.fires} fires, {stats.files} GeoTIFF files, {_gb(stats.bytes)}")
+    if args.to_hdf5:
+        for year, stats in processed_summary(args.processed, selected_years).items():
+            print(f"  {year}: {stats.files} HDF5 files, {_gb(stats.bytes)}")
+    if failed:
+        sys.exit(f"{len(failed)} fires failed the HDF5 check, raw files kept: {', '.join(failed)}")
 
 
 if __name__ == "__main__":

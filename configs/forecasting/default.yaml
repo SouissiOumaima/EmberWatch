@@ -26,11 +26,22 @@ data:
     crop_size: 32                  # random crop of training tiles (paper: 32 x 32); null = 64
     seed: 0
   wildfirespreadts:
-    root: data/raw/wildfirespreadts
+    # Fold 1: train on 2018-2019 crops, early stopping on 2020 crops, F1 threshold on 2020 full
+    # images, test on 2021 full images. The crops depend on the detections of the whole event,
+    # future days included, so the threshold and the test metrics use full images.
+    root: data/processed/wildfirespreadts            # crops, min 66 x 66, padded to patch_size
+    test_root: data/processed/wildfirespreadts_full  # full images
+    # Index 17 (forecast precipitation) changes across the splits: renamed from _sum to _last on
+    # 2019-11-08 (about 3 times smaller against observed rain), then almost all zero from
+    # 2021-03-23, which covers 97.5% of the test days and no train or validation day.
+    # Select by index: the `channels` attribute comes from the first day of each fire.
+    drop_channels: [17]                              # 22 input channels
     input_days: 5
     patch_size: 128
     train_years: [2018, 2019]
     val_years: [2020]
+    # Known train/test difference: NDVI and EVI2 are NaN on 19.6% of the 2021 pixels, against 2.0%
+    # in 2018, 1.7% in 2019 and 6.0% in 2020 (see data/README.md).
     test_years: [2021]
 baselines:
   logistic_regression:

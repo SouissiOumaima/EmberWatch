@@ -108,6 +108,84 @@ def spread_metrics(
     }
 
 
+class ScoreHistogram:
+    """Pixel counts per logit bin, for metrics over more pixels than the memory can sort.
+
+    A full-image test year holds about 250 million pixels. Bins are narrow enough (0.0002 in
+    logit) for the same AP as sorting all the scores, up to 4 decimals, and two histograms
+    filled the same way share their thresholds.
+    """
+
+    def __init__(self, n_bins: int = 2**18, limit: float = 30.0) -> None:
+        self.n_bins = n_bins
+        self.limit = limit
+        self.positive = np.zeros(n_bins, dtype=np.int64)
+        self.negative = np.zeros(n_bins, dtype=np.int64)
+
+    def bin_of(self, logit: float | np.ndarray) -> np.ndarray:
+        scale = (self.n_bins - 1) / (2 * self.limit)
+        clipped = np.clip(np.asarray(logit, dtype=np.float64), -self.limit, self.limit)
+        return np.rint((clipped + self.limit) * scale).astype(np.int64)
+
+    def update(
+        self, logits: np.ndarray, target: np.ndarray, valid: np.ndarray | None = None
+    ) -> None:
+        """Add pixels; `target` is > 0 on fire and pixels where `valid` is False are ignored."""
+        logits, target = np.asarray(logits), np.asarray(target)
+        if logits.shape != target.shape:
+            raise ValueError(f"{logits.shape} predictions for {target.shape} labels")
+        keep = np.ones(target.shape, dtype=bool) if valid is None else np.asarray(valid)
+        bins, fire = self.bin_of(logits[keep]), target[keep] > 0
+        self.positive += np.bincount(bins[fire], minlength=self.n_bins)
+        self.negative += np.bincount(bins[~fire], minlength=self.n_bins)
+
+    def _curve(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """Precision, recall and lowest included bin, highest scores first."""
+        used = np.flatnonzero(self.positive + self.negative)[::-1]
+        true_pos = np.cumsum(self.positive[used])
+        predicted = np.cumsum(self.positive[used] + self.negative[used])
+        return true_pos / predicted, true_pos / max(self.positive.sum(), 1), used
+
+    def average_precision(self) -> float:
+        if not self.positive.any():
+            return float("nan")
+        precision, recall, _ = self._curve()
+        return float(np.sum(np.diff(np.r_[0.0, recall]) * precision))
+
+    def best_threshold(self) -> tuple[int, float]:
+        """Bin maximising F1 (predict fire from this bin up), and that F1."""
+        if not self.positive.any():
+            return self.n_bins // 2, float("nan")
+        precision, recall, used = self._curve()
+        with np.errstate(invalid="ignore", divide="ignore"):
+            f1 = np.nan_to_num(2 * precision * recall / (precision + recall))
+        best = int(np.argmax(f1))
+        return int(used[best]), float(f1[best])
+
+    def probability(self, threshold: int) -> float:
+        logit = threshold * 2 * self.limit / (self.n_bins - 1) - self.limit
+        return float(1 / (1 + np.exp(-logit)))
+
+    def metrics(self, threshold: int) -> dict[str, float]:
+        """Same keys as `spread_metrics`, predicting fire from bin `threshold` up."""
+        true_pos = float(self.positive[threshold:].sum())
+        predicted = true_pos + float(self.negative[threshold:].sum())
+        total_fire = float(self.positive.sum())
+        n_pixels = int(total_fire + self.negative.sum())
+        precision = true_pos / predicted if predicted else 0.0
+        recall = true_pos / total_fire if total_fire else float("nan")
+        f1 = 2 * precision * recall / (precision + recall) if precision + recall > 0 else 0.0
+        return {
+            "ap": self.average_precision(),
+            "precision": precision,
+            "recall": recall,
+            "f1": f1,
+            "threshold": self.probability(threshold),
+            "n_pixels": n_pixels,
+            "fire_fraction": total_fire / n_pixels if n_pixels else float("nan"),
+        }
+
+
 def _persistence(prev_masks: np.ndarray) -> np.ndarray:
     return np.stack([persistence_forecast(m) for m in prev_masks])
 
@@ -135,8 +213,13 @@ def score_model(
             crop_border(prob, border), crop_border(targets[split], border), threshold
         )
         rows.append(
-            {"model": name, "split": split, **metrics, "border": border,
-             "neighbourhood": neighbourhood}  # fmt: skip
+            {
+                "model": name,
+                "split": split,
+                **metrics,
+                "border": border,
+                "neighbourhood": neighbourhood,
+            }  # fmt: skip
         )
     return rows
 
@@ -220,11 +303,11 @@ def evaluate_checkpoint(
     return score_model(name, probs, targets, border)
 
 
-def write_rows(rows: list[dict], path: str | Path) -> None:
+def write_rows(rows: list[dict], path: str | Path, columns: list[str] = CSV_COLUMNS) -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=CSV_COLUMNS)
+        writer = csv.DictWriter(f, fieldnames=columns)
         writer.writeheader()
         for row in rows:
             writer.writerow({k: round(v, 4) if isinstance(v, float) else v for k, v in row.items()})
@@ -248,7 +331,10 @@ def main() -> None:
     parser.add_argument("--config", default="configs/forecasting/default.yaml")
     parser.add_argument("--out", type=Path, default=None, help="CSV path (default from config).")
     parser.add_argument(
-        "--checkpoint", type=Path, action="append", default=[],
+        "--checkpoint",
+        type=Path,
+        action="append",
+        default=[],
         help="Also evaluate this model checkpoint (repeatable).",
     )
     args = parser.parse_args()
