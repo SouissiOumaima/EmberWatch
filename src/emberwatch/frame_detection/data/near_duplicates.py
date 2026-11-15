@@ -11,7 +11,6 @@ from collections.abc import Iterable
 from itertools import combinations
 from pathlib import Path
 
-import imagehash
 import numpy as np
 from PIL import Image, UnidentifiedImageError
 
@@ -22,6 +21,19 @@ HASH_SIZE = 8  # 8x8 pHash = 64-bit hash, held in a numpy uint64
 _CHUNK = 1024
 
 
+def _import_imagehash():
+    """Import imagehash on first use, so this module loads without it (e.g. in CI)."""
+    try:
+        import imagehash
+    except ModuleNotFoundError as error:
+        raise ModuleNotFoundError(
+            "the near-duplicate search needs the 'imagehash' package: "
+            "pip install -r requirements/frame_detection.txt",
+            name="imagehash",
+        ) from error
+    return imagehash
+
+
 def phash_images(
     root: str | Path, splits: Iterable[str] = SPLITS, progress: bool = False
 ) -> tuple[dict[str, dict[str, int]], list[str]]:
@@ -30,6 +42,7 @@ def phash_images(
     Returns `{split: {file name: hash as int}}` and the list of unreadable files
     (as `split/name`), which are skipped instead of failing the whole run.
     """
+    imagehash = _import_imagehash()
     root = Path(root)
     hashes: dict[str, dict[str, int]] = {}
     unreadable: list[str] = []

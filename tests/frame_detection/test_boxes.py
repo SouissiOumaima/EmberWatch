@@ -1,5 +1,6 @@
 import json
 import os
+import sys
 import zlib
 from pathlib import Path
 
@@ -286,6 +287,7 @@ def _split_tree(root: Path, files: dict[str, dict[str, np.ndarray]]) -> Path:
 
 
 def test_phash_close_for_near_copy_and_far_for_other_image(tmp_path):
+    pytest.importorskip("imagehash")
     base = _pattern("frame_001")
     root = _split_tree(
         tmp_path,
@@ -299,6 +301,7 @@ def test_phash_close_for_near_copy_and_far_for_other_image(tmp_path):
 
 
 def test_cross_split_near_duplicates_found_despite_different_names(tmp_path):
+    pytest.importorskip("imagehash")
     frame = _pattern("video_frame")
     root = _split_tree(
         tmp_path,
@@ -321,6 +324,7 @@ def test_cross_split_near_duplicates_found_despite_different_names(tmp_path):
 
 
 def test_near_duplicates_inside_one_split_are_not_reported(tmp_path):
+    pytest.importorskip("imagehash")
     frame = _pattern("burst")
     root = _split_tree(
         tmp_path,
@@ -339,11 +343,19 @@ def test_cross_split_threshold_and_sorting():
 
 
 def test_unreadable_image_is_listed_not_fatal(tmp_path):
+    pytest.importorskip("imagehash")
     root = _split_tree(tmp_path, {"train": {"ok.jpg": _pattern("ok")}})
     (root / "images" / "train" / "broken.jpg").write_bytes(b"not an image")
     hashes, unreadable = phash_images(root)
     assert list(hashes["train"]) == ["ok.jpg"]
     assert unreadable == ["train/broken.jpg"]
+
+
+def test_missing_imagehash_gives_install_hint(tmp_path, monkeypatch):
+    monkeypatch.setitem(sys.modules, "imagehash", None)  # makes `import imagehash` fail
+    root = _split_tree(tmp_path, {"train": {"a.jpg": _pattern("a")}})
+    with pytest.raises(ModuleNotFoundError, match="requirements/frame_detection.txt"):
+        phash_images(root)
 
 
 # --- prepare_dfire script -------------------------------------------------------------------
@@ -355,7 +367,9 @@ def test_prepare_script_end_to_end(tmp_path, capsys):
         {"train": {"a": [SMOKE], "b": [FIRE]}, "val": {"c": [SMOKE]}, "test": {"d": []}},
     )
     dst = tmp_path / "out"
-    assert prepare_main(["--src", str(src), "--dst", str(dst), "--seed", "7"]) == 0
+    # the pHash part of the report is covered by the imagehash test below
+    run = ["--src", str(src), "--dst", str(dst), "--no-phash"]
+    assert prepare_main([*run, "--seed", "7"]) == 0
     out = capsys.readouterr().out
     assert "4 images written" in out
     assert "train: 2 images, 1 smoke boxes" in out
@@ -367,15 +381,14 @@ def test_prepare_script_end_to_end(tmp_path, capsys):
     assert report["images"] == {"test": 1, "train": 2, "val": 1}
     assert {s: c["smoke"] for s, c in report["boxes"].items()} == {"test": 0, "train": 1, "val": 1}
     assert report["split_overlap"] == {"count": 0, "files": {}}
-    assert report["near_duplicates"]["count"] == 0
-    assert report["near_duplicates"]["unreadable"] == []
 
     # a second run must not mix with the previous output
-    assert prepare_main(["--src", str(src), "--dst", str(dst)]) == 1
-    assert prepare_main(["--src", str(src), "--dst", str(dst), "--overwrite"]) == 0
+    assert prepare_main(run) == 1
+    assert prepare_main([*run, "--overwrite"]) == 0
 
 
 def test_prepare_script_reports_near_duplicates_without_failing(tmp_path):
+    pytest.importorskip("imagehash")
     src = _make_dfire(tmp_path / "raw", {"train": {"a": [SMOKE]}, "val": {}, "test": {"b": []}})
     # the test image is a near copy of the train image under another name
     _write_image(src / "data" / "test" / "images" / "b.jpg", _near_copy(_pattern("a")))
@@ -383,6 +396,7 @@ def test_prepare_script_reports_near_duplicates_without_failing(tmp_path):
     assert prepare_main(["--src", str(src), "--dst", str(dst)]) == 0
     dup = json.loads((dst / "report.json").read_text(encoding="utf-8"))["near_duplicates"]
     assert dup["count"] == 1
+    assert dup["unreadable"] == []
     assert {dup["pairs"][0]["a"], dup["pairs"][0]["b"]} == {"train/dfire_a.jpg", "test/dfire_b.jpg"}
 
 
