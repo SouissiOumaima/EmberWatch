@@ -5,7 +5,8 @@ then end-to-end inference throughput (image read + preprocess + forward + NMS, b
 on GPU and on CPU. Results are written to a JSON file next to the dataset.
 
 The D-Fire test split shares near-duplicate frames with train (see report.json from
-prepare_dfire.py), so the test mAP is likely optimistic; the report says so explicitly.
+prepare_dfire.py), so the test mAP is likely optimistic; the report says so explicitly and
+also gives mAP/precision/recall on the test images without a near-duplicate in train.
 
 Example:
     python scripts/frame_detection/eval_dfire.py \
@@ -62,6 +63,39 @@ def test_images(data_yaml: Path) -> list[Path]:
     return sorted(p for p in test_dir.iterdir() if p.suffix.lower() in IMAGE_SUFFIXES)
 
 
+def load_near_duplicates(prepare_report: Path) -> dict | None:
+    """The `near_duplicates` section of prepare_dfire's report.json, or None if missing."""
+    if not prepare_report.is_file():
+        return None
+    return json.loads(prepare_report.read_text(encoding="utf-8")).get("near_duplicates")
+
+
+def test_train_near_duplicates(dup: dict) -> dict[str, int]:
+    """Test images (`test/<name>`) with a near-duplicate in train -> closest distance."""
+    with_train: dict[str, int] = {}
+    for pair in dup["pairs"]:
+        names = {pair["a"].split("/")[0]: pair["a"], pair["b"].split("/")[0]: pair["b"]}
+        if set(names) == {"test", "train"}:
+            name = names["test"]
+            with_train[name] = min(with_train.get(name, 64), pair["distance"])
+    return with_train
+
+
+def write_clean_test_split(data_yaml: Path, keep: list[Path], stem: str) -> Path:
+    """Write an image list and a dataset YAML whose `test` split is only `keep`.
+
+    Ultralytics accepts a .txt file of image paths as a split and finds each label by
+    swapping `images` for `labels` in the path, so no image or label is copied.
+    """
+    spec = yaml.safe_load(data_yaml.read_text(encoding="utf-8"))
+    list_path = data_yaml.parent / f"{stem}.txt"
+    list_path.write_text("".join(f"{p.resolve().as_posix()}\n" for p in keep), encoding="utf-8")
+    spec["test"] = list_path.resolve().as_posix()
+    yaml_path = data_yaml.parent / f"dataset_{stem}.yaml"
+    yaml_path.write_text(yaml.safe_dump(spec, sort_keys=False), encoding="utf-8")
+    return yaml_path
+
+
 def leakage_note(prepare_report: Path) -> dict:
     """Summarise test/train near-duplicates from prepare_dfire's report.json."""
     note = {
@@ -76,16 +110,11 @@ def leakage_note(prepare_report: Path) -> dict:
     if not prepare_report.is_file():
         note["details"] = "report.json not found: run prepare_dfire.py to quantify the overlap"
         return note
-    dup = json.loads(prepare_report.read_text(encoding="utf-8")).get("near_duplicates")
+    dup = load_near_duplicates(prepare_report)
     if not dup:
         note["details"] = "report.json has no near_duplicates section (run without --no-phash)"
         return note
-    with_train: dict[str, int] = {}
-    for pair in dup["pairs"]:
-        names = {pair["a"].split("/")[0]: pair["a"], pair["b"].split("/")[0]: pair["b"]}
-        if set(names) == {"test", "train"}:
-            name = names["test"]
-            with_train[name] = min(with_train.get(name, 64), pair["distance"])
+    with_train = test_train_near_duplicates(dup)
     n_test = dup["images_hashed"].get("test", 0)
     close = sum(d <= 2 for d in with_train.values())
     note.update(
@@ -101,6 +130,18 @@ def leakage_note(prepare_report: Path) -> dict:
         }
     )
     return note
+
+
+def metrics_dict(metrics) -> dict:
+    """mAP, precision and recall of an Ultralytics detection validation result."""
+    box = metrics.box
+    return {
+        "mAP50": round(float(box.map50), 4),
+        "mAP50_95": round(float(box.map), 4),
+        "precision": round(float(box.mp), 4),
+        "recall": round(float(box.mr), 4),
+        "note": "precision/recall at the confidence that maximises F1 (Ultralytics val)",
+    }
 
 
 def sha256(path: Path) -> str:
@@ -161,20 +202,43 @@ def main(argv: list[str] | None = None) -> int:
     from ultralytics import YOLO
 
     model = YOLO(str(args.weights))
-    metrics = model.val(
-        data=str(args.data),
-        split="test",
-        imgsz=args.imgsz,
-        batch=args.batch,
-        device=args.device,
-        plots=False,
-        project=str(args.project.resolve()),
-        name=args.name,
-        exist_ok=True,
-        verbose=False,
-    )
-    box = metrics.box
+
+    def evaluate(data: Path, name: str):
+        return model.val(
+            data=str(data),
+            split="test",
+            imgsz=args.imgsz,
+            batch=args.batch,
+            device=args.device,
+            plots=False,
+            project=str(args.project.resolve()),
+            name=name,
+            exist_ok=True,
+            verbose=False,
+        )
+
+    metrics = evaluate(args.data, args.name)
     images = test_images(args.data)
+
+    # Same weights on the test images that have no near-duplicate in train.
+    clean = None
+    dup = load_near_duplicates(args.data.parent / "report.json")
+    if dup:
+        leaked = test_train_near_duplicates(dup)
+        keep = [p for p in images if f"test/{p.name}" not in leaked]
+        clean_yaml = write_clean_test_split(args.data, keep, "test_without_train_near_duplicates")
+        clean_metrics = evaluate(clean_yaml, f"{args.name}_without_train_near_duplicates")
+        clean = {
+            **metrics_dict(clean_metrics),
+            "test_images": len(keep),
+            "excluded_test_images": len(images) - len(keep),
+            "phash_max_distance": dup["max_distance"],
+            "data": clean_yaml.as_posix(),
+            "note": (
+                "Test images with no pHash near-duplicate in train. Fairer than the full "
+                "test split, but these images can still come from cameras seen in training."
+            ),
+        }
     n_timed = min(len(images), args.warmup + args.throughput_images)
     sample = images[:n_timed]
 
@@ -190,13 +254,8 @@ def main(argv: list[str] | None = None) -> int:
         "split": "test",
         "test_images": len(images),
         "imgsz": args.imgsz,
-        "metrics": {
-            "mAP50": round(float(box.map50), 4),
-            "mAP50_95": round(float(box.map), 4),
-            "precision": round(float(box.mp), 4),
-            "recall": round(float(box.mr), 4),
-            "note": "precision/recall at the confidence that maximises F1 (Ultralytics val)",
-        },
+        "metrics": metrics_dict(metrics),
+        "metrics_without_train_near_duplicates": clean,
         "val_speed_ms_per_image": {k: round(v, 2) for k, v in metrics.speed.items()},
         "throughput": throughput,
         "leakage": leakage_note(args.data.parent / "report.json"),
@@ -207,6 +266,12 @@ def main(argv: list[str] | None = None) -> int:
     print(f"test images: {len(images)}")
     print(f"mAP@0.5: {m['mAP50']:.3f}  mAP@0.5:0.95: {m['mAP50_95']:.3f}")
     print(f"precision: {m['precision']:.3f}  recall: {m['recall']:.3f}")
+    if clean:
+        print(
+            f"without train near-duplicates ({clean['test_images']} images): "
+            f"mAP@0.5: {clean['mAP50']:.3f}  mAP@0.5:0.95: {clean['mAP50_95']:.3f}  "
+            f"precision: {clean['precision']:.3f}  recall: {clean['recall']:.3f}"
+        )
     for name, info in throughput.items():
         print(f"throughput {name}: {info['images_per_second']} img/s (batch 1)")
     leak = report["leakage"]
