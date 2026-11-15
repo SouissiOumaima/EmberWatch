@@ -1,0 +1,224 @@
+"""Evaluate the YOLO smoke detector on the D-Fire test split and measure its throughput.
+
+Reports mAP@0.5 (and mAP@0.5:0.95), precision and recall from `YOLO.val(split="test")`,
+then end-to-end inference throughput (image read + preprocess + forward + NMS, batch 1)
+on GPU and on CPU. Results are written to a JSON file next to the dataset.
+
+The D-Fire test split shares near-duplicate frames with train (see report.json from
+prepare_dfire.py), so the test mAP is likely optimistic; the report says so explicitly.
+
+Example:
+    python scripts/frame_detection/eval_dfire.py \
+        --weights runs/frame_detection/yolov8s_smoke-2/weights/best.pt
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import platform
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+
+import yaml
+
+DEFAULT_WEIGHTS = Path("runs/frame_detection/yolov8s_smoke-2/weights/best.pt")
+DEFAULT_DATA = Path("data/processed/smoke_boxes/dataset.yaml")
+IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png"}
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--weights", type=Path, default=DEFAULT_WEIGHTS)
+    parser.add_argument("--data", type=Path, default=DEFAULT_DATA)
+    parser.add_argument("--imgsz", type=int, default=640)
+    parser.add_argument("--batch", type=int, default=16, help="Batch size for the mAP pass.")
+    parser.add_argument("--device", default="0", help="GPU used for mAP and GPU throughput.")
+    parser.add_argument(
+        "--throughput-images",
+        type=int,
+        default=300,
+        help="Test images timed on each device (the CPU pass is slow, keep it modest).",
+    )
+    parser.add_argument("--warmup", type=int, default=10, help="Untimed images per device.")
+    parser.add_argument("--skip-cpu", action="store_true", help="Only time the GPU.")
+    parser.add_argument(
+        "--out", type=Path, default=None, help="Default: eval_dfire_report.json next to --data."
+    )
+    parser.add_argument("--project", type=Path, default=Path("runs/frame_detection"))
+    parser.add_argument("--name", default="eval_dfire_test")
+    return parser.parse_args(argv)
+
+
+def test_images(data_yaml: Path) -> list[Path]:
+    """Sorted image paths of the `test` split declared in an Ultralytics dataset YAML."""
+    spec = yaml.safe_load(data_yaml.read_text(encoding="utf-8"))
+    root = Path(spec.get("path") or data_yaml.parent)
+    if not root.is_absolute():
+        root = data_yaml.parent / root
+    test_dir = root / spec["test"]
+    return sorted(p for p in test_dir.iterdir() if p.suffix.lower() in IMAGE_SUFFIXES)
+
+
+def leakage_note(prepare_report: Path) -> dict:
+    """Summarise test/train near-duplicates from prepare_dfire's report.json."""
+    note = {
+        "warning": (
+            "The D-Fire test split contains near-duplicates of train images (consecutive "
+            "video frames, same fixed cameras), found by the pHash check of prepare_dfire.py. "
+            "This test mAP is therefore probably optimistic and should not be read as "
+            "performance on unseen cameras; HPWREN gives a fairer measure."
+        ),
+        "source": prepare_report.as_posix(),
+    }
+    if not prepare_report.is_file():
+        note["details"] = "report.json not found: run prepare_dfire.py to quantify the overlap"
+        return note
+    dup = json.loads(prepare_report.read_text(encoding="utf-8")).get("near_duplicates")
+    if not dup:
+        note["details"] = "report.json has no near_duplicates section (run without --no-phash)"
+        return note
+    with_train: dict[str, int] = {}
+    for pair in dup["pairs"]:
+        names = {pair["a"].split("/")[0]: pair["a"], pair["b"].split("/")[0]: pair["b"]}
+        if set(names) == {"test", "train"}:
+            name = names["test"]
+            with_train[name] = min(with_train.get(name, 64), pair["distance"])
+    n_test = dup["images_hashed"].get("test", 0)
+    close = sum(d <= 2 for d in with_train.values())
+    note.update(
+        {
+            "phash_max_distance": dup["max_distance"],
+            "test_images": n_test,
+            "test_images_with_train_near_duplicate": len(with_train),
+            "test_images_with_train_near_duplicate_pct": round(100 * len(with_train) / n_test, 1)
+            if n_test
+            else None,
+            "of_which_distance_le_2": close,
+            "test_train_pairs": dup["by_split_pair"].get("test-train", 0),
+        }
+    )
+    return note
+
+
+def sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def measure_throughput(model, images: list[Path], device: str, imgsz: int, warmup: int) -> dict:
+    """End-to-end images/second at batch 1, after `warmup` untimed images."""
+    import torch
+
+    def run(paths: list[Path]) -> list[dict]:
+        # One call per image: a list source is batched as a whole by Ultralytics, which
+        # is not batch 1 and runs out of memory on a few hundred images.
+        speeds = []
+        for path in paths:
+            (result,) = model.predict(str(path), device=device, imgsz=imgsz, verbose=False)
+            speeds.append(result.speed)
+        return speeds
+
+    cuda = device != "cpu"
+    run(images[:warmup])
+    if cuda:
+        torch.cuda.synchronize()
+    timed = images[warmup:]
+    start = time.perf_counter()
+    speeds = run(timed)
+    if cuda:
+        torch.cuda.synchronize()
+    elapsed = time.perf_counter() - start
+    mean = {k: round(sum(s[k] for s in speeds) / len(speeds), 2) for k in speeds[0]}
+    info = {
+        "device": device,
+        "images_timed": len(timed),
+        "batch": 1,
+        "seconds": round(elapsed, 2),
+        "images_per_second": round(len(timed) / elapsed, 1),
+        "mean_ms_per_image": mean,
+    }
+    if cuda:
+        info["gpu"] = torch.cuda.get_device_name(int(device.split(",")[0]))
+    else:
+        info["cpu"] = platform.processor() or platform.machine()
+        info["torch_threads"] = torch.get_num_threads()
+    return info
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    for path in (args.weights, args.data):
+        if not path.is_file():
+            raise SystemExit(f"error: {path} not found")
+    out = args.out or args.data.parent / "eval_dfire_report.json"
+
+    from ultralytics import YOLO
+
+    model = YOLO(str(args.weights))
+    metrics = model.val(
+        data=str(args.data),
+        split="test",
+        imgsz=args.imgsz,
+        batch=args.batch,
+        device=args.device,
+        plots=False,
+        project=str(args.project.resolve()),
+        name=args.name,
+        exist_ok=True,
+        verbose=False,
+    )
+    box = metrics.box
+    images = test_images(args.data)
+    n_timed = min(len(images), args.warmup + args.throughput_images)
+    sample = images[:n_timed]
+
+    throughput = {"gpu": measure_throughput(model, sample, args.device, args.imgsz, args.warmup)}
+    if not args.skip_cpu:
+        throughput["cpu"] = measure_throughput(model, sample, "cpu", args.imgsz, args.warmup)
+
+    report = {
+        "created": datetime.now(UTC).isoformat(timespec="seconds"),
+        "weights": args.weights.as_posix(),
+        "weights_sha256": sha256(args.weights),
+        "data": args.data.as_posix(),
+        "split": "test",
+        "test_images": len(images),
+        "imgsz": args.imgsz,
+        "metrics": {
+            "mAP50": round(float(box.map50), 4),
+            "mAP50_95": round(float(box.map), 4),
+            "precision": round(float(box.mp), 4),
+            "recall": round(float(box.mr), 4),
+            "note": "precision/recall at the confidence that maximises F1 (Ultralytics val)",
+        },
+        "val_speed_ms_per_image": {k: round(v, 2) for k, v in metrics.speed.items()},
+        "throughput": throughput,
+        "leakage": leakage_note(args.data.parent / "report.json"),
+    }
+    out.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+
+    m = report["metrics"]
+    print(f"test images: {len(images)}")
+    print(f"mAP@0.5: {m['mAP50']:.3f}  mAP@0.5:0.95: {m['mAP50_95']:.3f}")
+    print(f"precision: {m['precision']:.3f}  recall: {m['recall']:.3f}")
+    for name, info in throughput.items():
+        print(f"throughput {name}: {info['images_per_second']} img/s (batch 1)")
+    leak = report["leakage"]
+    if "test_images_with_train_near_duplicate" in leak:
+        print(
+            f"warning: {leak['test_images_with_train_near_duplicate']} test images "
+            f"({leak['test_images_with_train_near_duplicate_pct']}%) have a near-duplicate "
+            "in train: this mAP is probably optimistic"
+        )
+    print(f"report: {out}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
