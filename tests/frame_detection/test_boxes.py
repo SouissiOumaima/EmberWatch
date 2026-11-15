@@ -11,6 +11,7 @@ from emberwatch.common.contracts import Box
 from emberwatch.frame_detection.data.boxes import (
     box_counts,
     box_to_yolo,
+    clip_yolo_box,
     convert_dfire,
     split_counts,
     split_overlap,
@@ -124,6 +125,42 @@ def test_convert_keeps_smoke_only_and_negatives(tmp_path):
     assert (labels / "train" / "dfire_c.txt").read_text() == ""
     assert (labels / "test" / "dfire_e.txt").read_text() == SMOKE + "\n"
     assert (dst / "images" / "train" / "dfire_c.jpg").exists()
+
+
+@pytest.mark.parametrize(
+    ("box", "expected"),
+    [
+        # real D-Fire test label (WEB10769): width 1.0297 spills over both sides
+        ((0.50546875, 0.3625, 1.0296875, 0.7083333), (0.5, 0.3625, 1.0, 0.7083333)),
+        # height 1.0028 (WEB11090)
+        ((0.54375, 0.5013889, 0.5375, 1.0027778), (0.54375, 0.5, 0.5375, 1.0)),
+        # spills over the right edge only
+        ((0.95, 0.5, 0.2, 0.2), (0.925, 0.5, 0.15, 0.2)),
+        # spills over the top-left corner
+        ((0.05, 0.05, 0.2, 0.2), (0.075, 0.075, 0.15, 0.15)),
+    ],
+)
+def test_clip_yolo_box(box, expected):
+    assert clip_yolo_box(*box) == pytest.approx(expected, abs=1e-6)
+
+
+def test_clip_yolo_box_fully_outside():
+    assert clip_yolo_box(1.2, 0.5, 0.1, 0.1) is None
+
+
+def test_convert_clips_out_of_bounds_labels(tmp_path):
+    inside = "0 0.3 0.3 0.2 0.2"
+    spill = "0 0.50546875 0.3625 1.0296875 0.7083333333333334"
+    gone = "0 1.5 0.5 0.1 0.1"
+    src = _make_dfire(tmp_path / "raw", {"train": {"a": [inside, spill, gone]}, "val": {}})
+    dst = tmp_path / "out"
+    convert_dfire(src, dst)
+    lines = (dst / "labels" / "train" / "dfire_a.txt").read_text().splitlines()
+    assert lines[0] == inside  # untouched lines are copied verbatim
+    assert lines[1] == "0 0.500000 0.362500 1.000000 0.708333"
+    assert len(lines) == 2  # the box fully outside the image is dropped
+    for line in lines:
+        assert all(0 <= float(v) <= 1 for v in line.split()[1:])
 
 
 def test_convert_renumbers_kept_classes(tmp_path):

@@ -49,15 +49,42 @@ def _link_or_copy(src: Path, dst: Path) -> None:
         shutil.copy2(src, dst)
 
 
+def clip_yolo_box(cx: float, cy: float, w: float, h: float) -> tuple[float, ...] | None:
+    """Clip a normalised `cx cy w h` box to the image, i.e. its corners to [0, 1].
+
+    Clipping the corners (not each value) keeps the visible part of a box that spills over
+    an edge: a D-Fire box with w = 1.03 centred at 0.505 becomes x in [0, 1], w = 1.
+    Returns None when nothing of the box is left inside the image.
+    """
+    x1, x2 = max(cx - w / 2, 0.0), min(cx + w / 2, 1.0)
+    y1, y2 = max(cy - h / 2, 0.0), min(cy + h / 2, 1.0)
+    if x2 <= x1 or y2 <= y1:
+        return None
+    return (x1 + x2) / 2, (y1 + y2) / 2, x2 - x1, y2 - y1
+
+
 def _keep_labels(label_path: Path, keep_classes: tuple[int, ...]) -> list[str]:
-    """Return the label lines of the kept classes, with class ids renumbered from 0."""
+    """Return the label lines of the kept classes, with class ids renumbered from 0.
+
+    Lines already inside the image are copied verbatim; boxes spilling over an edge (a few
+    D-Fire labels reach 1.056) are clipped to it, and boxes fully outside are dropped.
+    """
     if not label_path.exists():
         return []
     kept = []
     for line in label_path.read_text(encoding="utf-8").splitlines():
         parts = line.split()
-        if len(parts) == 5 and int(parts[0]) in keep_classes:
-            kept.append(" ".join([str(keep_classes.index(int(parts[0]))), *parts[1:]]))
+        if len(parts) != 5 or int(parts[0]) not in keep_classes:
+            continue
+        cls = str(keep_classes.index(int(parts[0])))
+        cx, cy, w, h = map(float, parts[1:])
+        inside = 0 <= cx - w / 2 and cx + w / 2 <= 1 and 0 <= cy - h / 2 and cy + h / 2 <= 1
+        if inside:
+            kept.append(" ".join([cls, *parts[1:]]))
+            continue
+        clipped = clip_yolo_box(cx, cy, w, h)
+        if clipped is not None:
+            kept.append(" ".join([cls, *(f"{v:.6f}" for v in clipped)]))
     return kept
 
 
