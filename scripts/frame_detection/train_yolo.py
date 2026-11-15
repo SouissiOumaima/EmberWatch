@@ -26,6 +26,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--model", default="yolov8s.pt", help="Starting weights.")
     parser.add_argument("--epochs", type=int, default=100)
+    parser.add_argument(
+        "--patience",
+        type=int,
+        default=100,
+        help="Stop after this many epochs without val improvement (Ultralytics default: 100).",
+    )
     parser.add_argument("--imgsz", type=int, default=640)
     parser.add_argument("--batch", type=int, default=16)
     parser.add_argument("--device", default="0", help="CUDA index such as 0, or cpu.")
@@ -43,6 +49,7 @@ def train_kwargs(args: argparse.Namespace) -> dict:
     return {
         "data": str(args.data),
         "epochs": args.epochs,
+        "patience": args.patience,
         "imgsz": args.imgsz,
         "batch": args.batch,
         "device": args.device,
