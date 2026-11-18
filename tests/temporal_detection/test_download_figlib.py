@@ -163,3 +163,31 @@ def test_folder_download_resumes(server, tmp_path):
     first[0].unlink()  # simulate an interrupted sequence
     assert download_figlib.main(["--index-url", url, "--out", str(out), "--limit", "1"]) == 0
     assert sorted((out / SEQUENCES[0]).glob("*.jpg")) == first
+
+
+def test_empty_frame_is_left_out_not_fatal(server, tmp_path, capsys):
+    # HPWREN serves some frames as 0-byte files: the sequence must still download
+    pytest.importorskip("cv2")
+    site = tmp_path / "site" / "data" / SEQUENCES[0]
+    broken = sorted(p.name for p in site.glob("*.jpg"))[-1]
+    (site / broken).write_bytes(b"")
+    out = tmp_path / "figlib"
+    args = ["--index-url", f"{server}/data/index.html", "--out", str(out), "--preprocess"]
+    assert download_figlib.main([*args, "--only", SEQUENCES[0]]) == 0
+    assert sorted(p.name for p in (out / SEQUENCES[0]).glob("*.jpg")) == sorted(
+        p.name for p in site.glob("*.jpg") if p.name != broken
+    )
+    assert f"empty frame(s) on HPWREN, left out: {broken}" in capsys.readouterr().out
+
+
+def test_sequence_without_labelled_frame_is_skipped(server, tmp_path, capsys):
+    # like 20200831_FIRE_wc-n-mobo-c: frames named <timestamp>.jpg, no smoke offset
+    site = tmp_path / "site" / "data" / SEQUENCES[0]
+    for frame in list(site.glob("*.jpg")):
+        frame.rename(site / f"{frame.name.split('_')[0]}.jpg")
+    _write_index(site, sorted(p.name for p in site.glob("*.jpg")))
+    out = tmp_path / "figlib"
+    args = ["--index-url", f"{server}/data/index.html", "--out", str(out), "--only", SEQUENCES[0]]
+    assert download_figlib.main(args) == 0
+    assert "no labelled frame" in capsys.readouterr().out
+    assert not (out / SEQUENCES[0]).exists()
