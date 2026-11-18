@@ -177,7 +177,7 @@ def train(
         )
         print(history[-1], flush=True)
         auc = -0.5 if np.isnan(val["auc"]) else val["auc"]  # NaN: one class only (trial)
-        if auc > best_auc:
+        if auc >= best_auc:  # on a tie, keep the later epoch
             best_auc = auc
             torch.save(
                 {"state_dict": model.state_dict(), "settings": settings, "epoch": epoch},
