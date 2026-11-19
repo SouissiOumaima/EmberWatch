@@ -166,6 +166,27 @@ def sequence_summary(frames: pd.DataFrame, gap_factor: float = 1.5) -> pd.DataFr
     return pd.DataFrame(rows)
 
 
+def frame_stacks(frames: pd.DataFrame, n_frames: int, pad: str = "repeat") -> list[tuple[int, ...]]:
+    """For every frame, the row positions (oldest first) of it and the frames before it.
+
+    `frames` must be sorted by sequence and frame index. A stack never mixes sequences; at
+    the start of a sequence the first frame is repeated (`pad="repeat"`) or the frames
+    without enough history are left out (`pad="skip"`).
+    """
+    if n_frames < 1:
+        raise ValueError("n_frames must be >= 1")
+    if pad not in ("repeat", "skip"):
+        raise ValueError("pad must be 'repeat' or 'skip'")
+    stacks = []
+    for rows in frames.groupby("sequence_id", sort=False).indices.values():
+        rows = sorted(rows)
+        for i in range(len(rows)):
+            if pad == "skip" and i < n_frames - 1:
+                continue
+            stacks.append(tuple(rows[max(j, 0)] for j in range(i - n_frames + 1, i + 1)))
+    return stacks
+
+
 class FrameStackDataset:
     """For every frame, the stack of that frame and the `n_frames - 1` frames before it.
 
@@ -189,22 +210,10 @@ class FrameStackDataset:
         pad: str = "repeat",
         loader: Callable[[Path], np.ndarray] = load_frame,
     ) -> None:
-        if n_frames < 1:
-            raise ValueError("n_frames must be >= 1")
-        if pad not in ("repeat", "skip"):
-            raise ValueError("pad must be 'repeat' or 'skip'")
         self.frames = frames.sort_values(["sequence_id", "frame_index"], ignore_index=True)
         self.n_frames, self.tiles = n_frames, tiles
         self.tile_size, self.overlap, self.loader = tile_size, overlap, loader
-
-        self.stacks: list[tuple[int, ...]] = []  # row numbers in self.frames, oldest first
-        for rows in self.frames.groupby("sequence_id", sort=False).indices.values():
-            rows = sorted(rows)
-            for i in range(len(rows)):
-                if pad == "skip" and i < n_frames - 1:
-                    continue
-                picks = [rows[max(j, 0)] for j in range(i - n_frames + 1, i + 1)]
-                self.stacks.append(tuple(picks))
+        self.stacks = frame_stacks(self.frames, n_frames, pad)  # rows of self.frames
 
     def __len__(self) -> int:
         return len(self.stacks)
