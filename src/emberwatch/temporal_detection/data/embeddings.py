@@ -78,6 +78,10 @@ class EmbeddingStackDataset:
         self.frames = frames.sort_values(["sequence_id", "frame_index"], ignore_index=True)
         self.n_frames = n_frames
         self.stacks = frame_stacks(self.frames, n_frames, pad)
+        # plain arrays: reading them per item is much faster than pandas rows
+        self._rows = self.frames["row"].to_numpy()
+        epoch = pd.Timestamp(0, tz="UTC")
+        self._seconds = (self.frames["timestamp"] - epoch).dt.total_seconds().to_numpy()
 
     def __len__(self) -> int:
         return len(self.stacks)
@@ -87,12 +91,11 @@ class EmbeddingStackDataset:
         return self.frames["label"].to_numpy()[[picks[-1] for picks in self.stacks]]
 
     def __getitem__(self, i: int) -> dict[str, object]:
-        rows = self.frames.iloc[list(self.stacks[i])]
-        seconds = rows["timestamp"].map(lambda t: t.timestamp()).to_numpy()
-        current = rows.iloc[-1]
+        picks = list(self.stacks[i])
+        current = self.frames.iloc[picks[-1]]
         return {
-            "embeddings": np.asarray(self.cache.embeddings[rows["row"].to_numpy()], np.float32),
-            "dt_s": np.diff(seconds).astype(np.float32),
+            "embeddings": np.asarray(self.cache.embeddings[self._rows[picks]], np.float32),
+            "dt_s": np.diff(self._seconds[picks]).astype(np.float32),
             "label": int(current["label"]),
             "offset_s": int(current["offset_s"]),
             "sequence_id": current["sequence_id"],
