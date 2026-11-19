@@ -90,7 +90,11 @@ def false_alarms_per_camera_day(predictions: pd.DataFrame, **rule) -> float:
     alarms = sequence_table(predictions, **rule)["false_alarms"].sum()
     seconds = 0.0
     for _, seq in predictions[predictions["offset_s"] < 0].groupby("sequence_id"):
-        times = pd.to_datetime(seq["timestamp"], utc=True, format="ISO8601").sort_values().map(lambda t: t.timestamp())
+        times = (
+            pd.to_datetime(seq["timestamp"], utc=True, format="ISO8601")
+            .sort_values()
+            .map(lambda t: t.timestamp())
+        )
         steps = np.diff(times.to_numpy())
         seconds += float(times.iloc[-1] - times.iloc[0]) + (
             float(np.median(steps)) if len(steps) else 60.0
