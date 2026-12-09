@@ -248,6 +248,20 @@ body {
   white-space: nowrap;
 }
 
+.dismiss-form {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+  font-size: 0.85rem;
+}
+
+.dismiss-form select,
+.dismiss-form textarea {
+  font: inherit;
+  padding: 4px;
+}
+
 @media (max-width: 800px) {
   .dashboard {
     grid-template-columns: 1fr;

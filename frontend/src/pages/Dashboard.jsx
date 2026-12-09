@@ -37,9 +37,9 @@ export default function Dashboard() {
     );
   }, []);
 
-  const onDecision = async (alertId, decision, reason) => {
+  const onDecision = async (alertId, decision, details) => {
     try {
-      const updated = await decideAlert(alertId, decision, reason);
+      const updated = await decideAlert(alertId, decision, details);
       setAlerts((list) => upsert(list, updated));
     } catch (e) {
       setError(e.message);
