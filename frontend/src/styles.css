@@ -171,6 +171,42 @@ body {
   font-size: 0.85rem;
 }
 
+.connection {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  background: #eaeef2;
+  color: #1f2328;
+}
+
+.connection-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #8c959f;
+}
+
+.connection-open .connection-dot {
+  background: #1a7f37;
+}
+
+.connection-connecting .connection-dot,
+.connection-reconnecting .connection-dot {
+  background: #bf8700;
+}
+
+.connection-reconnecting {
+  background: #fff8c5;
+}
+
+.connection-closed .connection-dot {
+  background: #d1242f;
+}
+
 @media (max-width: 800px) {
   .dashboard {
     grid-template-columns: 1fr;

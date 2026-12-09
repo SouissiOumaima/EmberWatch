@@ -9,6 +9,7 @@ import {
 } from '../api/client.js';
 import AlertPanel from '../components/AlertPanel.jsx';
 import CameraWall from '../components/CameraWall.jsx';
+import ConnectionStatus from '../components/ConnectionStatus.jsx';
 import ForecastPanel from '../components/ForecastPanel.jsx';
 import MapView from '../components/MapView.jsx';
 
@@ -23,13 +24,17 @@ export default function Dashboard() {
   const [forecasts, setForecasts] = useState([]);
   const [grids, setGrids] = useState({});
   const [error, setError] = useState(null);
+  const [connection, setConnection] = useState({ status: 'connecting', attempt: 0 });
 
   useEffect(() => {
     getAlerts().then(setAlerts).catch((e) => setError(e.message));
     getCameras().then(setCameras).catch((e) => setError(e.message));
     getForecasts().then(setForecasts).catch((e) => setError(e.message));
     getForecastGrids().then(setGrids).catch((e) => setError(e.message));
-    return subscribeAlerts((alert) => setAlerts((list) => upsert(list, alert)));
+    return subscribeAlerts(
+      (alert) => setAlerts((list) => upsert(list, alert)),
+      (state) => setConnection({ ...state, since: Date.now() }),
+    );
   }, []);
 
   const onDecision = async (alertId, decision, reason) => {
@@ -47,6 +52,7 @@ export default function Dashboard() {
         <MapView alerts={alerts} cameras={cameras} forecasts={forecasts} grids={grids} />
       </section>
       <section className="panel alerts-panel">
+        <ConnectionStatus state={connection} />
         {error && <p className="muted">Error: {error}</p>}
         <AlertPanel alerts={alerts} onDecision={onDecision} />
       </section>
