@@ -66,6 +66,16 @@ def _markdown(report: dict) -> str:
         f"threshold = {sel['threshold']:.4f} (val F1 {sel['val_f1']:.3f})",
         f"- single frame (k = n = 1) threshold on val: {single['threshold']:.4f} "
         f"(val F1 {single['val_f1']:.3f})",
+        *(
+            [
+                f"- best rule with k >= 2 on val (information, not exported): "
+                f"k = {report['best_k_ge_2']['k']}, n = {report['best_k_ge_2']['n']}, "
+                f"threshold = {report['best_k_ge_2']['threshold']:.4f} "
+                f"(val F1 {report['best_k_ge_2']['val_f1']:.3f})"
+            ]
+            if report.get("best_k_ge_2")
+            else []
+        ),
         "",
         "| Test subset | Rule | Precision | Recall | F1 | AP | FA seq. | FA / camera-day "
         "| Detected seq. | Median delay (min) | Frames | Seq. |",
@@ -129,6 +139,15 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     selection, grid = select_on_val(val, max_n=args.max_n)
     single = grid.query("k == 1 and n == 1").iloc[0]
+    # k = 1 rules only extend single detections in time; also report the best rule that
+    # requires repeated detections (k >= 2), chosen on val the same way, for information.
+    repeated = (
+        grid[grid["k"] >= 2]
+        .sort_values(["val_f1", "n", "k"], ascending=[False, True, True])
+        .iloc[0]
+        if args.max_n >= 2
+        else None
+    )
     selection_path = args.out / "persistence_selection.json"
     selection_path.write_text(
         json.dumps(
@@ -136,6 +155,14 @@ def main(argv: list[str] | None = None) -> int:
                 **selection.as_dict(),
                 "single_frame_threshold": float(single.threshold),
                 "single_frame_val_f1": float(single.val_f1),
+                "best_k_ge_2": None
+                if repeated is None
+                else {
+                    "k": int(repeated.k),
+                    "n": int(repeated.n),
+                    "threshold": float(repeated.threshold),
+                    "val_f1": float(repeated.val_f1),
+                },
                 "val_cache_sha256": file_sha256(args.detections / "figlib_detections_val.csv"),
                 "val_sequences": int(val["sequence_id"].nunique()),
                 "val_missing": missing_val,
@@ -172,6 +199,15 @@ def main(argv: list[str] | None = None) -> int:
             f"{selection.k} of {selection.n}": evaluate(
                 frames, selection.k, selection.n, selection.threshold
             ),
+            **(
+                {
+                    f"{int(repeated.k)} of {int(repeated.n)} (best k >= 2, info)": evaluate(
+                        frames, int(repeated.k), int(repeated.n), float(repeated.threshold)
+                    )
+                }
+                if repeated is not None and selection.k < 2
+                else {}
+            ),
         }
         for name, frames in subsets.items()
         if len(frames)
@@ -190,6 +226,14 @@ def main(argv: list[str] | None = None) -> int:
         "detection_settings": val_meta,
         "selection": selection.as_dict(),
         "single_frame": {"threshold": float(single.threshold), "val_f1": float(single.val_f1)},
+        "best_k_ge_2": None
+        if repeated is None
+        else {
+            "k": int(repeated.k),
+            "n": int(repeated.n),
+            "threshold": float(repeated.threshold),
+            "val_f1": float(repeated.val_f1),
+        },
         "val_grid": grid.to_dict(orient="records"),
         "test": results,
         "i4": {
