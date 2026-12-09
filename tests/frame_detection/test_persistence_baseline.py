@@ -109,10 +109,15 @@ def test_select_on_val_prefers_persistence_against_isolated_false_alarms():
 
 
 def test_evaluate_and_i4_export():
-    frames = add_persistence(_frames({"a": [0.1, 0.2, 0.8, 0.9], "b": [0.7, 0.1, 0.1, 0.9]}), 1, 1)
-    metrics = evaluate(frames, "persistence_score", 0.5)
+    raw = _frames({"a": [0.1, 0.2, 0.8, 0.9], "b": [0.7, 0.1, 0.1, 0.9]})
+    metrics = evaluate(raw, 1, 1, 0.5)
     assert (metrics["tp"], metrics["fp"], metrics["fn"]) == (3, 1, 1)
     assert metrics["false_alarm_rate"] == 0.5 and metrics["detection_rate"] == 1.0
+    # 1 alert over 2 sequences x 2 negative frames, each standing for 1 minute: 4 minutes
+    assert metrics["false_alarms_per_camera_day"] == pytest.approx(1 / (4 * 60 / 86400))
+    assert metrics["median_delay_min"] == pytest.approx(0.5)  # a: +0 min, b: +1 min
+
+    frames = add_persistence(raw, 1, 1)
 
     i4 = to_i4(frames, "yolo-smoke-sahi-k1of1@0.1")
     assert tuple(i4.columns) == I4_COLUMNS
