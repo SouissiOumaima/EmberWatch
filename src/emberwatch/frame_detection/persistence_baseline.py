@@ -19,6 +19,8 @@ from dataclasses import asdict, dataclass
 import numpy as np
 import pandas as pd
 
+from emberwatch.common.persistence import KOfNAlertRule
+
 I4_COLUMNS = (
     "schema_version",
     "model_version",
@@ -143,43 +145,73 @@ def frame_metrics(labels: np.ndarray, decisions: np.ndarray) -> dict:
     }
 
 
-def sequence_metrics(frames: pd.DataFrame, score_column: str, threshold: float) -> dict:
-    """Per-sequence view of the decisions `score >= threshold`.
+def _alerts(scores: np.ndarray, k: int, n: int, threshold: float) -> list[int]:
+    rule = KOfNAlertRule(k=k, n=n, threshold=threshold)
+    return [i for i, score in enumerate(scores) if rule.update(float(score))]
 
-    - false alarm: the rule fires on at least one frame before ignition (offset < 0);
-    - detected: it fires on at least one frame at or after ignition;
-    - delay: offset (minutes) of the first firing frame at or after ignition.
+
+def sequence_metrics(frames: pd.DataFrame, k: int, n: int, threshold: float) -> dict:
+    """Sequence metrics with the shared `KOfNAlertRule`, in the protocol of M3's evaluation.
+
+    As in member 1's `temporal_detection.evaluate` (so that M2 and M3 numbers compare), the
+    rule runs on the single-frame scores separately before ignition (offset < 0) and from
+    ignition on, starting fresh at ignition:
+
+    - an alert before ignition is a false alarm; a sequence with one is a false-alarm sequence;
+    - false alarms per camera-day divide the alerts by the camera time observed before
+      ignition (span of the negative frames plus one median interval per sequence);
+    - a sequence is detected when the rule raises an alert from ignition on; the delay is the
+      offset of that frame, in minutes after the first visible smoke.
     """
-    rows = []
-    for _, g in frames.groupby("sequence_id"):
-        fire = g[score_column].to_numpy() >= threshold
-        after = g["offset_s"].to_numpy() >= 0
-        hits = g["offset_s"].to_numpy()[fire & after]
+    rows, seconds = [], 0.0
+    for _, seq in frames.sort_values(["sequence_id", "timestamp"]).groupby("sequence_id"):
+        before, after = seq[seq["offset_s"] < 0], seq[seq["offset_s"] >= 0]
+        false_alarms = _alerts(before["score"].to_numpy(), k, n, threshold)
+        detections = _alerts(after["score"].to_numpy(), k, n, threshold)
         rows.append(
             {
-                "false_alarm": bool((fire & ~after).any()),
-                "detected": bool(len(hits)),
-                "delay_min": hits.min() / 60 if len(hits) else np.nan,
+                "false_alarms": len(false_alarms),
+                "detected": bool(detections),
+                "delay_min": after["offset_s"].iloc[detections[0]] / 60 if detections else np.nan,
             }
         )
-    per_seq = pd.DataFrame(rows)
+        if len(before):
+            times = pd.to_datetime(before["timestamp"], utc=True).sort_values()
+            steps = np.diff(times.to_numpy()).astype("timedelta64[s]").astype(float)
+            span = (times.iloc[-1] - times.iloc[0]).total_seconds()
+            seconds += span + (float(np.median(steps)) if len(steps) else 60.0)
+    table = pd.DataFrame(rows)
+    if table.empty:
+        return {
+            "n_sequences": 0,
+            "false_alarm_rate": 0.0,
+            "false_alarms_per_camera_day": 0.0,
+            "detection_rate": 0.0,
+            "median_delay_min": float("nan"),
+        }
     return {
-        "n_sequences": int(len(per_seq)),
-        "false_alarm_rate": float(per_seq["false_alarm"].mean()) if len(per_seq) else 0.0,
-        "detection_rate": float(per_seq["detected"].mean()) if len(per_seq) else 0.0,
-        "median_delay_min": float(per_seq["delay_min"].median())
-        if per_seq["detected"].any()
+        "n_sequences": int(len(table)),
+        "false_alarm_rate": float((table["false_alarms"] > 0).mean()),
+        "false_alarms_per_camera_day": float(table["false_alarms"].sum() / (seconds / 86400))
+        if seconds
+        else float("nan"),
+        "detection_rate": float(table["detected"].mean()),
+        "median_delay_min": float(table["delay_min"].median())
+        if table["detected"].any()
         else float("nan"),
     }
 
 
-def evaluate(frames: pd.DataFrame, score_column: str, threshold: float) -> dict:
-    labels = frames["label"].to_numpy()
-    scores = frames[score_column].to_numpy()
+def evaluate(frames: pd.DataFrame, k: int, n: int, threshold: float) -> dict:
+    """Frame metrics of the online decision `persistence score >= threshold`, and sequence
+    metrics of the k-of-n rule (`sequence_metrics`). k = n = 1 is the single-frame detector."""
+    scored = add_persistence(frames, k, n)
+    labels = scored["label"].to_numpy()
+    scores = scored["persistence_score"].to_numpy()
     return {
         **frame_metrics(labels, scores >= threshold),
         "average_precision": average_precision(labels, scores),
-        **sequence_metrics(frames, score_column, threshold),
+        **sequence_metrics(scored, k, n, threshold),
     }
 
 

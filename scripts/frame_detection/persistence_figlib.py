@@ -67,22 +67,27 @@ def _markdown(report: dict) -> str:
         f"- single frame (k = n = 1) threshold on val: {single['threshold']:.4f} "
         f"(val F1 {single['val_f1']:.3f})",
         "",
-        "| Test subset | Rule | Precision | Recall | F1 | AP | FA seq. | Detected seq. "
-        "| Median delay (min) | Frames | Seq. |",
-        "|---|---|---|---|---|---|---|---|---|---|---|",
+        "| Test subset | Rule | Precision | Recall | F1 | AP | FA seq. | FA / camera-day "
+        "| Detected seq. | Median delay (min) | Frames | Seq. |",
+        "|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for subset, by_rule in report["test"].items():
         for rule, m in by_rule.items():
             lines.append(
                 f"| {subset} | {rule} | {_fmt(m['precision'])} | {_fmt(m['recall'])} "
                 f"| {_fmt(m['f1'])} | {_fmt(m['average_precision'])} "
-                f"| {_fmt(m['false_alarm_rate'])} | {_fmt(m['detection_rate'])} "
+                f"| {_fmt(m['false_alarm_rate'])} | {_fmt(m['false_alarms_per_camera_day'])} "
+                f"| {_fmt(m['detection_rate'])} "
                 f"| {_fmt(m['median_delay_min'])} | {m['n_frames']} | {m['n_sequences']} |"
             )
     lines += [
         "",
-        "Frame-level metrics use label = 1 when offset_s >= 0. FA seq.: share of sequences where"
-        " the rule fires before ignition; delay: first firing frame at or after ignition.",
+        "Frame metrics: online decision `persistence score >= threshold`, label = 1 when"
+        " offset_s >= 0. Sequence metrics follow M3's protocol: `KOfNAlertRule` on the"
+        " single-frame scores, run separately before ignition and from ignition on; FA seq. is"
+        " the share of sequences with an alert before ignition, FA / camera-day divides those"
+        " alerts by the camera time observed before ignition, and the delay is the offset of the"
+        " first alert from ignition on.",
         "",
         "Val grid (k, n, best threshold, val F1):",
         "",
@@ -163,9 +168,9 @@ def main(argv: list[str] | None = None) -> int:
     }
     results = {
         name: {
-            "single frame": evaluate(frames, "score", float(single.threshold)),
+            "single frame": evaluate(frames, 1, 1, float(single.threshold)),
             f"{selection.k} of {selection.n}": evaluate(
-                frames, "persistence_score", selection.threshold
+                frames, selection.k, selection.n, selection.threshold
             ),
         }
         for name, frames in subsets.items()
