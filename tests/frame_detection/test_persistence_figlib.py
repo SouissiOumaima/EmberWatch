@@ -81,6 +81,7 @@ def test_end_to_end_selection_i4_and_report(tmp_path):
     assert report["i4"]["sha256"] == file_sha256(out / "frame_predictions.csv")
     assert report["i4"]["model_version"] == i4["model_version"].iloc[0]
     assert report["incomplete"] is False
+    assert report["best_k_ge_2"]["k"] >= 2
     assert set(report["test"]) == {"all", "unseen cameras"}
     assert "SHA-256" in (out / "figlib_persistence_report.md").read_text("utf-8")
 
