@@ -2,6 +2,7 @@ import alertsMock from '../mocks/alerts.json';
 import camerasMock from '../mocks/cameras.json';
 import forecastGridsMock from '../mocks/forecast_grids.json';
 import forecastsMock from '../mocks/forecasts.json';
+import { createReconnectingSocket } from '../utils/reconnect.js';
 
 export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000';
 export const USE_MOCKS = (import.meta.env.VITE_USE_MOCKS ?? 'true') === 'true';
@@ -57,11 +58,16 @@ export function decideAlert(alertId, decision, reason) {
   });
 }
 
-export function subscribeAlerts(onAlert) {
+// Live alerts on /ws/alerts, reconnected automatically with backoff after a drop.
+// `onStatus` receives { status, attempt, delayMs? } (see utils/reconnect.js).
+export function subscribeAlerts(onAlert, onStatus = () => {}) {
   if (USE_MOCKS) {
+    onStatus({ status: 'mock', attempt: 0 });
     return () => {};
   }
-  const ws = new WebSocket(`${API_URL.replace(/^http/, 'ws')}/ws/alerts`);
-  ws.onmessage = (event) => onAlert(JSON.parse(event.data));
-  return () => ws.close();
+  return createReconnectingSocket({
+    url: `${API_URL.replace(/^http/, 'ws')}/ws/alerts`,
+    onMessage: onAlert,
+    onStatus,
+  });
 }
