@@ -46,7 +46,9 @@ export function getForecastGrids() {
   return Promise.resolve(USE_MOCKS ? structuredClone(forecastGridsMock) : {});
 }
 
-export function decideAlert(alertId, decision, reason) {
+// `details` holds the optional Decision fields: { reason_code, reason } for a dismissal
+// (built by dismissalPayload in constants/dismissReasons.js).
+export function decideAlert(alertId, decision, details = {}) {
   if (USE_MOCKS) {
     const alert = alertsMock.find((a) => a.alert_id === alertId);
     const status = decision === 'CONFIRM' ? 'CONFIRMED' : 'DISMISSED';
@@ -54,7 +56,7 @@ export function decideAlert(alertId, decision, reason) {
   }
   return request(`/alerts/${alertId}/decision`, {
     method: 'POST',
-    body: JSON.stringify({ decision, reason }),
+    body: JSON.stringify({ decision, ...details }),
   });
 }
 

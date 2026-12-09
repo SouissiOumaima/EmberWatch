@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { DISMISS_REASONS, dismissalPayload } from '../constants/dismissReasons.js';
 import { describeLocation, evidenceSrc } from '../utils/alertDisplay.js';
 
 const EVIDENCE_BASE_URL = import.meta.env.VITE_EVIDENCE_BASE_URL ?? '';
@@ -54,7 +56,49 @@ function Location({ alert }) {
   );
 }
 
+function DismissForm({ alertId, onSubmit, onCancel }) {
+  const [code, setCode] = useState('');
+  const [comment, setComment] = useState('');
+  const selectId = `dismiss-reason-${alertId}`;
+
+  const submit = (event) => {
+    event.preventDefault();
+    if (code) onSubmit(dismissalPayload(code, comment));
+  };
+
+  return (
+    <form className="dismiss-form" onSubmit={submit}>
+      <label htmlFor={selectId}>Reason for dismissal</label>
+      <select id={selectId} value={code} onChange={(e) => setCode(e.target.value)} required>
+        <option value="" disabled>
+          Choose a reason…
+        </option>
+        {DISMISS_REASONS.map((r) => (
+          <option key={r.code} value={r.code}>
+            {r.label}
+          </option>
+        ))}
+      </select>
+      <textarea
+        placeholder="Comment (optional)"
+        value={comment}
+        onChange={(e) => setComment(e.target.value)}
+        rows={2}
+      />
+      <div className="alert-actions">
+        <button type="submit" disabled={!code}>
+          Dismiss alert
+        </button>
+        <button type="button" onClick={onCancel}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
 export default function AlertPanel({ alerts, onDecision }) {
+  const [dismissing, setDismissing] = useState(null);
   return (
     <div>
       <h2>Alerts ({alerts.length})</h2>
@@ -70,18 +114,25 @@ export default function AlertPanel({ alerts, onDecision }) {
           <div className="muted">
             {a.status} &middot; {Object.entries(a.models).map(([k, v]) => `${k}: ${v}`).join(', ')}
           </div>
-          {a.status === 'PENDING_CONFIRMATION' && (
+          {a.status === 'PENDING_CONFIRMATION' && dismissing !== a.alert_id && (
             <div className="alert-actions">
               <button type="button" onClick={() => onDecision(a.alert_id, 'CONFIRM')}>
                 Confirm
               </button>
-              <button
-                type="button"
-                onClick={() => onDecision(a.alert_id, 'DISMISS', 'operator dismissed')}
-              >
-                Dismiss
+              <button type="button" onClick={() => setDismissing(a.alert_id)}>
+                Dismiss…
               </button>
             </div>
+          )}
+          {a.status === 'PENDING_CONFIRMATION' && dismissing === a.alert_id && (
+            <DismissForm
+              alertId={a.alert_id}
+              onCancel={() => setDismissing(null)}
+              onSubmit={(details) => {
+                setDismissing(null);
+                onDecision(a.alert_id, 'DISMISS', details);
+              }}
+            />
           )}
         </div>
       ))}
