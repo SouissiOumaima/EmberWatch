@@ -5,8 +5,10 @@ The existing D-Fire `val` split is kept as is. A split is only carved out of `tr
 (deterministically, from --seed) when the archive has no `val` folder.
 
 A report.json is written next to the dataset: images and smoke boxes per split, the
-file-name overlap check, the seed, and cross-split near-duplicates found by perceptual
-hashing (documented only: D-Fire ships its own splits, so they do not fail the run).
+file-name overlap check, the seed, and a summary of the cross-split near-duplicates found by
+perceptual hashing (documented only: D-Fire ships its own splits, so they do not fail the run).
+The near-duplicate pairs themselves (over 100,000 on D-Fire) go to near_duplicates.csv, next
+to report.json, which keeps the report small.
 
 Needs the `emberwatch` package importable (`pip install -e .`, or PYTHONPATH=src).
 
@@ -18,6 +20,7 @@ Example:
 from __future__ import annotations
 
 import argparse
+import csv
 import json
 import random
 import shutil
@@ -34,6 +37,20 @@ from emberwatch.frame_detection.data.boxes import (
 from emberwatch.frame_detection.data.near_duplicates import near_duplicate_report
 
 DFIRE_CLASSES = ("smoke", "fire")
+NEAR_DUPLICATES_CSV = "near_duplicates.csv"
+
+
+def write_near_duplicate_pairs(dup: dict, path: Path) -> dict:
+    """Write the pairs of `dup` to a CSV (a, b, distance); return the summary pointing to it."""
+    with path.open("w", encoding="utf-8", newline="") as out:
+        writer = csv.DictWriter(out, fieldnames=["a", "b", "distance"], lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(
+            {"a": p["a"], "b": p["b"], "distance": p["distance"]} for p in dup["pairs"]
+        )
+    summary = {k: v for k, v in dup.items() if k != "pairs"}
+    summary["pairs_file"] = path.name
+    return summary
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -100,9 +117,8 @@ def main(argv: list[str] | None = None) -> int:
         "split_overlap": {"count": len(overlap), "files": overlap},
     }
     if not args.no_phash:
-        report["near_duplicates"] = near_duplicate_report(
-            args.dst, max_distance=args.phash_distance, progress=True
-        )
+        dup = near_duplicate_report(args.dst, max_distance=args.phash_distance, progress=True)
+        report["near_duplicates"] = write_near_duplicate_pairs(dup, args.dst / NEAR_DUPLICATES_CSV)
     report_path = args.dst / "report.json"
     report_path.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
 
