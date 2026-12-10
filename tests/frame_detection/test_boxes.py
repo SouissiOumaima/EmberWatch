@@ -105,6 +105,19 @@ def test_yolo_to_box_clips_rounding_at_border():
     assert box.x1 == 0.0
 
 
+def test_yolo_to_box_clips_a_box_overflowing_the_image():
+    _, box = yolo_to_box("0 0.98 0.5 0.1 0.1", 640, 480)
+    assert (box.x1, box.x2) == (pytest.approx(595.2), 640.0)
+
+
+@pytest.mark.parametrize(
+    "line", ["0 1.2 0.5 0.1 0.1", "0 -0.2 0.5 0.1 0.1", "0 0.5 1.5 0.1 0.1", "0 0.5 0.5 0.0 0.1"]
+)
+def test_yolo_to_box_outside_the_image_is_a_clear_error(line):
+    with pytest.raises(ValueError, match="outside the 640x480 image"):
+        yolo_to_box(line, 640, 480)
+
+
 # --- convert_dfire --------------------------------------------------------------------------
 
 
