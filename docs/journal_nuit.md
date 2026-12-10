@@ -19,18 +19,22 @@ prises et leur raison, et la prochaine étape. Branche de travail :
 
 | Tâche | État | Commits | Détail |
 |---|---|---|---|
-| 0. Enquête équipe | Fait | (avec ce journal) | `docs/etat_equipe.md` |
-| 1. Lot 2.8 (téléchargement + minage) | En cours | fef79f8 | Code du minage, de la page de revue et tests commités. Le téléchargement des 120 séquences train tourne (garde-fou à 1 Go). |
-| 2. docs/api.md | Fait | c3fc1b4 | Exemples capturés sur le backend en mémoire |
-| 3. Test Playwright | À faire | | |
-| 4. Route /cameras | À faire | | I5 = `src/emberwatch/geolocation/cameras.json` (develop) |
-| 5. Routeur raster des prévisions | À faire | | Le JSON I6 est défini, le contenu du GeoTIFF ne l'est pas |
-| 6. Test PostGIS | Non fait (condition) | | Moteur Docker arrêté |
-| 7. false_alarms.py | À faire | | |
+| 0. Enquête équipe | Fait | 11a0759 | `docs/etat_equipe.md` |
+| 1. Lot 2.8 (téléchargement + minage) | En cours | fef79f8 | Code du minage, de la page de revue et tests commités. Téléchargement des 120 séquences train en cours (62/120 à 05:50, 3,5 Go libres). |
+| 2. docs/api.md | Fait | c3fc1b4 | Exemples capturés sur le backend en mémoire. À compléter avec /cameras, les rasters et `publish_alert`. |
+| 3. Test Playwright | Fait | 87a01c5, 2facd04 | 4 tests verts. 7 captures dans `data/interim/screenshots/`. 2 bugs corrigés : cadrage de la carte, et erreur restée affichée et liste non rechargée après une reconnexion. |
+| 4. Route /cameras | Fait | 4b3f82b | Lit le fichier I5 d'Oumaima. Codes 404 et 503. Le frontend l'utilise hors mode mock. |
+| 5. Routeur raster des prévisions | Fait (format supposé) | 3d10bd5 | `/forecasts/{id}/raster`, `/grid` et `/raster.png`. Hypothèse « 1 bande float, EPSG:4326 », à confirmer par Oumaima. |
+| 6. Test PostGIS | Non fait (condition) | | Moteur Docker arrêté (`docker info` échoue) |
+| 7. false_alarms.py | Fait | 159eae9 | L'enum est la source unique de la taxonomie ; un test la compare au frontend. |
 | 8. Rapport | Écrit en partie | | |
 | 9. Plan des slides | À faire | | |
-| 10. Intégration équipe | À faire | | |
+| 10a. Création d'alertes par le worker | Fait | 6a85428 | `publish_alert` (appel direct) et test simulant le worker. Pas de route HTTP, parce que le contrat I3 n'en prévoit pas. |
+| 10b. Affichage de locate() | Fait | 2facd04 | Test Playwright avec la sortie réelle du bouchon pour lo-s-mobo-c : ± 20 km, position grossière. |
+| 10c. Comparaison M2 / M3 | À faire | | |
+| 10d. Messages équipe | À faire | | |
 | 11. Guide A à Z | À faire | | |
+| 12 à 18 (suite demandée à 05:55) | À faire | | Après les tâches 0 à 11 |
 
 ## Décisions
 
@@ -47,3 +51,19 @@ prises et leur raison, et la prochaine étape. Branche de travail :
   n'est dessinée que dans la page de revue, en surimpression.
 - **Liste des 120 séquences train :** tirage à tour de rôle par caméra, graine 0. Le fichier est
   `data/interim/figlib_train_mining.txt`, hors Git.
+- **/cameras dans le routeur des alertes :** la route est incluse depuis `backend/app/alerts/router.py`.
+  Raison : ne pas modifier `backend/app/main.py`, qui est partagé.
+- **Tests backend à la racine de `tests/` :** `tests/test_cameras_api.py`,
+  `tests/test_forecast_rasters_api.py`, `tests/test_alert_publish.py` et la fixture
+  `tests/fixtures/cameras_i5_sample.json`. Raison : `tests/forecasting/` et
+  `tests/temporal_detection/` appartiennent à Oumaima et à Hadil.
+- **GeoTIFF lu avec Pillow plutôt que rasterio :** pas de GDAL dans l'image du backend, et
+  Pillow est ajouté à `requirements/backend.txt`. Seul EPSG:4326 est accepté ; les autres CRS
+  sont refusés avec un code 422.
+- **Playwright avec le Chrome installé (`channel: 'chrome'`) :** la version 1.65.2 demandait un
+  Chromium qui n'était pas en cache, ce qui évite un téléchargement de plusieurs centaines de Mo.
+- **Images de preuve du test :** de vraies images FIgLib (après l'ignition), servies par une route
+  Playwright. Le code de l'application ne change pas.
+- **Worker :** appel direct de `publish_alert` dans le processus de l'API. Une route
+  `POST /alerts` demanderait de modifier `openapi.yaml` (accord des 3 membres) : c'est proposé
+  dans `docs/messages_equipe.md`.
