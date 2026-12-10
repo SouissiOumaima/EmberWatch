@@ -62,6 +62,11 @@ epoch 69.
 | Validation sample and agreement | `python scripts/frame_detection/gallery_validation.py sample`, then `... agreement --sample <csv>` | same folder |
 | Hard-negative mining (train) | `python scripts/frame_detection/predict_figlib.py --split train --allow-missing --before-offset -600`, then `python scripts/frame_detection/mine_hard_negatives.py` | `data/interim/frame_detection/hard_negatives/` (tiles, `revue_tuiles.csv`, `revue.html`) |
 | M2 vs M3 comparison | `python scripts/frame_detection/compare_m2_m3.py --m3 <predictions_test.csv> --m3-val <predictions_val.csv>` | `data/processed/frame_detection/comparison_m2_m3/` |
+| Single-frame scores as I4 (for member 1's protocol) | `python scripts/frame_detection/export_frame_i4.py` | `data/processed/frame_detection/frame_predictions_frame_{val,test}.csv` (+ `.sha256`) |
+| M2 with member 1's evaluation code | `python scripts/frame_detection/m3_protocol_figlib.py` | `data/processed/frame_detection/m3_protocol_report.{json,md}` |
+| Fine-tuning set (lot 2.8, after the tile review) | `python scripts/frame_detection/build_hn_dataset.py` | `data/processed/smoke_boxes_hn/` (hard links, `manifest.json`) |
+| Fine-tuning from best.pt | `python scripts/frame_detection/train_yolo.py --data data/processed/smoke_boxes_hn/dataset.yaml --model runs/frame_detection/yolov8s_smoke-2/weights/best.pt --optimizer SGD --lr0 0.001 --epochs 20 --batch 8 --workers 2 --save-period 1 --name yolov8s_smoke_hn` | `runs/frame_detection/yolov8s_smoke_hn/` |
+| Equal-recall comparison (lot 2.8) | `python scripts/frame_detection/predict_figlib.py --split val test --weights <best.pt> --out data/interim/frame_detection/<run>`, then `python scripts/frame_detection/eval_hn_figlib.py --candidate data/interim/frame_detection/<run>` | `<run>/eval_hn.json` |
 
 Rules kept by every script: thresholds come from val only; test is read once the choices are
 frozen; train is only used for mining.
@@ -112,5 +117,10 @@ The browser test writes its screenshots to `data/interim/screenshots/`.
 
 ## 8. Demo
 
-See `docs/demo.md`: replay of a FIgLib test sequence through YOLO + SAHI + 2-of-5 persistence,
+See `docs/demo.md`: replay of FIgLib test sequences through YOLO + SAHI + 2-of-5 persistence,
 which creates an alert in the backend and shows it on the dashboard in real time.
+
+```
+python scripts/frame_detection/demo_replay.py --wait          # API on :8000, frames on :8001
+python scripts/frame_detection/demo_replay.py --wait --cached # without GPU
+```
