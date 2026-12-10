@@ -78,6 +78,16 @@ curl -X POST http://localhost:8000/alerts -H "Content-Type: application/json" --
 }
 ```
 
+### Relecture de ta PR #20 et corrections de la PR #17 (10 décembre)
+
+- Brouillon de relecture de la PR #20 : `docs/review_pr20.md`. En résumé : ton worker respecte
+  la spécification de `POST /alerts` (testé contre mon backend : 201, 200, 409, 422) ; deux
+  points bloquants : la route n'est pas sur ta base (merger `feature/m4-taxonomy` d'abord), et
+  un `TimeoutError` à la lecture n'est pas réessayé.
+- Tes 5 remarques non bloquantes sur la PR #17 sont corrigées sur `fix/m2-review-nits`
+  (poussée, sans PR, `ce27de0`). Comme la #17 n'est pas encore mergée, la branche part de
+  `feature/frame-detection-data` et non de develop.
+
 ## Incident du début de nuit (résolu)
 
 - Vers 05:30, le disque C: est tombé à 0 octet libre. Le garde-fou a arrêté le téléchargement
@@ -127,7 +137,7 @@ curl -X POST http://localhost:8000/alerts -H "Content-Type: application/json" --
 | 2. Comparaison des 4 détecteurs | Fait | ac6aecc, (docs) | `scripts/frame_detection/m4_protocol_compare.py` + 3 tests. Retrouve exactement ses seuils (0,70, 0,95) et ses chiffres de test « tuned ». Les scores 2 sur 5 reconstruits depuis les scores image seule sont identiques à `frame_predictions.csv` (écart maximal 0). Tableau ajouté aux fiches M4 et M2, au rapport de métriques (`data/processed/frame_detection/figlib_persistence_report.md`, hors Git), au brouillon du rapport (3.3 ter), au guide et en slide de secours S1 (pour rester à 10 slides). |
 | 3. Section « À envoyer à Hadil » | Fait | (docs) | Tableau des 4 modèles avec son protocole. |
 | 4. Relecture de la PR #20 | Fait (brouillon) | (docs) | `docs/review_pr20.md`. PR lue sur `refs/pull/20/head` (`125f5fd`) dans le worktree `../EmberWatch-pr20`, rien modifié. Ses tests : 10 réussis, 1 ignoré (`timm` absent) ; suite complète 293 réussis. Son `AlertPublisher` testé contre mon `POST /alerts` (`feature/m4-taxonomy`) : 201, 200, 409, 422 comme convenu. 2 points bloquants : la route n'existe pas sur sa base (merger `feature/m4-taxonomy` d'abord), et un `TimeoutError` à la lecture n'est pas réessayé (vérifié avec un faux serveur lent). 6 remarques non bloquantes. |
-| 5. Branche fix/m2-review-nits | À faire | | |
+| 5. Branche fix/m2-review-nits | Fait (poussée, sans PR) | f42499c, f4379d9, 5361be8, b3cbbca, d1f1ee0, ce27de0 | **La PR #17 n'est pas mergée** (develop au 14 novembre, `refs/pull/17/merge` existe encore) : branche créée depuis `origin/feature/frame-detection-data` (tête de #17, `08eafbb`), dans le worktree `../EmberWatch-nits`, au lieu de develop. Commentaires de Hadil non lisibles (dépôt privé, pas de `gh`) : corrections faites d'après ta description. (1) `eval_dfire.py --device cpu` : une seule passe CPU, étiquetée `cpu` (avant : mesurée deux fois, la première étiquetée `gpu`) ; `cuda:1` accepté. (2) `train_yolo.py` : minutes par époque réellement entraînée (`trainer.epoch + 1`), pas par `--epochs`. (3) `yolo_to_box` : coordonnées bornées à l'image, `ValueError` claire si la boîte est entièrement dehors. (4) `report.json` : les paires de quasi-doublons (112 592 sur D-Fire, 9,2 Mo sur 14 Mo) vont dans `near_duplicates.csv` ; `eval_dfire.py` lit le CSV et accepte encore les anciens `report.json`. (5) `random.seed` retiré de `prepare_dfire.py`. 327 tests réussis. Le fichier de test du point 2 a été renommé (`test_train_yolo_timing.py`) pour que la branche se merge sans conflit dans `feature/frame-detection-persistence` (vérifié par `git merge-tree`). |
 
 - **Disque, 10 décembre vers 14:55 :** C: est tombé à 52 Mo libres pendant la relecture (la
   première exécution des tests de la PR #20 a eu 3 échecs et 11 erreurs ; les deux suivantes sont
@@ -250,6 +260,13 @@ fc0328b, 2d4a718, de90204, 2bee4c1, c0fa192, b87b2ee, d03da17, af64052, 233c49c,
 
 ### Ce qui t'attend (par ordre de priorité)
 
+0. **10 décembre, après-midi : fait.** Comparaison des 4 détecteurs avec le protocole de Hadil
+   (`ac6aecc`), relecture de la PR #20 (`docs/review_pr20.md`, à relire puis poster), corrections
+   de la PR #17 sur `fix/m2-review-nits`. Ordre de merge à proposer : #17 (squash, sans les
+   lignes `Co-Authored-By`), puis `fix/m2-review-nits` (à recréer depuis develop par
+   `git cherry-pick` sous un nouveau nom si le squash rend l'historique incompatible ; jamais de
+   push forcé), puis `feature/frame-detection-persistence`, puis `feature/m4-taxonomy` (accord
+   d'Oumaima), puis la #20 de Hadil.
 1. **Envoyer à Hadil** les deux fichiers image seule et leurs SHA-256, les résultats avec son
    protocole et l'exemple `curl` de `POST /alerts` (section « À envoyer à Hadil »). Lui demander
    de confirmer le cas « nouvel essai après décision de l'opérateur » (200 avec l'alerte décidée)
