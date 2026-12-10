@@ -1,5 +1,16 @@
 # PR à venir : taxonomie M4 dans `reason_code` et `POST /alerts` (I3 v1.1)
 
+> Description prête à coller sur GitHub (titre proposé : « Taxonomie M4 dans reason_code et
+> POST /alerts pour le worker (API 1.1) »).
+
+## Résumé
+
+- Les motifs de rejet d'une alerte (`Decision.reason_code`) passent de la liste provisoire à la
+  taxonomie M4 (9 codes), dans le contrat, le backend et le tableau de bord.
+- Nouvelle route `POST /alerts`, idempotente sur `alert_id`, pour que le worker du membre 1
+  (processus séparé) crée les alertes et qu'elles soient diffusées sur `/ws/alerts`.
+- Correctif des tables PostGIS (`fix/alerts-models`) inclus.
+
 Branche `feature/m4-taxonomy` → `develop`. Elle part de `feature/frame-detection-persistence`
 (qui contient le backend récent : `/cameras`, `publish_alert`, rasters des prévisions), elle-même
 basée sur `feature/frame-detection-data` (PR #17) : elle passe donc après ces deux branches.
@@ -75,7 +86,9 @@ Le changement d'enum n'est pas rétrocompatible : un client qui envoie encore `C
 - `tests/test_alerts_create_postgres.py` : création, nouvel essai, conflit, puis rejet avec
   `fog_low_cloud` et lecture du journal d'audit (`alert_decisions`). Ces tests tournent quand la
   base de `DATABASE_URL` répond (`docker compose up -d db`), et sont ignorés sinon. **Ils n'ont pas
-  pu être lancés** : le moteur Docker ne répondait pas sur ma machine (`docker info` en erreur 500).
+  été lancés sur une base réelle de mon côté** : Docker Desktop renvoie une erreur 500 sur mon
+  poste (disque C: plein, voir `docs/journal_nuit.md` sur `feature/frame-detection-persistence`).
+  Leur exécution sur une vraie base a été confiée au membre 1.
 - `tests/test_alert_decision_reason.py` : les 9 codes M4 acceptés, l'ancien code refusé, accord
   contrat / backend / M4.
 - `tests/test_alert_publish.py` : `publish_alert` (création, nouvel essai, conflit, nouvel essai
@@ -83,9 +96,36 @@ Le changement d'enum n'est pas rétrocompatible : un client qui envoie encore `C
 - Frontend : Vitest (`dismissReasons.test.js`) et Playwright (`e2e/dashboard.spec.js`, le rejet
   envoie `{"reason_code": "fog_low_cloud", "reason": "..."}`).
 
-## Pour relire
+## Chiffres
+
+- Tests de l'API sur cette branche : 55 (avec `POST /alerts`, la taxonomie et les tables
+  PostGIS), sur 450 tests au total [`python -m pytest --collect-only -q tests`, 10 décembre] ;
+  les tests PostGIS sont ignorés sans base.
+- 9 codes M4 ; le plus long (`industrial_agricultural_smoke`) fait 29 caractères, sous la
+  limite `String(32)` de la colonne.
+
+## Comment tester
 
 ```
 git diff feature/frame-detection-persistence...feature/m4-taxonomy
+python -m ruff check backend src tests
+python -m pytest tests -q
 python -m pytest tests/test_alerts_create_api.py tests/test_alert_decision_reason.py tests/test_alert_publish.py -q
+# Avec une base : docker compose up -d db, puis
+python -m pytest tests/test_alerts_create_postgres.py -q
+# Frontend
+cd frontend && npm ci && npm test && npm run test:e2e
 ```
+
+Essai manuel (backend en mémoire, `uvicorn backend.app.main:app`) : envoyer deux fois la même
+alerte avec `curl -X POST localhost:8000/alerts -H "Content-Type: application/json" -d @alerte.json`
+(201 puis 200), puis la même avec un autre `confidence` (409).
+
+## Limites
+
+- PostGIS non testé sur une base réelle par le membre 2 (voir plus haut), test confié au membre 1.
+- Changement d'enum non rétrocompatible (`CLOUD`, `FOG_DUST`… renvoient 422).
+- Cas à confirmer avec le membre 1 : un nouvel essai arrivé après la décision de l'opérateur
+  renvoie 200 avec l'alerte décidée.
+- Au merge en squash, retirer du message proposé par GitHub la ligne `Co-Authored-By` du commit
+  `0bd13a9` (repris de `fix/alerts-models`).
