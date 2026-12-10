@@ -129,3 +129,23 @@ def test_train_writes_outputs_and_compares_with_the_baseline(cache, tmp_path):
     assert metrics["m3"]["test"]["at_0.5"]["frame"]["auc"] > 0.9
     table = summary(metrics)
     assert len(table) == 8 and set(table["model"]) == {"baseline", "m3"}
+
+
+def test_train_leaves_out_the_sequences_seen_by_the_encoder(cache, tmp_path, capsys):
+    meta = json.loads((cache / "meta.json").read_text())
+    seen = ["20160604_FIRE_rm-n-mobo-c", "20170520_FIRE_lp-s-mobo-c"]
+    meta.update(train_half=0, train_sequences=seen)
+    (cache / "meta.json").write_text(json.dumps(meta))
+    metrics = train(
+        cache, tmp_path / "m3", n_frames=2, hidden=16, layers=1, epochs=1, batch_size=4, workers=0
+    )
+    printed = capsys.readouterr().out
+    assert "'train': 22" in printed  # 2 of the 4 train sequences, 11 frames each
+    assert "2 train sequences seen by the encoder left out" in printed
+    assert metrics["settings"]["encoder_train_half"] == 0
+    assert 0.99 in [
+        round(t, 2)
+        for t in __import__(
+            "emberwatch.temporal_detection.train_m3", fromlist=["THRESHOLDS"]
+        ).THRESHOLDS
+    ]

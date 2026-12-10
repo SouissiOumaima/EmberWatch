@@ -13,9 +13,10 @@ the epoch with the best validation AUC, and writes to `--out`:
 The baseline scores come from the tile logits of the same cache (top tile), so both models
 are compared on exactly the same frames, with the same rule and the same threshold search.
 
-Note: the cached embeddings of the train split come from an encoder trained on them, so they
-are easier than the val and test ones; dropout and noise on the inputs limit how much M3
-relies on that.
+Note: when the encoder was trained on all train fires, their cached embeddings are easier
+than the val and test ones and M3 overfits them. Train the encoder on one half of the train
+fires (`train_baseline --train-half 0`): the cache records it, and M3 then trains only on
+the other half, whose embeddings the encoder never saw.
 
 Example (Kaggle, GPU):
     python -m emberwatch.temporal_detection.train_m3 \\
@@ -37,7 +38,7 @@ from emberwatch.temporal_detection.data.embeddings import EmbeddingCache, Embedd
 from emberwatch.temporal_detection.evaluate import frame_metrics, sequence_metrics
 
 SCHEMA_VERSION = "1.0"
-THRESHOLDS = np.round(np.arange(0.05, 0.96, 0.05), 2)
+THRESHOLDS = np.round(np.r_[np.arange(0.05, 0.96, 0.05), 0.97, 0.98, 0.99], 2)
 
 
 def _collate(items: list[dict]) -> dict:
@@ -125,8 +126,21 @@ def train(
     out.mkdir(parents=True, exist_ok=True)
 
     cache = EmbeddingCache(cache_dir)
-    data = {s: EmbeddingStackDataset(cache, s, n_frames=n_frames) for s in ("train", "val", "test")}
+    # an encoder trained on one half of the train fires: M3 learns on the other half only
+    seen = (
+        set(cache.meta.get("train_sequences") or [])
+        if cache.meta.get("train_half") is not None
+        else set()
+    )
+    data = {
+        s: EmbeddingStackDataset(
+            cache, s, n_frames=n_frames, exclude=seen if s == "train" else None
+        )
+        for s in ("train", "val", "test")
+    }
     print({s: len(d) for s, d in data.items()}, "frames; device:", device, flush=True)
+    if seen:
+        print(f"{len(seen)} train sequences seen by the encoder left out", flush=True)
     settings = {
         "n_frames": n_frames,
         "temporal": temporal,
@@ -139,6 +153,7 @@ def train(
         "input_dropout": input_dropout,
         "noise": noise,
         "seed": seed,
+        "encoder_train_half": cache.meta.get("train_half"),
     }
     model = build_st_model(
         embedding_size=settings["embedding_size"],

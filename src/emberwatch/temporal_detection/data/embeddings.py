@@ -61,7 +61,7 @@ class EmbeddingStackDataset:
     Same stacking as `FrameStackDataset` (no mixing of sequences, first frame repeated or
     skipped at the start, `dt_s` in seconds between stacked frames), on cached embeddings
     instead of images. Items: `embeddings` (T x tiles x D, float32), `dt_s`, `label`,
-    `offset_s`, `sequence_id`, `frame_index`, `row`.
+    `offset_s`, `sequence_id`, `frame_index`, `row`. Sequences in `exclude` are left out.
     """
 
     def __init__(
@@ -70,11 +70,14 @@ class EmbeddingStackDataset:
         split: str | None = None,
         n_frames: int = 3,
         pad: str = "repeat",
+        exclude: set[str] | None = None,
     ) -> None:
         self.cache = cache if isinstance(cache, EmbeddingCache) else EmbeddingCache(cache)
         frames = self.cache.frames
         if split is not None:
             frames = frames[frames["split"] == split]
+        if exclude:
+            frames = frames[~frames["sequence_id"].isin(exclude)]
         self.frames = frames.sort_values(["sequence_id", "frame_index"], ignore_index=True)
         self.n_frames = n_frames
         self.stacks = frame_stacks(self.frames, n_frames, pad)
