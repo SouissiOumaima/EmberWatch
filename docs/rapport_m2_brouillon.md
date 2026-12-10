@@ -1,0 +1,325 @@
+# Rapport EmberWatch : partie du membre 2 (brouillon)
+
+*Détection image par image (M2), fausses alarmes (M4), API d'alertes et tableau de bord.*
+
+> **Statut : brouillon.** Chaque valeur chiffrée est suivie, entre crochets, du fichier du dépôt
+> dont elle provient. Les fichiers de `data/` et `runs/` ne sont pas versionnés dans Git ; ils sont
+> produits par les scripts indiqués en annexe. Les mentions **[À COMPLÉTER]** signalent une
+> validation ou une décision qui me revient. Un pourcentage marqué « calculé » est obtenu à partir
+> des valeurs de la source citée.
+
+## 1. Rôle dans le projet
+
+Le membre 2 fournit le détecteur de fumée image par image (M2), qui, combiné à une règle de
+persistance temporelle, constitue la référence « YOLO + persistance » exigée par le cahier des
+charges et à laquelle le modèle spatio-temporel M3 du membre 1 est comparé (interface I4). Il est
+également responsable de l'analyse des fausses alarmes (M4), de l'API REST et WebSocket des
+alertes (interface I3) et du tableau de bord de l'opérateur [contracts/README.md].
+
+## 2. M2 : détecteur de fumée image par image
+
+### 2.1 Données
+
+Le jeu D-Fire, restreint à la classe fumée, a été converti au format YOLO avec une graine fixe :
+14 122 images d'entraînement, 3 099 de validation et 4 306 de test, soit 21 527 images, sans
+qu'aucune image n'appartienne à deux partitions [data/processed/smoke_boxes/report.json].
+Certaines boîtes de D-Fire débordent de l'image : 8 boîtes de test de largeur ou de hauteur
+supérieure à 1, et 220 autres boîtes de fumée dont un coin sort de l'image ; leurs coins ont été
+ramenés dans l'image et les boîtes devenues vides supprimées [docs/model_cards/m2_frame_detector.md].
+
+Une recherche de quasi-doublons par empreinte perceptuelle (pHash 64 bits, distance de Hamming
+inférieure ou égale à 4) montre que 1 973 des 4 306 images de test, soit 45,8 %, ont un
+quasi-doublon dans l'entraînement, ce qui s'explique par des images consécutives de mêmes caméras
+fixes [docs/model_cards/m2_frame_detector.md]. Le test de D-Fire est donc optimiste ; un second
+ensemble de test, sans ces images (2 333 images), est évalué en complément.
+
+Le jeu FIgLib (HPWREN) sert uniquement à l'évaluation, selon la partition I1 du membre 1 : 74
+séquences de validation et 74 de test, prétraitées en 1 040 × 1 856 pixels
+[docs/model_cards/m2_frame_detector.md]. Les séquences de test représentent 5 611 images
+[data/processed/frame_detection/figlib_persistence_report.json].
+
+### 2.2 Modèle et entraînement
+
+Le détecteur est un YOLOv8s pré-entraîné sur COCO, entraîné avec les réglages par défaut
+d'Ultralytics (640 pixels, lot de 16, graine 0, patience de 20 époques, 100 époques prévues) sur
+un GPU RTX 3050 de 6 Go. L'entraînement s'est interrompu après 69 époques à la suite d'une erreur
+mémoire ; le point de contrôle retenu est celui de l'époque 61, avec un mAP@0,5 de validation de
+0,832 et un mAP@0,5:0,95 de 0,526 [runs/frame_detection/yolov8s_smoke-2/results.csv]. Une époque
+dure en médiane 257 s [runs/frame_detection/yolov8s_smoke-2/results.csv, colonne `time`].
+
+### 2.3 Inférence par tuiles et débit
+
+Les panaches lointains n'occupent que quelques pixels d'une image de 1 040 × 1 856. L'inférence
+est donc faite par tuiles (SAHI : tuiles de 640 pixels, recouvrement de 20 %, passe
+supplémentaire sur l'image entière, fusion par NMS, seuil de confiance de 0,05)
+[data/interim/frame_detection/figlib_detections_test.json]. Le score d'une image est la plus
+grande confiance de ses boîtes, et 0 en l'absence de boîte.
+
+Sur une image D-Fire de 640 pixels, le débit est de 75,7 images/s sur GPU et de 15,3 images/s sur
+CPU [data/processed/smoke_boxes/eval_dfire_report.json]. Avec SAHI, une image FIgLib demande de
+0,25 à 0,33 s sur GPU et 1,22 s sur CPU [docs/model_cards/m2_frame_detector.md, mesure de
+`time_sahi_figlib.py`], bien en deçà de la cadence des caméras, d'une image par minute.
+
+### 2.4 Règle de persistance et référence I4
+
+Le score de persistance au temps *t* est la *k*-ième plus grande valeur parmi les scores des *n*
+dernières images jusqu'à *t* ; la décision `score ≥ τ` équivaut à la règle partagée
+`KOfNAlertRule` du dépôt et n'utilise que les images antérieures ou égales à *t*. Les paramètres
+*k*, *n* et *τ* sont choisis sur la validation de FIgLib seule, en maximisant le F1 image par image
+(grille *n* = 1 à 5), puis figés dans un fichier avant toute lecture du test
+[data/processed/frame_detection/persistence_selection.json].
+
+**Changement de sélection, décidé après lecture du test.** La première sélection autorisait
+*k* = 1 et retenait la règle « 1 sur 5 » (*τ* = 0,2856, F1 de validation 0,718). Cette règle
+prolonge chaque détection isolée sans exiger qu'elle se répète et ne correspond pas à la
+définition du cahier des charges (« détectée dans *k* des *n* dernières images ») ; elle a été
+écartée au profit de la meilleure règle avec *k* ≥ 2, « 2 sur 5 » (*τ* = 0,1534, F1 de validation
+0,703) [data/processed/frame_detection/figlib_persistence_report.json]. Le choix à l'intérieur de
+la grille restreinte reste fait sur la validation seule, mais la restriction elle-même a été
+décidée après avoir vu les résultats de test de la règle « 1 sur 5 » : le test n'est donc pas
+totalement aveugle à ce choix. Les deux résultats sont rapportés.
+
+Le fichier I4 transmis au membre 1 contient le score de persistance « 2 sur 5 » de chaque image
+de test (5 611 lignes, version `yolo-smoke-sahi-k2of5@0.1`, SHA-256
+`41b2b71fe4c50110d98d0646d46ec685738daea6e97848bdc06f5b6ef86d86c3`)
+[data/processed/frame_detection/figlib_persistence_report.json]. **[À COMPLÉTER : date d'envoi
+au membre 1 et confirmation de réception.]**
+
+### 2.5 Résultats
+
+**D-Fire (test).**
+
+| Ensemble | Images | mAP@0,5 | mAP@0,5:0,95 | Précision | Rappel |
+|---|---|---|---|---|---|
+| Test complet | 4 306 | 0,837 | 0,520 | 0,834 | 0,796 |
+| Sans quasi-doublon | 2 333 | 0,823 | 0,526 | 0,828 | 0,782 |
+
+[data/processed/smoke_boxes/eval_dfire_report.json]
+
+**FIgLib (test, 74 séquences, 5 611 images).** Précision, rappel, F1 et AP sont calculés image par
+image (étiquette 1 dès `offset_s ≥ 0`) ; les colonnes de séquence suivent le protocole
+d'évaluation de M3 (règle relancée à l'ignition, fausses alarmes rapportées au temps de caméra
+observé avant l'ignition).
+
+| Règle | Précision | Rappel | F1 | AP | Séquences avec fausse alarme | Fausses alarmes / caméra-jour | Séquences détectées | Délai médian (min) |
+|---|---|---|---|---|---|---|---|---|
+| Image seule (*τ* = 0,1272) | 0,734 | 0,758 | 0,746 | 0,836 | 62,2 % | 85,5 | 98,6 % | 1,0 |
+| **2 sur 5 (*τ* = 0,1534, I4)** | 0,751 | 0,761 | 0,756 | 0,849 | 40,5 % | 23,9 | 97,3 % | 4,0 |
+| 1 sur 5 (*τ* = 0,2856, écartée) | 0,835 | 0,705 | 0,764 | 0,852 | 29,7 % | 20,0 | 94,6 % | 4,0 |
+
+[data/processed/frame_detection/figlib_persistence_report.json]
+
+Sur les 32 séquences de test dont le point de vue n'apparaît ni en entraînement ni en
+validation, la règle « 2 sur 5 » obtient une précision de 0,835, un rappel de 0,794, un F1 de
+0,814, une AP de 0,905 et 16,7 fausses alarmes par caméra-jour
+[data/processed/frame_detection/figlib_persistence_report.json].
+
+### 2.6 Discussion
+
+La persistance « 2 sur 5 » divise par environ 3,6 le nombre de fausses alarmes par caméra-jour
+par rapport à l'image seule (85,5 à 23,9, soit −72 %, calculé), pour une séquence détectée de
+moins sur 74 et un délai médian qui passe de 1 à 4 minutes
+[data/processed/frame_detection/figlib_persistence_report.json]. Malgré cela, 40,5 % des
+séquences de test déclenchent encore au moins une alerte avant l'ignition : le détecteur image
+par image ne suffit pas seul, ce qui motive M3 et M4. Les résultats sur les caméras non vues ne
+sont pas inférieurs à ceux de l'ensemble du test, mais ils portent sur un échantillon plus petit.
+
+### 2.7 Limites
+
+- Le détecteur est entraîné sur D-Fire seul ; les chiffres FIgLib mesurent un transfert vers
+  d'autres caméras et des panaches plus lointains.
+- Les chiffres de test de D-Fire sont optimistes (quasi-doublons, mêmes caméras).
+- L'entraînement n'est pas allé à son terme (69 époques sur 100).
+- La cohérence de position entre images n'est pas implémentée : le score de persistance prend la
+  meilleure boîte de chaque image, où qu'elle soit, alors que le cahier des charges parle d'une
+  détection « au même endroit ».
+- Les étiquettes image par image de FIgLib (positives dès l'ignition) sous-estiment le rappel,
+  car la fumée n'est pas visible immédiatement après l'ignition ; les délais sont mesurés depuis
+  l'ignition et non depuis la première fumée visible.
+- La restriction à *k* ≥ 2 a été décidée après lecture du test (section 2.4).
+
+## 3. M4 : analyse des fausses alarmes
+
+### 3.1 Objectif
+
+Le cahier des charges demande de réduire de 30 % les fausses alarmes par caméra-jour à rappel
+égal, à l'aide d'une taxonomie des fausses alarmes, d'un minage d'exemples négatifs difficiles
+(*hard negatives*) et d'une comparaison avec les prédictions de M3 [docs/model_cards/m4_false_alarms.md].
+
+### 3.2 Taxonomie
+
+Neuf catégories ont été proposées à l'équipe : `cloud`, `fog_low_cloud`, `haze`, `dust`,
+`sun_glare`, `lens_obstruction`, `industrial_agricultural_smoke`, `vehicle_dust` et `other`
+[docs/model_cards/m4_false_alarms.md]. Elles sont regroupées dans une seule constante du tableau
+de bord. Le contrat (`openapi.yaml`) conserve pour l'instant une liste provisoire ; le tableau de
+bord traduit chaque code vers la valeur provisoire la plus proche et conserve le code exact dans
+le commentaire. **[À COMPLÉTER : décision de l'équipe sur l'adoption de la taxonomie dans le
+contrat.]**
+
+### 3.3 Niveau de référence
+
+Le niveau de fausses alarmes avant tout travail M4 est celui de la règle « 2 sur 5 » : 23,9
+fausses alarmes par caméra-jour sur FIgLib test, à un rappel image par image de 0,761
+[data/processed/frame_detection/figlib_persistence_report.json]. L'objectif de −30 % correspond
+à 16,7 fausses alarmes par caméra-jour ou moins (calculé), au même rappel.
+
+### 3.4 Galerie des erreurs et protocole de validation
+
+Les faux positifs de M2 au seuil retenu, c'est-à-dire les boîtes de confiance supérieure ou égale à 0,1534 sur les images
+antérieures à l'ignition, ont été extraits sur la validation et le test de FIgLib : 2 181 boîtes
+(1 184 en validation, 997 en test), regroupées en 271 groupes de boîtes qui se recouvrent au sein
+d'une même séquence, sur 87 séquences [data/interim/frame_detection/gallery/false_positives.csv].
+Une catégorie a été proposée pour chaque groupe par examen visuel automatisé ; elle est
+explicitement marquée « proposée par IA, à valider » et n'a donné lieu à aucune statistique.
+
+La validation humaine porte sur 57 groupes : les 17 groupes que l'annotation automatique signale
+comme ressemblant à une fumée réelle antérieure à l'ignition, et 40 groupes tirés au hasard parmi
+les autres (graine 0, tirage stratifié par catégorie proposée avec au moins un groupe par
+catégorie) [data/interim/frame_detection/gallery/validation_sample.csv]. Le taux d'accord est
+calculé séparément pour les deux strates, la strate aléatoire étant repondérée par la taille des
+catégories ; les groupes jugés « vraie fumée » sont exclus de l'accord et listés à part.
+
+**[À COMPLÉTER : résultats de la validation (taux d'accord par strate, nombre de groupes
+« vraie fumée » et leurs séquences), après exécution de
+`gallery_validation.py agreement`.]** Si des fumées réelles antérieures à l'ignition sont
+confirmées, elles indiqueraient que l'heure d'ignition de FIgLib est parfois tardive, ce qui
+sous-estimerait aussi la précision mesurée. **[À COMPLÉTER : conclusion selon la validation.]**
+
+### 3.5 Minage d'exemples négatifs difficiles
+
+Le protocole prévu mine les négatifs uniquement sur la partition d'entraînement de FIgLib,
+la validation servant au choix du seuil et le test à l'évaluation : tuiles de 640 pixels autour
+des détections au seuil retenu, sur les images antérieures de plus de 10 minutes à l'ignition, au
+plus 3 images par groupe et 30 tuiles par séquence, puis revue humaine de chaque tuile pour
+écarter les fumées réelles. Le réentraînement partirait du point de contrôle actuel, et la
+comparaison se ferait à rappel égal, avec un seuil choisi sur la validation.
+
+Le téléchargement des séquences d'entraînement a été arrêté par le garde-fou d'espace disque après
+deux séquences complètes [journal de téléchargement hors dépôt] ; le minage n'a pas été lancé.
+**[À COMPLÉTER : décision de mener le réentraînement ou de le présenter comme limite ; le cas
+échéant, résultats à rappel égal.]**
+
+### 3.6 Limites
+
+- La réduction de 30 % n'a pas été mesurée à ce jour.
+- La comparaison avec M3 attend les prédictions du membre 1 au format I4. **[À COMPLÉTER.]**
+- Les catégories de la galerie sont des propositions automatiques tant que la validation n'est
+  pas faite ; la taxonomie n'a pas de catégorie pour les plans d'eau, les structures ou le
+  terrain, classés en `other`.
+
+## 4. API d'alertes (interface I3) et services associés
+
+L'API, écrite avec FastAPI, expose la liste des alertes avec filtres par statut et par caméra, la
+consultation d'une alerte, et l'enregistrement de la décision de l'opérateur (confirmation ou
+rejet), qui est définitive : une seconde décision renvoie le code 409 [docs/api.md]. Les erreurs
+de validation renvoient le code 422, non mentionné dans `openapi.yaml` [docs/api.md]. Le
+WebSocket `/ws/alerts` envoie à la connexion les alertes en attente, puis l'alerte mise à jour à
+chaque changement ; chaque message est un objet `Alert` complet, ce qui permet au client de
+traiter les messages comme des mises à jour par identifiant [docs/api.md].
+
+Deux stockages partagent la même interface : un stockage en mémoire pour le développement et un
+stockage PostGIS qui conserve un journal des décisions. Une régression du fichier des modèles de
+base de données a été corrigée sur une branche dédiée, qui ajoute aussi le code de motif de rejet
+au journal [docs/etat_equipe.md]. Le stockage PostGIS n'a pas pu être testé sur une base réelle,
+le moteur Docker n'étant pas démarré [docs/journal_nuit.md]. **[À COMPLÉTER : état de la fusion
+de `fix/alerts-models` dans `develop` et test sur PostGIS.]**
+
+Trois services complètent l'API, hors du contrat I3 et sans modifier le fichier partagé
+`backend/app/main.py` [docs/api.md] :
+
+- **Caméras (I5).** `GET /cameras` et `GET /cameras/{camera_id}` servent en lecture seule le
+  fichier des caméras du membre 3, validé avec le modèle `CameraMeta` (123 caméras) ; un fichier
+  absent ou mal formé renvoie le code 503 [docs/api.md].
+- **Prévisions (I6).** Trois routes lisent le GeoTIFF de probabilité d'une prévision et le
+  servent sous forme de métadonnées, de grille agrégée pour la carte et d'image PNG colorée. Le
+  contenu du GeoTIFF n'étant pas encore fixé par le contrat, le lecteur suppose une bande de
+  probabilités en EPSG:4326 et refuse les autres cas avec le code 422 ; cette hypothèse est à
+  confirmer par le membre 3 [docs/api.md, docs/etat_equipe.md].
+- **Création d'alertes.** Le contrat I3 ne prévoit pas de route de création. La fonction
+  `publish_alert` permet au worker du membre 1, s'il s'exécute dans le processus de l'API, de
+  valider, enregistrer et diffuser une alerte ; un identifiant déjà connu ou un statut autre que
+  « en attente » sont refusés [docs/api.md].
+
+Les tests automatisés de ce périmètre comptent 25 tests pour l'API et ces services, et 111 tests
+pour les modules de détection, sur 397 tests au total dans le dépôt
+[`python -m pytest --co tests`, 10 décembre].
+
+## 5. Tableau de bord
+
+Le tableau de bord, en React et Leaflet, affiche les alertes en temps réel et leur position sur
+une carte [frontend/]. Les fonctions ajoutées dans la dernière phase sont les suivantes :
+
+- la reconnexion automatique du WebSocket avec un délai croissant (de 1 s à 30 s, avec une part
+  aléatoire) et un indicateur d'état visible [frontend/src/utils/reconnect.js] ;
+- l'affichage des images de preuve et de l'incertitude de position, qui signale une localisation
+  grossière lorsque seule la position de la caméra est connue [frontend/src/utils/alertDisplay.js] ;
+- au rejet d'une alerte, une liste obligatoire des motifs de la taxonomie M4, suivie d'un
+  commentaire facultatif [frontend/src/constants/dismissReasons.js] ;
+- hors mode de démonstration, la lecture des caméras et des grilles de prévision depuis le
+  backend, la couche de prévision restant désactivée lorsqu'aucun raster n'est disponible
+  [frontend/src/api/client.js].
+
+Le tableau de bord est couvert par 19 tests unitaires (Vitest) et par 4 tests de bout en bout
+exécutés dans un navigateur réel (Playwright, Chrome sans interface) contre le backend en mémoire
+[frontend/e2e/dashboard.spec.js]. Ces derniers vérifient l'affichage d'une alerte avec ses
+preuves et son incertitude, l'affichage grossier de la sortie actuelle de `locate()` pour une
+caméra réelle (± 20 km), l'obligation de choisir un motif de rejet et sa transmission au
+backend, et le passage de l'indicateur de « Live » à « Reconnecting » puis à nouveau à « Live »
+lorsque le backend est arrêté puis relancé. Ils ont révélé deux défauts, corrigés : la carte se
+cadrait à la fois sur les alertes et sur les 123 caméras, et, après une reconnexion, le message
+d'erreur de la coupure restait affiché et la liste des alertes n'était pas rechargée
+[docs/journal_nuit.md].
+
+Les captures d'écran produites par ces tests (hors dépôt, `data/interim/screenshots/`) peuvent
+illustrer cette section : alerte avec preuves et incertitude (`01`, `02`), position grossière
+issue de `locate()` (`03`), formulaire de rejet (`04`), alerte rejetée (`05`), reconnexion (`06`)
+et retour en direct (`07`). **[À COMPLÉTER : choix des captures pour le rapport final.]** Les
+images de preuve affichées dans ces captures sont de vraies images FIgLib, substituées aux noms
+de fichiers de l'alerte d'exemple par le test.
+
+## 6. Intégration avec le travail de l'équipe
+
+L'état des branches de l'équipe a été relevé en lecture seule le 10 décembre
+[docs/etat_equipe.md] :
+
+- **Worker (membre 1).** Encore à l'état d'ébauche ; le mode de transmission des alertes n'est
+  pas fixé. La fonction `publish_alert` et un test qui simule l'appel du worker sont prêts. Une
+  route de création demanderait de modifier le contrat I3, ce qui requiert l'accord des trois
+  membres [docs/messages_equipe.md].
+- **`locate()` (membre 3).** La signature est figée, et l'implémentation renvoie pour l'instant
+  la position de la caméra avec une incertitude de 10 km, doublée si l'orientation est
+  incertaine. Le tableau de bord affiche cette sortie comme une position grossière
+  [docs/etat_equipe.md, frontend/e2e/dashboard.spec.js].
+- **Caméras (I5).** Le fichier existe et est servi par l'API.
+- **Prévisions (I6).** Le format JSON est défini, mais pas le contenu du GeoTIFF ; aucun fichier
+  réel n'est encore disponible.
+- **Prédictions M3 (I4).** Le code qui les produit existe sur la branche du membre 1, mais aucun
+  fichier n'a été transmis ; le script de comparaison M2 / M3 est prêt et testé sur des données
+  synthétiques [scripts/frame_detection/compare_m2_m3.py]. **[À COMPLÉTER : comparaison à la
+  réception des prédictions.]**
+
+## 7. Limites générales et perspectives
+
+- Le réentraînement sur négatifs difficiles et la mesure de −30 % restent à faire (section 3.5).
+- La cohérence de position entre images améliorerait la règle de persistance (section 2.7).
+- La taxonomie M4 est alignée dans le tableau de bord et dans le module `false_alarms.py`, avec
+  un test qui vérifie leur concordance ; il reste à l'adopter dans le contrat et dans le backend
+  [docs/model_cards/m4_false_alarms.md].
+- **[À COMPLÉTER : perspectives retenues avec l'équipe.]**
+
+## Annexe : reproduction
+
+| Résultat | Commande |
+|---|---|
+| Préparation de D-Fire | `python scripts/frame_detection/prepare_dfire.py` |
+| Entraînement | `python scripts/frame_detection/train_yolo.py` |
+| Évaluation D-Fire et débit | `python scripts/frame_detection/eval_dfire.py` |
+| Détections FIgLib (val, test) | `python scripts/frame_detection/predict_figlib.py --split val test` |
+| Persistance, I4 et rapport | `python scripts/frame_detection/persistence_figlib.py` |
+| Temps SAHI | `python scripts/frame_detection/time_sahi_figlib.py --device cuda:0 --frames 50` |
+| Galerie des faux positifs | `python scripts/frame_detection/error_gallery_figlib.py` |
+| Échantillon et accord | `python scripts/frame_detection/gallery_validation.py sample`, puis `agreement` |
+| Minage des négatifs (train) | `python scripts/frame_detection/predict_figlib.py --split train --allow-missing --before-offset -600`, puis `python scripts/frame_detection/mine_hard_negatives.py` |
+| Comparaison M2 / M3 | `python scripts/frame_detection/compare_m2_m3.py --m3 <predictions_test.csv> --m3-val <predictions_val.csv>` |
+| Tests Python | `python -m pytest tests -q` |
+| Tests du tableau de bord | `cd frontend && npm test && npm run build && npm run test:e2e` |
