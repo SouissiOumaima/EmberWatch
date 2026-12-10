@@ -6,11 +6,13 @@ category (at least one group per category, the rest proportional to the category
 largest remainder, fixed seed). Agreement between proposed and validated categories is
 reported separately for the two strata: the flagged groups are not a random sample, and the
 random strata are reweighted by their size to estimate agreement over all unflagged groups.
+
+Besides the 9 M4 categories, the validator may answer `vraie_fumee` (real smoke: not a false
+alarm, counted apart with its sequences and times to ignition) or `incertain` (cannot tell).
+Both are left out of the agreement on the taxonomy.
 """
 
 from __future__ import annotations
-
-import html
 
 import numpy as np
 import pandas as pd
@@ -18,6 +20,8 @@ import pandas as pd
 from emberwatch.frame_detection.error_gallery import M4_CATEGORIES
 
 FLAG = "À VÉRIFIER"
+REAL_SMOKE, UNSURE = "vraie_fumee", "incertain"
+VALIDATION_CODES = (*M4_CATEGORIES, REAL_SMOKE, UNSURE)
 FLAGGED, RANDOM = "a_verifier", "aleatoire"
 SAMPLE_COLUMNS = (
     "numero",
@@ -111,83 +115,86 @@ def keep_validated(sample: pd.DataFrame, previous: pd.DataFrame | None) -> pd.Da
     return out
 
 
-def validation_html(sample: pd.DataFrame) -> str:
-    """Page with only the sampled groups, one block per group with all its crops."""
-    esc = html.escape
-    parts = [
-        "<!DOCTYPE html><html lang='fr'><head><meta charset='utf-8'>",
-        "<title>EmberWatch - validation des faux positifs</title><style>",
-        "body{font-family:system-ui,sans-serif;margin:1rem 2rem;color:#222}",
-        ".b{border:1px solid #ccc;border-radius:6px;padding:.6rem 1rem;margin:1rem 0}",
-        ".b.f{border-color:#c00}.g{display:flex;flex-wrap:wrap;gap:.4rem}",
-        ".g img{max-width:200px;max-height:160px;border:1px solid #999}",
-        ".p{color:#8a5a00}.f h2{color:#c00}h2{font-size:1.05rem;margin:.2rem 0}",
-        "</style></head><body>",
-        "<h1>Validation des catégories de faux positifs</h1>",
-        f"<p>{len(sample)} groupes : {int((sample['strate'] == FLAGGED).sum())} marqués "
-        f"« {FLAG} » (fumée réelle possible), puis {int((sample['strate'] == RANDOM).sum())} "
-        "tirés au hasard (graine 0, stratifié par catégorie proposée).</p>",
-        "<p class='p'>Catégorie proposée : proposée par IA, à valider. Reporte ta catégorie "
-        "dans la colonne categorie_validee de validation_sample.csv, sur la ligne du même "
-        "numéro.</p>",
-        f"<p>Catégories possibles : {', '.join(M4_CATEGORIES)}.</p>",
-    ]
-    for row in sample.itertuples(index=False):
-        flagged = row.strate == FLAGGED
-        parts.append(
-            f"<div class='b{' f' if flagged else ''}' id='{esc(row.numero)}'>"
-            f"<h2>{esc(row.numero)} - {esc(row.group_id)}</h2>"
-            f"<p>Caméra {esc(row.camera_id)} - {row.n_boites} boîte(s) - proposé : "
-            f"<span class='p'>{esc(row.categorie_proposee)}</span>"
-            + (f" <i>({esc(row.note_ia)})</i>" if row.note_ia else "")
-            + "</p><div class='g'>"
-        )
-        for crop in row.crops.split(" | "):
-            parts.append(f"<img loading='lazy' src='{esc(crop)}' alt='{esc(crop)}'>")
-        parts.append("</div></div>")
-    parts.append("</body></html>")
-    return "\n".join(parts)
+def _minutes(offset_s: int) -> str:
+    return f"{offset_s / 60:+.0f} min"
 
 
 def agreement(validated: pd.DataFrame, table: pd.DataFrame) -> dict:
     """Agreement between proposed and validated categories, per stratum.
 
-    `validated` is the filled validation_sample.csv; rows with an empty categorie_validee are
-    left out and counted. For the random stratum, the rate per proposed category is weighted by
-    the number of unflagged groups with that category in the gallery, to estimate agreement over
+    `validated` is the filled validation_sample.csv. Empty answers are counted and left out.
+    `vraie_fumee` answers are not false alarms: they are listed apart (sequence, local times
+    and minutes to ignition of the group's boxes) and left out of the agreement, like
+    `incertain`. For the random stratum, the rate per proposed category is weighted by the
+    number of unflagged groups with that category in the gallery, to estimate agreement over
     all unflagged groups.
     """
-    filled = validated[validated["categorie_validee"].fillna("").astype(str).str.strip() != ""]
-    filled = filled.assign(categorie_validee=filled["categorie_validee"].str.strip())
-    bad = sorted(set(filled["categorie_validee"]) - set(M4_CATEGORIES))
+    answer = validated["categorie_validee"].fillna("").astype(str).str.strip()
+    answered = validated.assign(categorie_validee=answer)[answer != ""]
+    bad = sorted(set(answered["categorie_validee"]) - set(VALIDATION_CODES))
     if bad:
-        raise ValueError(f"validated categories outside the M4 taxonomy: {bad}")
-    filled = filled.assign(accord=filled["categorie_proposee"] == filled["categorie_validee"])
+        raise ValueError(
+            f"validated codes outside the M4 taxonomy and {REAL_SMOKE}/{UNSURE}: {bad}"
+        )
+
+    smoke = answered[answered["categorie_validee"] == REAL_SMOKE]
+    unsure = answered[answered["categorie_validee"] == UNSURE]
+    taxo = answered[answered["categorie_validee"].isin(M4_CATEGORIES)]
+    taxo = taxo.assign(accord=taxo["categorie_proposee"] == taxo["categorie_validee"])
 
     def rate(rows: pd.DataFrame) -> dict:
         n = len(rows)
         return {
             "n": n,
             "accords": int(rows["accord"].sum()),
-            "taux": rows["accord"].mean() if n else None,
+            "taux": float(rows["accord"].mean()) if n else None,
         }
 
+    boxes = table.assign(offset_s=pd.to_numeric(table["offset_s"]))
+    smoke_list = []
+    for row in smoke.itertuples(index=False):
+        b = boxes[boxes["groupe_id"] == row.group_id].sort_values("offset_s")
+        smoke_list.append(
+            {
+                "numero": row.numero,
+                "group_id": row.group_id,
+                "strate": row.strate,
+                "sequence_id": row.sequence_id,
+                "camera_id": row.camera_id,
+                "n_boites": int(len(b)),
+                "premiere_heure_locale": b["heure_locale"].iloc[0] if len(b) else None,
+                "derniere_heure_locale": b["heure_locale"].iloc[-1] if len(b) else None,
+                "premier_offset": _minutes(int(b["offset_s"].iloc[0])) if len(b) else None,
+                "dernier_offset": _minutes(int(b["offset_s"].iloc[-1])) if len(b) else None,
+            }
+        )
+
     report = {
-        "groupes_non_valides": int(len(validated) - len(filled)),
-        FLAGGED: rate(filled[filled["strate"] == FLAGGED]),
-        RANDOM: rate(filled[filled["strate"] == RANDOM]),
+        "groupes": int(len(validated)),
+        "groupes_non_valides": int(len(validated) - len(answered)),
+        REAL_SMOKE: {
+            "n": int(len(smoke)),
+            "par_strate": smoke["strate"].value_counts().to_dict(),
+            "groupes": smoke_list,
+        },
+        UNSURE: {"n": int(len(unsure)), "par_strate": unsure["strate"].value_counts().to_dict()},
+        "accord_taxonomie": {
+            FLAGGED: rate(taxo[taxo["strate"] == FLAGGED]),
+            RANDOM: rate(taxo[taxo["strate"] == RANDOM]),
+        },
     }
     sizes = groups(table).query("not flagged")["categorie_proposee"].value_counts()
-    rand = filled[filled["strate"] == RANDOM]
+    rand = taxo[taxo["strate"] == RANDOM]
     per_cat = rand.groupby("categorie_proposee")["accord"].mean()
     weights = sizes.reindex(per_cat.index).fillna(0)
-    report[RANDOM]["taux_pondere"] = (
+    rnd = report["accord_taxonomie"][RANDOM]
+    rnd["taux_pondere"] = (
         float((per_cat * weights).sum() / weights.sum()) if weights.sum() else None
     )
-    report[RANDOM]["categories_sans_validation"] = sorted(set(sizes.index) - set(per_cat.index))
+    rnd["categories_sans_validation"] = sorted(set(sizes.index) - set(per_cat.index))
     report["confusion"] = (
-        pd.crosstab(filled["categorie_proposee"], filled["categorie_validee"]).to_dict()
-        if len(filled)
+        pd.crosstab(answered["categorie_proposee"], answered["categorie_validee"]).to_dict()
+        if len(answered)
         else {}
     )
     return report
