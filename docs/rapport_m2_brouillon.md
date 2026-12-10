@@ -226,10 +226,20 @@ plus 3 images par groupe et 30 tuiles par séquence, puis revue humaine de chaqu
 écarter les fumées réelles. Le réentraînement partirait du point de contrôle actuel, et la
 comparaison se ferait à rappel égal, avec un seuil choisi sur la validation.
 
-Le téléchargement des séquences d'entraînement a été arrêté par le garde-fou d'espace disque après
-deux séquences complètes [journal de téléchargement hors dépôt] ; le minage n'a pas été lancé.
-**[À COMPLÉTER : décision de mener le réentraînement ou de le présenter comme limite ; le cas
-échéant, résultats à rappel égal.]**
+Le minage a été exécuté sur 120 séquences d'entraînement tirées à tour de rôle par caméra
+(graine 0). Parmi elles, 114 séquences, issues de 102 caméras, ont des images antérieures de plus
+de 10 minutes à l'ignition, soit 3 357 images. Sur 1 064 de ces images, réparties dans 70 séquences,
+le détecteur produit au moins une boîte au seuil retenu, bien qu'aucune fumée ne soit étiquetée.
+Le découpage retient 348 tuiles, regroupées en 147 groupes et issues de 67 caméras
+[data/interim/frame_detection/figlib_detections_train.csv et
+data/interim/frame_detection/hard_negatives/revue_tuiles.csv, hors dépôt]. La revue humaine de
+ces tuiles n'est pas encore faite. **[À COMPLÉTER : nombre de tuiles gardées après la revue.]**
+
+Un essai technique de réentraînement, mené avec les tuiles non revues, a seulement servi à
+vérifier que l'entraînement tient en mémoire et à mesurer sa durée. Ses résultats ne sont pas
+cités ici, puisque les tuiles n'avaient pas été revues. **[À COMPLÉTER : décision de mener le
+réentraînement après la revue, ou de le présenter comme limite ; le cas échéant, résultats à
+rappel égal.]**
 
 ### 3.6 Limites
 

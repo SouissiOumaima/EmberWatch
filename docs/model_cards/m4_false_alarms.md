@@ -50,11 +50,17 @@ Where the list currently lives, and how far each place is from it:
 
 ## What is not done (limits)
 
-- **Hard-negative mining**: the machine part is written (`hard_negative_mining.py`,
-  `scripts/frame_detection/mine_hard_negatives.py`: FIgLib train frames more than 10 minutes
-  before ignition, boxes at the retained threshold, at most 30 tiles per sequence, review page
-  keep / remove). The mined tiles still need the human review, and the detector was not
-  retrained: no hard negative has been used yet.
+- **Hard-negative mining**: the machine part is done. 120 FIgLib train sequences (round robin
+  over cameras, seed 0); 114 of them have frames more than 10 minutes before ignition (3,357
+  frames, 102 cameras), and 1,064 of these frames (70 sequences) hold a box at the retained
+  threshold. 348 tiles were cut, in 147 groups from 67 cameras (at most 22 per sequence: the
+  3-frames-per-group cap binds before the 30-tile cap). Sources:
+  `data/interim/frame_detection/figlib_detections_train.csv`,
+  `data/interim/frame_detection/hard_negatives/revue_tuiles.csv` (not in Git). The tiles still
+  need the human review (`revue.html`); the detector was not retrained on reviewed tiles, so no
+  hard negative has been used for a result yet.
+- **Provisional fine-tuning (technical run only)**: see "Provisional fine-tuning" below.
+  It used the unreviewed tiles and is **not a result**.
 - **-30 % false alarms at equal recall**: not attempted, so not reached. There is no measured
   reduction to report.
 - **Comparison with M3**: needs member 1's M3 predictions in the I4 format; not received.
@@ -75,6 +81,38 @@ False-alarm level of the frame detector on FIgLib test (74 sequences), before an
 The -30 % target would be measured from such a reference, at equal recall. FIgLib negatives are
 the frames before ignition of fire sequences; they carry no false-alarm category, so these
 false alarms are not broken down by the taxonomy.
+
+## Sequence metrics with the M3 protocol (FIgLib test, 74 sequences)
+
+To compare M2 with M3 on equal terms, the sequence metrics below come from member 1's own
+evaluation code (`src/emberwatch/temporal_detection/evaluate.py` on
+`origin/feature/temporal-detection-baseline`, read with `git show` and run unchanged; SHA-256 of
+the file `ace5d7af…53eb6`), applied to M2's I4 scores:
+
+- alert rule 2 of the last 3 scores >= threshold, run separately before and after ignition
+  (fresh start at ignition); an alert before ignition is a false alarm;
+- sequence recall = share of sequences detected after ignition; sequence precision = detected
+  sequences / (detected sequences + sequences with a false alarm);
+- time to detection (TTD) = offset of the first alert after ignition, in minutes, over detected
+  sequences; false alarms per camera-day = alerts before ignition per day of observed
+  pre-ignition time;
+- threshold: chosen on val only (maximum sequence F1, ties to the highest threshold). His code
+  itself uses a fixed 0.5 (`configs/temporal_detection/default.yaml`), also reported.
+
+| I4 scores | Threshold | Precision | Recall | F1 | Sequences with FA | FA / camera-day | Mean TTD | Median TTD |
+|---|---|---|---|---|---|---|---|---|
+| Single frame (`yolo-smoke-sahi-frame@0.1`) | 0.413 (val) | 0.851 | 0.851 | 0.851 | 11 | 7.2 | 9.56 min | 6.00 min |
+| Single frame | 0.5 (M3 default) | 0.879 | 0.784 | 0.829 | 8 | 5.5 | 10.39 min | 6.28 min |
+| 2 of 5 (`yolo-smoke-sahi-k2of5@0.1`), double persistence | 0.413 (val) | 0.851 | 0.851 | 0.851 | 11 | 7.8 | 9.53 min | 6.57 min |
+| 2 of 5, double persistence | 0.5 (M3 default) | 0.879 | 0.784 | 0.829 | 8 | 5.5 | 11.06 min | 7.29 min |
+
+Source: `data/processed/frame_detection/m3_protocol_report.json`, from
+`python scripts/frame_detection/m3_protocol_figlib.py`. The single-frame rows are the ones to
+compare with M3: the 2-of-5 file already carries a persistence, and M3's rule on top of it
+applies persistence twice. These figures are **not comparable** with the M2 baseline table
+(rule 2 of 5 without restart at ignition, threshold 0.1534 chosen by frame
+F1 on val): rule, threshold and criterion all differ, so 7.2 and 23.9 false alarms per
+camera-day are not two measures of the same thing.
 
 ## Analysis curves (FIgLib test)
 
@@ -133,3 +171,18 @@ Reading:
   test recall 0.761, 23.9 FA / camera-day on test.
 - Between the 0.75 and 0.80 rows the threshold drops from 0.110 to 0.057, close to the
   confidence floor: the last recall points are expensive in false alarms.
+
+## Provisional fine-tuning (technical run only, not a result)
+
+**Provisional trial without human review of the tiles: do not quote it as a result.** It only
+checks that the fine-tuning runs (memory, time per epoch, checkpoints); it will be redone after
+the review of the tiles.
+
+- Data: D-Fire train (14,122 images) + 106 mined tiles without boxes, taken from the
+  unreviewed tiles more than 30 minutes before ignition (45 sequences), to limit real smoke
+  (`scripts/frame_detection/build_hn_dataset.py --unreviewed --max-offset -1800`, manifest in
+  `data/processed/smoke_boxes_hn_provisoire/manifest.json`, not in Git).
+- Training: from `best.pt`, SGD, lr0 0.001, batch 8, 2 workers, checkpoint every epoch, run
+  folder `runs/frame_detection/yolov8s_smoke_hn_provisoire/`.
+- Status: in progress, see `docs/journal_nuit.md`.
+

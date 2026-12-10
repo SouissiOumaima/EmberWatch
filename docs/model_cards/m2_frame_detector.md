@@ -143,6 +143,38 @@ python scripts/frame_detection/persistence_figlib.py
 Sources: `data/processed/frame_detection/figlib_persistence_report.{md,json}` and
 `persistence_selection.json`.
 
+## Sequence metrics with the M3 protocol (FIgLib test, 74 sequences)
+
+To compare M2 with M3 on equal terms, the sequence metrics below come from member 1's own
+evaluation code (`src/emberwatch/temporal_detection/evaluate.py` on
+`origin/feature/temporal-detection-baseline`, read with `git show` and run unchanged; SHA-256 of
+the file `ace5d7af…53eb6`), applied to M2's I4 scores:
+
+- alert rule 2 of the last 3 scores >= threshold, run separately before and after ignition
+  (fresh start at ignition); an alert before ignition is a false alarm;
+- sequence recall = share of sequences detected after ignition; sequence precision = detected
+  sequences / (detected sequences + sequences with a false alarm);
+- time to detection (TTD) = offset of the first alert after ignition, in minutes, over detected
+  sequences; false alarms per camera-day = alerts before ignition per day of observed
+  pre-ignition time;
+- threshold: chosen on val only (maximum sequence F1, ties to the highest threshold). His code
+  itself uses a fixed 0.5 (`configs/temporal_detection/default.yaml`), also reported.
+
+| I4 scores | Threshold | Precision | Recall | F1 | Sequences with FA | FA / camera-day | Mean TTD | Median TTD |
+|---|---|---|---|---|---|---|---|---|
+| Single frame (`yolo-smoke-sahi-frame@0.1`) | 0.413 (val) | 0.851 | 0.851 | 0.851 | 11 | 7.2 | 9.56 min | 6.00 min |
+| Single frame | 0.5 (M3 default) | 0.879 | 0.784 | 0.829 | 8 | 5.5 | 10.39 min | 6.28 min |
+| 2 of 5 (`yolo-smoke-sahi-k2of5@0.1`), double persistence | 0.413 (val) | 0.851 | 0.851 | 0.851 | 11 | 7.8 | 9.53 min | 6.57 min |
+| 2 of 5, double persistence | 0.5 (M3 default) | 0.879 | 0.784 | 0.829 | 8 | 5.5 | 11.06 min | 7.29 min |
+
+Source: `data/processed/frame_detection/m3_protocol_report.json`, from
+`python scripts/frame_detection/m3_protocol_figlib.py`. The single-frame rows are the ones to
+compare with M3: the 2-of-5 file already carries a persistence, and M3's rule on top of it
+applies persistence twice. These figures are **not comparable** with the M2 baseline table
+(rule 2 of 5 without restart at ignition, threshold 0.1534 chosen by frame
+F1 on val): rule, threshold and criterion all differ, so 7.2 and 23.9 false alarms per
+camera-day are not two measures of the same thing.
+
 ## Limits
 
 - Trained on D-Fire only: FIgLib cameras, image size and the long-range, thin plumes of HPWREN
