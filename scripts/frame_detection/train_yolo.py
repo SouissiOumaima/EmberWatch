@@ -63,6 +63,20 @@ def train_kwargs(args: argparse.Namespace) -> dict:
     }
 
 
+def epochs_run(trainer, requested: int) -> int:
+    """Epochs actually trained: fewer than requested after an early stop (`patience`)."""
+    epoch = getattr(trainer, "epoch", None)
+    return epoch + 1 if isinstance(epoch, int) and epoch >= 0 else requested
+
+
+def timing_line(elapsed_s: float, epochs: int) -> str:
+    """Total time and time per trained epoch (validation and final evaluation included)."""
+    return (
+        f"total time: {elapsed_s / 60:.1f} min, {epochs} epochs trained, "
+        f"{elapsed_s / max(epochs, 1) / 60:.1f} min per epoch"
+    )
+
+
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     if not args.data.is_file():
@@ -84,7 +98,7 @@ def main(argv: list[str] | None = None) -> int:
     save_dir = Path(model.trainer.save_dir)
     print(f"run folder: {save_dir}")
     print(f"best weights: {save_dir / 'weights' / 'best.pt'}")
-    print(f"total time: {elapsed / 60:.1f} min, {elapsed / args.epochs / 60:.1f} min per epoch")
+    print(timing_line(elapsed, epochs_run(model.trainer, args.epochs)))
     return 0
 
 
