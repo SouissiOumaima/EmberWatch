@@ -1,43 +1,317 @@
-"""Replay worker: feed recorded frames to the detector and create alerts."""
+"""Replay worker: replay FIgLib sequences as live cameras, detect smoke, publish alerts.
+
+Work package 1.6. Each chosen sequence plays the role of one camera: its frames arrive in
+their recorded order, spaced by their real time divided by `--speed` (60 = one minute of
+recording per second). For each frame the worker runs `StreamingDetector` (encoder of the
+baseline + M3 + k-of-n rule); when the rule fires it builds an `Alert` (box of the top
+tile, bearing and elevation, `locate()` for the position, I2) and sends it with
+`POST /alerts` (I3). It runs in its own process (or container), apart from the API.
+
+Publishing follows the route agreed with member 2: 201 created, 200 same alert already
+there (safe retry), 409 same id with other content, 422 invalid alert (a bug, not retried).
+With `--dry-run FILE` the alerts are written as JSON lines instead, to work without the API.
+The alert time (`t_first_detection`) is the time of the replay, so the operator sees fresh
+alerts; the report keeps the offsets from the first visible smoke.
+
+At the end a report (JSON) gives per sequence the first alert (minutes after the first
+visible smoke, or a false alarm before it) and the latency per frame (mean, p50, p95, max).
+
+Example (10 test cameras, one recorded minute per second):
+    python -m backend.app.workers.inference_worker \\
+        --frames-root data/interim/figlib_1040x1856 \\
+        --encoder models/baseline_best.pt --m3 models/m3_t5_best.pt \\
+        --metrics models/m3_t5_metrics.json --cameras 10 --speed 60 \\
+        --api-url http://localhost:8000
+"""
 
 from __future__ import annotations
 
 import argparse
-from collections.abc import Iterator
+import json
+import sys
+import time
+import urllib.error
+import urllib.request
+from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 
-from emberwatch.common.contracts import Alert, CameraMeta
+from emberwatch.common.contracts import Alert, Box, CameraMeta
+from emberwatch.geolocation import locate, pixel_to_bearing, pixel_to_elevation
+from emberwatch.temporal_detection.data.figlib import load_frame
+from emberwatch.temporal_detection.data.sequences import frame_table
 
-
-def replay_frames(sequence_dir: str | Path, interval_s: float = 60.0) -> Iterator[np.ndarray]:
-    """Yield the frames of a recorded sequence as a pseudo-live stream."""
-    raise NotImplementedError
-
-
-def score_buffer(frames: list[np.ndarray]) -> float:
-    """Run the spatio-temporal model on the rolling buffer and return the smoke probability."""
-    raise NotImplementedError
+REPO_ROOT = Path(__file__).resolve().parents[3]
+CAMERAS_JSON = REPO_ROOT / "src/emberwatch/geolocation/cameras.json"
+MAX_ALERT_TILES = 5
 
 
-def build_alert(camera: CameraMeta, frames: list[np.ndarray], score: float) -> Alert:
-    """Create an alert with box, evidence frames and location (via geolocation.locate)."""
-    raise NotImplementedError
+def load_cameras(path: str | Path = CAMERAS_JSON) -> dict[str, CameraMeta]:
+    """Camera metadata (I5) by camera id."""
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    return {cid: CameraMeta.model_validate(entry) for cid, entry in data["cameras"].items()}
 
 
-def run(sequence_dir: str | Path, camera: CameraMeta, n_frames: int = 3) -> None:
-    """Main loop: replay -> buffer -> score -> alert rule -> store and push alert."""
-    raise NotImplementedError
+def choose_sequences(frames: pd.DataFrame, n_cameras: int, split: str | None) -> list[str]:
+    """First sequences of `split` (in id order) with one sequence per camera."""
+    pool = frames if split is None else frames[frames["split"] == split]
+    chosen, cameras = [], set()
+    for sequence_id, camera_id in (
+        pool[["sequence_id", "camera_id"]].drop_duplicates().itertuples(index=False)
+    ):
+        if camera_id not in cameras:
+            chosen.append(sequence_id)
+            cameras.add(camera_id)
+        if len(chosen) == n_cameras:
+            break
+    return chosen
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("sequence_dir")
-    parser.add_argument("--camera-id", required=True)
-    parser.parse_args()
-    raise NotImplementedError("camera metadata lookup is not implemented yet")
+def replay_schedule(frames: pd.DataFrame) -> pd.DataFrame:
+    """All frames of the chosen sequences in replay order.
+
+    Sequences come from different days: each starts at replay time 0, and `replay_s` is the
+    time since its first frame. Frames of all cameras are interleaved on that clock.
+    """
+    first = frames.groupby("sequence_id")["timestamp"].transform("min")
+    schedule = frames.assign(replay_s=(frames["timestamp"] - first).dt.total_seconds())
+    return schedule.sort_values(["replay_s", "sequence_id"], ignore_index=True)
+
+
+def build_alert(
+    result,
+    camera: CameraMeta | None,
+    corners: list[tuple[int, int]],
+    tile_size: int,
+    sequence_id: str,
+    evidence: list[str],
+    model_version: str,
+    threshold: float,
+    now: datetime | None = None,
+) -> Alert:
+    """Alert for the frame that raised it: top tile as box, angles and location if known."""
+    from emberwatch.temporal_detection.online import tile_box
+
+    order = np.argsort(-result.tile_scores)
+    top = int(order[0])
+    tiles = [int(i) for i in order[:MAX_ALERT_TILES] if result.tile_scores[i] >= threshold] or [top]
+    size = (camera.image_height, camera.image_width) if camera else (1536, 2048)
+    box = tile_box(corners[top], tile_size, size)
+    fields: dict = {}
+    if camera is not None:
+        x, y = Box.from_list(box).bottom_center
+        location = locate(Box.from_list(box), camera)
+        fields = {
+            "bearing_deg": round(
+                pixel_to_bearing(x, camera.image_width, camera.heading_deg, camera.hfov_deg), 2
+            ),
+            "elevation_deg": round(
+                pixel_to_elevation(y, camera.image_height, camera.vfov_deg, camera.tilt_deg), 2
+            ),
+            "location": location,
+        }
+    return Alert(
+        camera_id=result.camera_id,
+        sequence_id=sequence_id,
+        t_first_detection=(now or datetime.now(UTC)).replace(microsecond=0),
+        confidence=round(result.score, 4),
+        box=box,
+        tiles=tiles,
+        evidence_frames=evidence,
+        models={
+            "M3": model_version,
+            **({"M5": f"locate:{fields['location'].method}"} if fields else {}),
+        },
+        **fields,
+    )
+
+
+class AlertPublisher:
+    """POST /alerts with safe retries, or JSON lines in a file (`dry_run`)."""
+
+    def __init__(
+        self,
+        api_url: str | None = None,
+        dry_run: str | Path | None = None,
+        retries: int = 3,
+        timeout_s: float = 10.0,
+        backoff_s: float = 1.0,
+    ) -> None:
+        if (api_url is None) == (dry_run is None):
+            raise ValueError("give exactly one of api_url and dry_run")
+        self.url = f"{api_url.rstrip('/')}/alerts" if api_url else None
+        self.dry_run = Path(dry_run) if dry_run else None
+        self.retries, self.timeout_s, self.backoff_s = retries, timeout_s, backoff_s
+
+    def publish(self, alert: Alert) -> str:
+        """Return created, duplicate, conflict or dry-run; raise on 422 or when the API is down."""
+        body = alert.model_dump_json().encode("utf-8")
+        if self.dry_run is not None:
+            with self.dry_run.open("a", encoding="utf-8") as out:
+                out.write(body.decode("utf-8") + "\n")
+            return "dry-run"
+        for attempt in range(1, self.retries + 1):
+            request = urllib.request.Request(
+                self.url, data=body, method="POST", headers={"Content-Type": "application/json"}
+            )
+            try:
+                with urllib.request.urlopen(request, timeout=self.timeout_s) as response:
+                    return "created" if response.status == 201 else "duplicate"
+            except urllib.error.HTTPError as error:
+                if error.code == 409:  # same id, other content: never overwrite
+                    return "conflict"
+                if error.code == 422:  # the alert breaks the contract: fix the worker
+                    raise ValueError(f"alert rejected (422): {error.read().decode()}") from None
+                if error.code < 500 or attempt == self.retries:
+                    raise
+            except urllib.error.URLError:
+                if attempt == self.retries:
+                    raise
+            time.sleep(self.backoff_s * attempt)  # same body: the retry is safe
+        raise RuntimeError("unreachable")
+
+
+def _threshold_from_metrics(path: Path, use_m3: bool) -> float:
+    metrics = json.loads(path.read_text(encoding="utf-8"))
+    return float(metrics["m3" if use_m3 else "baseline"]["tuned_threshold"])
+
+
+def run(
+    detector,
+    frames: pd.DataFrame,
+    publisher: AlertPublisher,
+    cameras: dict[str, CameraMeta],
+    speed: float = 60.0,
+    loader=load_frame,
+    frames_root: Path | None = None,
+) -> dict:
+    """Replay `frames` (from `frame_table`) through `detector`; return the report."""
+    schedule = replay_schedule(frames)
+    history: dict[str, list[str]] = {}
+    report: dict[str, dict] = {}
+    latencies, late_frames = [], 0
+    start = time.monotonic()
+    for frame in schedule.itertuples(index=False):
+        if speed > 0:
+            wait = start + frame.replay_s / speed - time.monotonic()
+            if wait > 0:
+                time.sleep(wait)
+            elif wait < -1:
+                late_frames += 1
+        image = loader(frame.path)
+        result = detector.update(frame.camera_id, image, frame.timestamp.to_pydatetime())
+        latencies.append(result.latency_ms)
+        path = Path(frame.path)
+        name = path.relative_to(frames_root).as_posix() if frames_root else path.name
+        seen = history.setdefault(frame.sequence_id, [])
+        seen.append(name)
+        entry = report.setdefault(
+            frame.sequence_id,
+            {"camera_id": frame.camera_id, "frames": 0, "alerts": [], "max_score": 0.0},
+        )
+        entry["frames"] += 1
+        entry["max_score"] = max(entry["max_score"], round(result.score, 4))
+        if result.alert:
+            alert = build_alert(
+                result,
+                cameras.get(frame.camera_id),
+                detector.corners,
+                detector.tile_size,
+                frame.sequence_id,
+                seen[-detector.n_frames :],
+                detector.model_version,
+                detector.threshold,
+            )
+            status = publisher.publish(alert)
+            entry["alerts"].append(
+                {"offset_s": int(frame.offset_s), "alert_id": str(alert.alert_id), "status": status}
+            )
+            kind = "false alarm" if frame.offset_s < 0 else "detection"
+            print(
+                f"ALERT {frame.camera_id} ({kind}, {frame.offset_s / 60:+.0f} min after smoke): "
+                f"score {result.score:.2f}, {status}",
+                flush=True,
+            )
+
+    for entry in report.values():
+        detections = [a["offset_s"] for a in entry["alerts"] if a["offset_s"] >= 0]
+        entry["false_alarms"] = sum(a["offset_s"] < 0 for a in entry["alerts"])
+        entry["time_to_detection_min"] = detections[0] / 60 if detections else None
+    values = np.array(latencies) if latencies else np.zeros(1)
+    return {
+        "model": detector.model_version,
+        "threshold": detector.threshold,
+        "rule": f"{detector.k} of {detector.n}",
+        "speed": speed,
+        "frames": len(latencies),
+        "seconds": round(time.monotonic() - start, 1),
+        "latency_ms": {
+            "mean": round(float(values.mean()), 1),
+            "p50": round(float(np.percentile(values, 50)), 1),
+            "p95": round(float(np.percentile(values, 95)), 1),
+            "max": round(float(values.max()), 1),
+        },
+        "frames_late_over_1s": late_frames,
+        "sequences": report,
+    }
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("--frames-root", nargs="+", type=Path, required=True)
+    parser.add_argument("--splits", type=Path, default=REPO_ROOT / "contracts/figlib_splits.csv")
+    parser.add_argument("--split", default="test", help="Split to replay ('' for all).")
+    parser.add_argument("--cameras", type=int, default=10, help="Sequences (cameras) to replay.")
+    parser.add_argument("--sequences", nargs="+", help="Replay these sequences instead.")
+    parser.add_argument("--encoder", type=Path, required=True, help="best.pt of the baseline.")
+    parser.add_argument("--m3", type=Path, help="best.pt of M3 (baseline score without it).")
+    parser.add_argument("--metrics", type=Path, help="metrics.json: threshold tuned on val.")
+    parser.add_argument("--threshold", type=float, help="Overrides the tuned threshold.")
+    parser.add_argument("--k", type=int, default=2)
+    parser.add_argument("--n", type=int, default=3)
+    parser.add_argument("--speed", type=float, default=60.0, help="0: as fast as possible.")
+    parser.add_argument("--api-url", help="Backend URL, e.g. http://localhost:8000.")
+    parser.add_argument("--dry-run", type=Path, help="Write alerts as JSON lines here instead.")
+    parser.add_argument("--cameras-json", type=Path, default=CAMERAS_JSON)
+    parser.add_argument("--report", type=Path, default=Path("replay_report.json"))
+    parser.add_argument("--device", help="cpu or cuda (default: cuda if available).")
+    args = parser.parse_args(argv)
+
+    if args.threshold is not None:
+        threshold = args.threshold
+    elif args.metrics:
+        threshold = _threshold_from_metrics(args.metrics, use_m3=args.m3 is not None)
+    else:
+        threshold = 0.5
+    frames = frame_table(args.frames_root, splits=args.splits)
+    chosen = args.sequences or choose_sequences(frames, args.cameras, args.split or None)
+    frames = frames[frames["sequence_id"].isin(chosen)]
+    if frames.empty:
+        print("No frame to replay: check --frames-root and --sequences.", file=sys.stderr)
+        return 1
+    print(
+        f"Replaying {len(chosen)} cameras, {len(frames)} frames, threshold {threshold}", flush=True
+    )
+
+    from emberwatch.temporal_detection.online import StreamingDetector
+
+    detector = StreamingDetector(
+        args.encoder, args.m3, threshold=threshold, k=args.k, n=args.n, device=args.device
+    )
+    publisher = AlertPublisher(api_url=args.api_url, dry_run=args.dry_run)
+    root = args.frames_root[0] if len(args.frames_root) == 1 else None
+    report = run(
+        detector, frames, publisher, load_cameras(args.cameras_json), args.speed, frames_root=root
+    )
+    args.report.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    print(json.dumps({k: v for k, v in report.items() if k != "sequences"}, indent=1))
+    print(f"Report written to {args.report}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
