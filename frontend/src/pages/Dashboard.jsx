@@ -29,8 +29,13 @@ export default function Dashboard() {
   useEffect(() => {
     getAlerts().then(setAlerts).catch((e) => setError(e.message));
     getCameras().then(setCameras).catch((e) => setError(e.message));
-    getForecasts().then(setForecasts).catch((e) => setError(e.message));
-    getForecastGrids().then(setGrids).catch((e) => setError(e.message));
+    getForecasts()
+      .then((list) => {
+        setForecasts(list);
+        return getForecastGrids(list);
+      })
+      .then(setGrids)
+      .catch((e) => setError(e.message));
     return subscribeAlerts(
       (alert) => setAlerts((list) => upsert(list, alert)),
       (state) => setConnection({ ...state, since: Date.now() }),

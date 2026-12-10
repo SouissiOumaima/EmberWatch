@@ -40,9 +40,28 @@ export function getCameras() {
   return USE_MOCKS ? Promise.resolve(structuredClone(camerasMock)) : request('/cameras');
 }
 
-// Probability grids keyed by forecast_id. Mock only: the backend will serve map tiles instead.
-export function getForecastGrids() {
-  return Promise.resolve(USE_MOCKS ? structuredClone(forecastGridsMock) : {});
+// Probability grids keyed by forecast_id, from GET /forecasts/{id}/grid (block means of the
+// forecast GeoTIFF). A forecast whose raster is missing (404) or unsupported (422) gets no
+// grid, so its map layer stays off and the panel says the layer is not available.
+export async function getForecastGrids(forecasts = [], fetchGrid = fetchForecastGrid) {
+  if (USE_MOCKS) {
+    return structuredClone(forecastGridsMock);
+  }
+  const entries = await Promise.all(
+    forecasts.map(async (f) => [f.forecast_id, await fetchGrid(f.forecast_id)]),
+  );
+  return Object.fromEntries(entries.filter(([, grid]) => grid));
+}
+
+export async function fetchForecastGrid(forecastId) {
+  const response = await fetch(`${API_URL}/forecasts/${forecastId}/grid`);
+  if (response.status === 404 || response.status === 422) {
+    return null;
+  }
+  if (!response.ok) {
+    throw new Error(`GET /forecasts/${forecastId}/grid failed: ${response.status}`);
+  }
+  return response.json();
 }
 
 // `details` holds the optional Decision fields: { reason_code, reason } for a dismissal
