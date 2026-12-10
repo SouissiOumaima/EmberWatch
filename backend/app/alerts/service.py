@@ -18,14 +18,21 @@ class DecisionKind(StrEnum):
 
 
 class ReasonCode(StrEnum):
-    """Why an operator dismissed an alert. Draft list, to be replaced by the M4 taxonomy."""
+    """Why an operator dismissed an alert: the M4 false-alarm taxonomy.
 
-    CLOUD = "CLOUD"
-    FOG_DUST = "FOG_DUST"
-    SUN_GLARE = "SUN_GLARE"
-    INDUSTRIAL_STEAM = "INDUSTRIAL_STEAM"
-    CONTROLLED_BURN = "CONTROLLED_BURN"
-    OTHER = "OTHER"
+    Same codes, in the same order, as `emberwatch.frame_detection.false_alarms.FalseAlarmCategory`
+    and `Decision.reason_code` in contracts/openapi.yaml (checked by tests).
+    """
+
+    CLOUD = "cloud"
+    FOG_LOW_CLOUD = "fog_low_cloud"
+    HAZE = "haze"
+    DUST = "dust"
+    SUN_GLARE = "sun_glare"
+    LENS_OBSTRUCTION = "lens_obstruction"
+    INDUSTRIAL_AGRICULTURAL_SMOKE = "industrial_agricultural_smoke"
+    VEHICLE_DUST = "vehicle_dust"
+    OTHER = "other"
 
 
 class Decision(BaseModel):

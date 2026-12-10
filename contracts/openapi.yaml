@@ -107,8 +107,17 @@ components:
           enum: [CONFIRM, DISMISS]
         reason_code:
           type: string
-          enum: [CLOUD, FOG_DUST, SUN_GLARE, INDUSTRIAL_STEAM, CONTROLLED_BURN, OTHER]
-          description: Structured dismissal reason (taxonomy of false alarms, M4). Draft list.
+          enum:
+            - cloud
+            - fog_low_cloud
+            - haze
+            - dust
+            - sun_glare
+            - lens_obstruction
+            - industrial_agricultural_smoke
+            - vehicle_dust
+            - other
+          description: Structured dismissal reason, the false-alarm taxonomy of M4.
         reason:
           type: string
           description: Free-text comment. Required by the UI when dismissing (feeds false-alarm analysis, M4).
