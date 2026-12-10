@@ -35,10 +35,9 @@ export function getForecasts() {
   return USE_MOCKS ? mock('/forecasts') : request('/forecasts');
 }
 
-// Camera metadata (CameraMeta contract). The alerts API (I3) has no cameras endpoint yet,
-// so the mock is used in both modes.
+// Camera metadata (CameraMeta contract, I5 file of member 3), served read-only on /cameras.
 export function getCameras() {
-  return Promise.resolve(structuredClone(camerasMock));
+  return USE_MOCKS ? Promise.resolve(structuredClone(camerasMock)) : request('/cameras');
 }
 
 // Probability grids keyed by forecast_id. Mock only: the backend will serve map tiles instead.

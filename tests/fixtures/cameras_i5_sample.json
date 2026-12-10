@@ -1,0 +1,132 @@
+{
+  "schema_version": "1.0",
+  "retrieved": "2026-11-05",
+  "sources": [
+    "https://www.hpwren.ucsd.edu/cameras/sites.js",
+    "https://www.hpwren.ucsd.edu/cameras/calibration.js",
+    "https://web.archive.org/web/20250114080553/https://www.hpwren.ucsd.edu/cameras/sites.js",
+    "https://cdn.hpwren.ucsd.edu/HPWREN-FIgLib-Data/index.html"
+  ],
+  "conventions": {
+    "height_m": "site elevation + camera height above ground",
+    "heading_deg": "HPWREN azimuth + yaw of the current camera of the viewpoint, nominal direction otherwise",
+    "tilt_deg": "HPWREN pitch, positive upwards",
+    "vfov_deg": "pinhole estimate from hfov_deg and the latest image size",
+    "image_width": "latest sampled sequence; frame size changed over time, see quality.image_sizes",
+    "viewpoint": "site and direction shared by several ids, under the current HPWREN site code",
+    "orientation_uncertain": "true when the heading cannot be trusted; absent means false",
+    "bearing_uncertainty_deg": "quality field of flagged cameras: gap between nominal and measured heading, 180 when the direction is unknown"
+  },
+  "note": "Sample of src/emberwatch/geolocation/cameras.json (I5, member 3), copied for the cameras API tests.",
+  "cameras": {
+    "69bravo-e-mobo-c": {
+      "camera_id": "69bravo-e-mobo-c",
+      "viewpoint": "69bravo-e",
+      "lat": 34.07458,
+      "lon": -118.62789,
+      "height_m": 753.0,
+      "heading_deg": 94.408,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.59
+    },
+    "lo-s-mobo-c": {
+      "camera_id": "lo-s-mobo-c",
+      "viewpoint": "mlo-s",
+      "orientation_uncertain": true,
+      "lat": 32.83989,
+      "lon": -116.42658,
+      "height_m": 1882.0,
+      "heading_deg": 156.892,
+      "hfov_deg": 90.0,
+      "vfov_deg": 73.74,
+      "image_width": 2048,
+      "image_height": 1536,
+      "tilt_deg": 0.174
+    },
+    "bm-n-mobo": {
+      "camera_id": "bm-n-mobo",
+      "viewpoint": "bm-n",
+      "lat": 33.15992,
+      "lon": -116.80807,
+      "height_m": 1240.0,
+      "heading_deg": 0.808,
+      "hfov_deg": 90.0,
+      "vfov_deg": 73.74,
+      "image_width": 2048,
+      "image_height": 1536,
+      "tilt_deg": -0.583
+    },
+    "bm-n-mobo-c": {
+      "camera_id": "bm-n-mobo-c",
+      "viewpoint": "bm-n",
+      "lat": 33.15992,
+      "lon": -116.80807,
+      "height_m": 1240.0,
+      "heading_deg": 0.808,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.583
+    }
+  },
+  "quality": {
+    "69bravo-e-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "69bravo-e-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "lo-s-mobo-c": {
+      "source": "renamed_site",
+      "heading": "calibrated",
+      "hpwren_camera": "mlo-s-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ]
+      ],
+      "calibration_date": "20261005",
+      "bearing_uncertainty_deg": 23.1,
+      "note": "Heading measured in October 2026 is 23 degrees from nominal; this id dates from 2017 to 2019, so the camera may have been aimed differently."
+    },
+    "bm-n-mobo": {
+      "source": "legacy_id",
+      "heading": "calibrated",
+      "hpwren_camera": "bm-n-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ]
+      ],
+      "calibration_date": "20261005"
+    },
+    "bm-n-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "bm-n-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ],
+        [
+          3072,
+          2048
+        ]
+      ]
+    }
+  }
+}
