@@ -85,6 +85,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--port", type=int, default=8000, help="API port.")
     parser.add_argument("--evidence-port", type=int, default=8001, help="Frame server port.")
     parser.add_argument(
+        "--wait",
+        action="store_true",
+        help="Wait for Enter before the replay starts (time to open the dashboard).",
+    )
+    parser.add_argument(
         "--keep-example", action="store_true", help="Keep the example alert of contracts/."
     )
     parser.add_argument(
@@ -132,6 +137,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     sys.stdout.reconfigure(encoding="utf-8")
     os.environ["ALERTS_BACKEND"] = "memory"  # the demo never writes to a database
+    # the dashboard may be opened as localhost or 127.0.0.1
+    os.environ.setdefault("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
 
     from backend.app.alerts.cameras import load_cameras
     from backend.app.alerts.publish import publish_alert
@@ -180,6 +187,9 @@ def main(argv: list[str] | None = None) -> int:
     print(f"Rule    {k} of the last {n} frames with score >= {tau} (chosen on val)")
     print(f"Source  {source}")
     print("Open the dashboard (http://localhost:5173), then watch the alert arrive.\n")
+    if args.wait:
+        print("Press Enter to start the replay.", flush=True)
+        sys.stdin.readline()
 
     runs = []
     for seq_no, seq in enumerate(args.sequence):
