@@ -512,7 +512,9 @@ python scripts/frame_detection/mine_hard_negatives.py
 - Au plus 22 tuiles par séquence en pratique : la limite de 3 images par groupe joue avant celle
   de 30 tuiles.
 - Résultat du réentraînement après ta revue : **[À COMPLÉTER]**. L'essai provisoire de la nuit
-  (tuiles non revues) ne sert qu'à vérifier la durée et la mémoire : ne pas citer ses métriques.
+  (tuiles non revues) ne sert qu'à vérifier la durée et la mémoire : 31 min 49 s pour une époque,
+  1,85 Go de mémoire GPU, arrêté avant la sauvegarde, donc aucune métrique
+  [docs/model_cards/m4_false_alarms.md, section Provisional fine-tuning].
 
 **f) Choix et raisons.**
 - **Train seulement :** val sert à choisir le seuil, test à évaluer. Miner sur val ou test

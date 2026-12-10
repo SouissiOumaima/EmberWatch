@@ -103,7 +103,7 @@ curl -X POST http://localhost:8000/alerts -H "Content-Type: application/json" --
 | 13. Points de fonctionnement | Fait | 81d67d8 | Rappel visé 0,70 / 0,75 / 0,80 choisi sur val, mesuré sur test ; 0,90 inatteignable sur val avec 2 sur 5. Tableau dans la fiche M4. |
 | 14. Fiches dataset | Fait | 9ca1203 | `docs/dataset_cards/dfire_smoke.md`, `docs/dataset_cards/figlib_m2.md`. |
 | 15. Démo | Fait | 2d4a718, de90204, 2bee4c1, c0fa192 | `scripts/frame_detection/demo_replay.py`, `docs/demo.md`. En direct (GPU) : alertes à 1,0 / 2,0 / 3,0 min après l'ignition sur les 3 séquences, 0,76 à 0,78 s par image. Test Playwright de bout en bout (alerte reçue par WebSocket) et 3 captures (08 à 10). Bug corrigé : la carte ne cadrait pas le cercle d'incertitude. |
-| 16. Fine-tuning provisoire | En cours (1 époque seulement) | b87b2ee, d03da17 | Options `--optimizer/--lr0/--save-period` et jeu D-Fire train + 106 tuiles non revues (offset < -1800 s, 45 séquences). 1er essai : planté au démarrage (fichier de pagination insuffisant). 2e essai : 1,1 s par itération, soit environ 33 min par époque ; arrêt prévu après l'époque 1 (voir Décisions). |
+| 16. Fine-tuning provisoire | Partiel (essai technique, 1 époque) | b87b2ee, d03da17 | Options `--optimizer/--lr0/--save-period` et jeu D-Fire train + 106 tuiles non revues (offset < -1800 s, 45 séquences). 1er essai : planté au démarrage (fichier de pagination insuffisant). 2e essai : époque 1 terminée en 31 min 49 s (1 779 itérations, 1,1 s par itération), mémoire GPU 1,85 Go (Ultralytics) et 2 275 Mio au maximum (nvidia-smi). Arrêté par le garde-fou disque à 10:42:21 (1 736 Mo puis 256 Mo libres en 30 s), avant la validation et la sauvegarde : pas de point de contrôle, sauvegarde non vérifiée, pas d'évaluation FIgLib. Le vrai fine-tuning se fera après ta revue des tuiles. |
 | 17. README de mes modules | Fait | fc0328b | `docs/m2_modules.md`. |
 | 18. Relecture finale | À faire | | |
 | A. Fichiers image seule pour Hadil | Fait | af64052 | Voir « À envoyer à Hadil ». |
@@ -165,7 +165,8 @@ curl -X POST http://localhost:8000/alerts -H "Content-Type: application/json" --
   libres, qui baissent : Docker Desktop écrit dans son disque WSL `AppData\Local\Docker` pendant
   que son moteur échoue ; je n'ai pas touché à Docker). Une époque suffit à l'objectif de l'essai :
   vérifier que l'entraînement tient en mémoire, mesurer la durée et la mémoire, et vérifier la
-  sauvegarde. Un script de surveillance arrête l'entraînement dès que `last.pt` existe, ou si le
+  sauvegarde (ce dernier point n'a pas pu être vérifié : le garde-fou disque a arrêté
+  l'entraînement avant la sauvegarde ; tu as validé l'arrêt après l'époque 1 le 10 décembre). Un script de surveillance arrête l'entraînement dès que `last.pt` existe, ou si le
   disque passe sous 400 Mo. Pas d'évaluation FIgLib de ce modèle : 2 à 3 h de GPU pour un modèle
   d'une époque non revu, sans valeur de résultat.
 - **Pas de suréchantillonnage des 106 tuiles :** le plan prévoyait environ 1 500 tuiles ; la

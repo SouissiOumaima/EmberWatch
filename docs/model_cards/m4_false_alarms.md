@@ -184,5 +184,18 @@ the review of the tiles.
   `data/processed/smoke_boxes_hn_provisoire/manifest.json`, not in Git).
 - Training: from `best.pt`, SGD, lr0 0.001, batch 8, 2 workers, checkpoint every epoch, run
   folder `runs/frame_detection/yolov8s_smoke_hn_provisoire/`.
-- Status: in progress, see `docs/journal_nuit.md`.
+- Attempt 1 (10 Dec, morning): crashed at start-up, DataLoader worker error WinError 1455
+  (Windows pagefile too small).
+- Attempt 2: epoch 1 completed, 1,779 iterations in 31 min 49 s (1.1 s per iteration, batch 8,
+  2 workers). GPU memory: 1.85 GB reported by Ultralytics, 2,275 MiB peak in `nvidia-smi`
+  (sampled every 30 s, log `../_wiem_tools/gpu_mem_provisoire.csv`, not in Git). Training
+  losses at the end of epoch 1: box 0.954, cls 0.699, dfl 1.165.
+- The disk guard stopped the run at 10:42:21, right after epoch 1 and **before** the validation
+  pass and the checkpoint save: free space on C: fell from 1,736 MB to 256 MB within 30 s.
+  So there is **no checkpoint**, no `results.csv`, and the saving of checkpoints is **not
+  verified**. No FIgLib evaluation was run.
+- What this run shows: the fine-tuning fits in memory with batch 8 and takes about 32 minutes
+  per epoch on this machine, so 20 epochs would take about 11 hours. The real fine-tuning comes
+  after the human review of the tiles, with enough free disk for the checkpoints (about 45 MB
+  each).
 
