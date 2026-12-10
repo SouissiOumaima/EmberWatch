@@ -304,10 +304,12 @@ Deux stockages partagent la même interface : un stockage en mémoire pour le d�
 stockage PostGIS qui conserve un journal des décisions. Une régression du fichier des modèles de
 base de données a été corrigée sur une branche dédiée, qui ajoute aussi le code de motif de rejet
 au journal [docs/etat_equipe.md] ; elle est intégrée à la branche `feature/m4-taxonomy`. Le
-stockage PostGIS n'a pas pu être testé sur une base réelle : le moteur Docker ne répondait pas
-[docs/journal_nuit.md]. Des tests PostGIS existent et s'exécutent dès qu'une base est disponible
-[tests/test_alerts_create_postgres.py sur `feature/m4-taxonomy`]. **[À COMPLÉTER : état des
-fusions dans `develop` et test sur PostGIS.]**
+stockage PostGIS n'a pas été testé sur une base réelle du côté du membre 2 : le moteur Docker
+Desktop de son poste renvoie une erreur 500, même après `wsl --shutdown` et un redémarrage, et le
+test local a été abandonné [docs/journal_nuit.md]. Les tests PostGIS existent
+[tests/test_alerts_create_postgres.py sur `feature/m4-taxonomy`] ; leur exécution sur une base
+réelle a été confiée au membre 1. **[À COMPLÉTER : résultat du test PostGIS du membre 1 et état
+des fusions dans `develop`.]**
 
 Trois services complètent l'API, hors du contrat I3 et sans modifier le fichier partagé
 `backend/app/main.py` [docs/api.md] :

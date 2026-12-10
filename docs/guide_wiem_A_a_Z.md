@@ -235,8 +235,10 @@ python -m pytest tests -q
   d'enregistrement, qui ne changent pas ; c'est la version de l'API qui passe à 1.1.
 
 **g) Limites.**
-- Le stockage PostGIS n'a pas été testé sur une vraie base cette nuit (Docker n'était pas
-  démarré).
+- Le stockage PostGIS n'a pas été testé sur une vraie base de mon côté : Docker Desktop renvoie
+  une erreur 500 sur mon poste, même après `wsl --shutdown` et un redémarrage. Les tests existent
+  (`tests/test_alerts_create_postgres.py` sur `feature/m4-taxonomy`) et ont été confiés au
+  membre 1 (Hadil), qui les lance sur une vraie base.
 - `fix/alerts-models` n'est pas encore mergée.
 - `POST /alerts` et la taxonomie M4 ne sont pas encore dans `develop` (PR en attente).
 
