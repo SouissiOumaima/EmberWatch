@@ -109,7 +109,7 @@ curl -X POST http://localhost:8000/alerts -H "Content-Type: application/json" --
 | 3. Test Playwright | Fait | 87a01c5, 2facd04 | 4 tests verts. 7 captures dans `data/interim/screenshots/`. 2 bugs corrigés : cadrage de la carte, et erreur restée affichée et liste non rechargée après une reconnexion. |
 | 4. Route /cameras | Fait | 4b3f82b | Lit le fichier I5 d'Oumaima. Codes 404 et 503. Le frontend l'utilise hors mode mock. |
 | 5. Routeur raster des prévisions | Fait (format supposé) | 3d10bd5 | `/forecasts/{id}/raster`, `/grid` et `/raster.png`. Hypothèse « 1 bande float, EPSG:4326 », à confirmer par Oumaima. |
-| 6 / E. Test PostGIS | Bloqué | | 10:12 et 10:55 : `docker info` et `docker version` répondent « 500 Internal Server Error » (moteur Docker Desktop en échec, alors que Docker Desktop et la distribution WSL `docker-desktop` tournent). En plus, le port 5432 est déjà pris par un service Windows PostgreSQL 17 (`postgresql-x64-17`) qui refuse l'utilisateur `emberwatch` : avec `ports: "5432:5432"` dans `docker-compose.yml`, le service `db` ne pourrait pas démarrer même avec un Docker réparé. Je n'ai touché ni à Docker, ni à ce service, ni au compose (fichier de Hadil). Tests PostGIS prêts sur `feature/m4-taxonomy` (`tests/test_alerts_create_postgres.py`), ignorés tant que la base ne répond pas. |
+| 6 / E. Test PostGIS | Abandonné en local, confié au membre 1 (décision de Wiem) | | 10:12 et 10:55 : `docker info` et `docker version` répondent « 500 Internal Server Error » (moteur Docker Desktop en échec, alors que Docker Desktop et la distribution WSL `docker-desktop` tournent). En plus, le port 5432 est déjà pris par un service Windows PostgreSQL 17 (`postgresql-x64-17`) qui refuse l'utilisateur `emberwatch` : avec `ports: "5432:5432"` dans `docker-compose.yml`, le service `db` ne pourrait pas démarrer même avec un Docker réparé. Je n'ai touché ni à Docker, ni à ce service, ni au compose (fichier de Hadil). Tests PostGIS prêts sur `feature/m4-taxonomy` (`tests/test_alerts_create_postgres.py`), ignorés tant que la base ne répond pas. |
 | 7. false_alarms.py | Fait | 159eae9 | L'enum est la source unique de la taxonomie ; un test la compare au frontend. |
 | 8. Rapport | Fait (brouillon) | cf89c87 | `docs/rapport_m2_brouillon.md`. [À COMPLÉTER] : galerie, lot 2.8, captures choisies. |
 | 9. Plan des slides | Fait | b4a7384 | `docs/slides_m2_plan.md`, 10 slides. |
@@ -244,6 +244,156 @@ curl -X POST http://localhost:8000/alerts -H "Content-Type: application/json" --
   D-Fire (0,837 / 0,823, 0,520 / 0,526, 4 306 et 2 333 images), époque 61 (mAP@0,5 de validation
   0,832, mAP@0,5:0,95 0,526), durée médiane d'une époque (257 s), SHA-256 du fichier I4.
 
+## Lot 2.8, nuit du 10 au 11 décembre
+
+**Tuiles filtrées par un agent IA, sans revue humaine.** Tout ce qui suit utilise ce tri, pas
+la revue de Wiem.
+
+### 1. Cause de la lenteur (31 min 49 s par époque contre ~4,8 min)
+
+- **Mêmes réglages des deux côtés :** imgsz 640, pas de cache, `--workers 2`, même ordre de
+  grandeur d'images (14 122 D-Fire + 106 tuiles). Seul le batch différait (8 contre 16). Le
+  nombre d'images n'explique pas un facteur 6.
+- **Cause trouvée : la mémoire engagée de Windows est à sa limite.** Mesure à 16:20 pendant
+  l'entraînement : 37,2 Go engagés sur 38,5 Go possibles (RAM 31,7 Go + fichier d'échange
+  ~7 Go, petit parce que le disque C: est presque plein) [`Win32_OperatingSystem`]. Chaque worker
+  du DataLoader recharge les DLL CUDA de torch (plusieurs Go engagés chacun). Le système pagine
+  ou refuse les allocations.
+- **Preuves (benchmarks de 72 itérations, `bench_train.py`, logs dans `../_wiem_tools/`) :**
+  - `--workers 2` : échec à chaque essai, `WinError 1455` (« fichier de pagination insuffisant »)
+    au chargement de `cublas64_13.dll` ou `nvperf_host.dll`, ou OpenCV « Insufficient memory »
+    [`bench_w2_False.log`, `bench_w2_b.log`, `bench_w2_True.log`] ;
+  - mémoire épinglée : « CUDA error: resource already mapped » [`bench1.log`] ;
+  - `--workers 0`, mémoire épinglée désactivée (`PIN_MEMORY=False`) : réussit, 0,344 s par
+    itération de 8 images, soit 43 ms par image [`bench3.log`]. Une époque de 1 799 itérations
+    prend donc environ 10 min.
+- **Ce que j'ai corrigé :** `--workers 0` et `PIN_MEMORY=False` (variable d'environnement
+  d'Ultralytics), sans toucher au code. **Écart avec la consigne (`--workers 2`)** : avec 2 workers,
+  l'entraînement ne démarre même pas sur cette machine.
+- **Ce que je n'ai pas pu corriger :** agrandir le fichier d'échange demande de la place sur C:
+  et un réglage système ; arrêter la VM WSL de Docker (`wsl --shutdown`) m'a été refusé. Je n'y ai
+  plus touché (consigne : ne plus toucher à Docker).
+
+### 2. Tri des 348 tuiles par un agent IA
+
+- Lecture visuelle des 348 tuiles sur des planches de 12 (boîte détectée en rouge). Règle
+  conservatrice de Wiem : au moindre doute de fumée, retirer.
+- **Résultat : 264 gardées, 84 retirées** [`data/interim/frame_detection/hard_negatives/tri_ia.csv`,
+  une ligne par tuile avec la décision, une raison courte et `trie_par = agent IA, sans revue
+  humaine`].
+- Retirées : brume ou voile à l'horizon (fumée lointaine possible), petites cibles lointaines non
+  identifiables, formes pâles ou colonnes ambiguës, couche de brume épaisse.
+- Gardées : vignettage et bords d'objectif, salissures et gouttes, reflets de soleil, nuages
+  nets et cumulus, averses (virga), traînées d'avion, bâtiments, pylônes, radômes, coupoles,
+  rochers, végétation, lumières nocturnes, zones floutées.
+- `revue_tuiles_ia.csv` est une copie de `revue_tuiles.csv` avec la colonne `decision` remplie.
+  `revue_tuiles.csv` (pour la revue humaine) n'a pas été modifié.
+- Jeu construit : `python scripts/frame_detection/build_hn_dataset.py --review
+  data/interim/frame_detection/hard_negatives/revue_tuiles_ia.csv --out
+  data/processed/smoke_boxes_hn_ia` → 14 122 images D-Fire train + 264 tuiles (54 séquences),
+  tuiles prises avant l'ignition moins 10 min (`--max-offset -600`, défaut).
+
+### 3. Fine-tuning
+
+- Lancé à 16:16 :
+  `PIN_MEMORY=False python scripts/frame_detection/train_yolo.py --model
+  runs/frame_detection/yolov8s_smoke-2/weights/best.pt --data
+  data/processed/smoke_boxes_hn_ia/dataset.yaml --epochs 20 --batch 8 --workers 0 --optimizer SGD
+  --lr0 0.001 --save-period 1 --name yolov8s_smoke_hn_ia`.
+- **20 époques :** ~10 min par époque mesurée (3,1 it/s au démarrage), soit ~3 h 30 avec la
+  validation. Fin prévue vers 20 h, très avant 9 h, avec la place pour l'inférence SAHI sur val et
+  test (~1 h) et l'évaluation D-Fire. Plus d'époques n'aurait pas tenu sur le disque :
+  un point de contrôle fait ~67 Mo, soit ~1,4 Go pour 20 époques avec 4,3 Go libres.
+- **Garde-fou disque :** `../_wiem_tools/watch_train_ia.ps1` arrête l'entraînement sous 1 Go
+  libre [`watch_train_ia.log`].
+
+## Simulation des merges (tâche 2, 10 décembre, 16:30 à 17:05)
+
+Worktree temporaire `../EmberWatch-mergesim` depuis `origin/develop` (`0de7fd5`), branche locale
+`mergesim-local`, merges `--no-ff` dans l'ordre demandé. Rien n'a été poussé ; le worktree et
+sa branche locale ont été supprimés ensuite. Tests lancés sur CPU (`CUDA_VISIBLE_DEVICES=""`)
+pendant le fine-tuning, avec `python -m pytest tests -p no:cacheprovider -W ignore`.
+
+| Étape | Commit simulé | Conflits | `ruff check` | Tests |
+|---|---|---|---|---|
+| `origin/develop` (départ) | `0de7fd5` | | OK | 265 réussis, 2 ignorés |
+| + `fix/alerts-models` | `9abc8a1` | aucun | OK | 272 réussis, 2 ignorés |
+| + `feature/frame-detection-data` (#17) | `d6cc075` | aucun | OK | 315 réussis, 2 ignorés |
+| + `fix/m2-review-nits` | `06a3a6d` | aucun | OK | 334 réussis, 2 ignorés |
+| + `feature/frame-detection-persistence` | `25b8558` | aucun | OK | 447 réussis, 2 ignorés |
+| + `feature/m4-taxonomy` | `4d025d3` | aucun | OK | 472 réussis, 4 ignorés |
+| + PR #20 (`origin/pr-20`, en plus) | `913c595` | aucun | OK | 500 réussis, 7 ignorés |
+
+- Les tests ignorés sont ceux qui demandent une base PostGIS (`DATABASE_URL`) ou des données
+  absentes ; aucun échec à aucune étape.
+- `ruff format --check` : sur `develop`, 2 fichiers ne sont pas formatés
+  (`src/emberwatch/frame_detection/false_alarms.py`, corrigé par
+  `feature/frame-detection-persistence`, et `src/emberwatch/temporal_detection/data/figlib.py`,
+  fichier de Hadil). Après tous les merges, il ne reste que celui de Hadil : à lui signaler, je
+  n'y touche pas.
+- Les branches poussées testées sont celles d'`origin` au moment de la simulation ; les docs
+  non encore poussés de cette nuit n'y sont pas, ce qui ne change pas le code.
+- **Conflits possibles en vrai** : aucun avec des merges classiques. Avec un merge **en
+  squash** de #17, `develop` ne contient plus les commits de #17 : GitHub peut afficher ces
+  commits dans les PR suivantes, mais Git les reconnaît au contenu identique et n'a pas montré
+  de conflit. Si un conflit apparaît malgré tout (ajout-ajout sur un même fichier), garder la
+  version de la branche la plus récente (`--theirs` pour la branche qu'on merge), puis relancer
+  ruff et les tests. La recréation de `fix/m2-review-nits` par `git cherry-pick` est décrite dans
+  `docs/pr_nits.md`.
+
+## Docker : diagnostic de l'erreur 500 (tâche 7, 10 décembre, 16:30, lecture seule)
+
+Rien n'a été supprimé, réinitialisé, démarré ni arrêté. Commandes : `wsl -l -v`,
+`Get-Service`, lecture des logs `%LOCALAPPDATA%\Docker\log\host\`, requête WMI
+`Win32_OptionalFeature`.
+
+**État constaté :**
+- `wsl -l -v` : `docker-desktop` et `Ubuntu-22.04` arrêtées (WSL 2). Service
+  `com.docker.service` arrêté (démarrage manuel). Service Windows `postgresql-x64-17` en cours
+  d'exécution : il occupe le port 5432 que `docker compose` veut publier.
+- Disque C: : 472,7 Go utilisés sur 476 Go (3,2 Go libres à 16:30). L'image disque de Docker
+  `%LOCALAPPDATA%\Docker\wsl\disk\docker_data.vhdx` pèse **27 324 Mo**.
+- Fonctionnalités Windows `VirtualMachinePlatform` et `Microsoft-Windows-Subsystem-Linux` :
+  activées (`InstallState=1`).
+
+**Cause (d'après les logs) : le disque C: plein.**
+- Matin (09:01 à 09:04 UTC, soit 11:01 à 11:04 heure du PC, UTC+2) : le proxy de Docker Desktop ne joint plus le moteur dans la VM
+  (`connect tcp 192.168.65.7:2375: no route to host`). Le moteur Linux ne tourne plus, et le
+  proxy renvoie l'erreur 500 vue par `docker info` [`com.docker.backend.exe.log*`].
+- Après-midi (13:50 et 14:02 UTC, soit 15:50 et 16:02 heure du PC) : le démarrage échoue à la vérification préalable,
+  `querying the Win32OptionalFeature class over WMI: Une exception s'est produite. (Espace
+  insuffisant sur le disque.)`. Docker Desktop affiche alors un message **trompeur**
+  (« Virtual Machine Platform is not enabled ») : la fonctionnalité est bien activée, c'est la
+  requête WMI qui a échoué faute de place.
+- Le disque a été presque plein plusieurs fois dans la journée (256 Mo libres à 10:42, 52 Mo
+  vers 14:55, heure du PC). Les logs ne permettent pas de dire pourquoi le moteur s'est arrêté le
+  matin ; l'échec de l'après-midi, lui, cite explicitement le manque d'espace disque.
+
+**Réparation proposée, de la moins risquée à la plus risquée :**
+1. **Libérer au moins 15 à 20 Go sur C:** sans toucher à Docker : Paramètres > Système >
+   Stockage > Fichiers temporaires (dont « Nettoyage de Windows Update ») ; cache Hugging Face
+   `~/.cache/huggingface` (12 Go, modèles d'autres projets, à retélécharger si besoin). Ne PAS
+   lancer `Enable-WindowsOptionalFeature` : la fonctionnalité est déjà active.
+2. **Redémarrer proprement :** quitter Docker Desktop (icône > Quit), `wsl --shutdown`, relancer
+   Docker Desktop, attendre « Engine running », puis `docker info`. Pour le test PostGIS, arrêter
+   d'abord le service `postgresql-x64-17` (`Stop-Service postgresql-x64-17` en administrateur)
+   ou publier la base sur un autre port.
+3. **Faire de la place dans le disque de Docker, moteur démarré :** `docker system df`, puis
+   `docker builder prune` et `docker image prune` (images et caches inutilisés seulement ; les
+   volumes, donc les données des bases, sont conservés).
+4. **Compacter `docker_data.vhdx`** (Docker ne rend pas la place libérée au point 3 tout seul) :
+   après `wsl --shutdown`, `diskpart` → `select vdisk file="%LOCALAPPDATA%\Docker\wsl\disk\docker_data.vhdx"`,
+   `attach vdisk readonly`, `compact vdisk`, `detach vdisk`. Risque : une coupure pendant le
+   compactage peut abîmer l'image disque, et il n'y a pas la place d'en faire une copie avant.
+5. **Déplacer l'image disque** (Settings > Resources > Advanced > Disk image location) vers un
+   autre disque : impossible ici, le PC n'a que C:, sauf disque externe.
+6. **Troubleshoot > Clean / Purge data, ou Reset to factory defaults :** supprime toutes les
+   images, conteneurs et volumes Docker du PC (y compris les bases locales d'autres projets).
+   En dernier recours seulement, après accord.
+
+Décision de Wiem déjà prise : le test PostGIS est confié au membre 1, plus aucune action sur
+Docker de ma part.
+
 ## Résumé global (10 décembre, 11:00)
 
 - **Fait :** tâches 0 à 5, 7 à 15, 17, 18, et A, B, C. La branche `feature/frame-detection-persistence`
@@ -297,9 +447,10 @@ fc0328b, 2d4a718, de90204, 2bee4c1, c0fa192, b87b2ee, d03da17, af64052, 233c49c,
 5. **Merges en squash** de la PR #17 et de la future PR `feature/m4-taxonomy` : supprimer les
    lignes `Co-Authored-By` du message proposé par GitHub (13 commits de #17, et 0bd13a9 dans
    `feature/m4-taxonomy`).
-6. **PostGIS** : réparer Docker Desktop (redémarrage, ou « Troubleshoot > Reset ») et libérer le
-   port 5432 (arrêter le service `postgresql-x64-17` pendant le test), puis
-   `docker compose up -d db` et `python -m pytest tests/test_alerts_create_postgres.py` sur
-   `feature/m4-taxonomy`.
+6. **PostGIS : abandonné en local (décision de Wiem, 10 décembre).** Docker Desktop renvoie une
+   erreur 500 même après `wsl --shutdown` et un redémarrage. Le stockage PostGIS n'a donc pas été
+   testé sur une base réelle de son côté. Les tests existent
+   (`tests/test_alerts_create_postgres.py` sur `feature/m4-taxonomy`) et ont été confiés au
+   membre 1. Plus aucune action sur Docker.
 7. **Compléter les [À COMPLÉTER]** du rapport, du guide et des slides après les points 2 et 3.
 
