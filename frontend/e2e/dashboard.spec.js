@@ -173,8 +173,8 @@ test('dismissing an alert requires a reason, which reaches the backend', async (
   const body = (await decision).postDataJSON();
   expect(body).toEqual({
     decision: 'DISMISS',
-    reason_code: 'FOG_DUST',
-    reason: 'm4:fog_low_cloud - low cloud on the ridge',
+    reason_code: 'fog_low_cloud',
+    reason: 'low cloud on the ridge',
   });
   await expect(card).toContainText('DISMISSED');
   const stored = await (await fetch(`${API}/alerts/${ALERT_ID}`)).json();

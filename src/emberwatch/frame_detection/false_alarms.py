@@ -3,8 +3,9 @@
 `FalseAlarmCategory` is the single Python source of the M4 taxonomy: the gallery
 (`error_gallery.M4_CATEGORIES`) is built from it, and a test checks that the frontend list
 (`frontend/src/constants/dismissReasons.js`) holds the same codes. The contract
-(`contracts/openapi.yaml`, `Decision.reason_code`) still has the draft enum until the team
-adopts this list. The hard-negative mining itself is in `hard_negative_mining.py`.
+(`contracts/openapi.yaml`, `Decision.reason_code`) and the backend (`ReasonCode`) use the same
+codes (checked by tests/test_alert_decision_reason.py). The hard-negative mining itself is in
+`hard_negative_mining.py`.
 """
 
 from __future__ import annotations

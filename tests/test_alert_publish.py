@@ -70,7 +70,7 @@ def test_published_alert_can_then_be_decided(client):
     client.portal.call(publish_alert, alert.model_dump(mode="json"))  # a JSON dict works too
     response = client.post(
         f"/alerts/{alert.alert_id}/decision",
-        json={"decision": "DISMISS", "reason_code": "CLOUD", "reason": "m4:cloud - test"},
+        json={"decision": "DISMISS", "reason_code": "cloud", "reason": "test"},
     )
     assert response.status_code == 200 and response.json()["status"] == "DISMISSED"
 
