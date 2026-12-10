@@ -94,7 +94,8 @@ Thresholds come from val (`persistence_selection.json`); the curves only describ
   the single frame is slightly lower.
 - `m2_fp_by_hour_test.png`, `m2_fp_by_camera_test.png`, `m2_fp_by_size_test.png`: frames before
   ignition with at least one box >= 0.1534 (the retained threshold): 675 of 2 594 frames, 997
-  boxes; 11 of the 36 test cameras have none.
+  boxes; 11 of the 36 test cameras that have frames before ignition (41 test cameras in
+  all) have none.
   - **By camera** the false positives are concentrated: `smer-tcs9-mobo-c` 40 / 40 frames,
     `stgo-e-mobo-c` 35 / 40, `ws-w-mobo-c` 31 / 39, `smer-tcs10-mobo-c` 26 / 40,
     `bm-s-mobo-c` 96 / 160. A camera with a false positive on every frame points to a fixed

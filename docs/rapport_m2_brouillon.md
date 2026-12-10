@@ -176,7 +176,8 @@ data/processed/frame_detection/figlib_analysis.json] :
   À délai égal, la règle « 2 sur 5 » produit moins de fausses alarmes que l'image seule sur la
   plus grande partie de la courbe, sauf autour de 4 à 5 minutes, où les deux sont proches.
 - **Répartition des faux positifs** (boîtes de confiance ≥ 0,1534 avant l'ignition) : 675 images
-  sur 2 594, 997 boîtes ; 11 des 36 caméras de test n'en ont aucun.
+  sur 2 594, 997 boîtes ; 11 des 36 caméras de test qui ont des images avant l'ignition (sur
+  41 caméras de test) n'en ont aucun.
   - Par caméra, ils sont concentrés : `smer-tcs9-mobo-c` en produit sur 40 images sur 40,
     `stgo-e-mobo-c` sur 35 sur 40 (`docs/figures/m2_fp_by_camera_test.png`).
   - Par heure locale, entre 9 h et 15 h, où se trouvent la plupart des images, 19 % à 33 % des
