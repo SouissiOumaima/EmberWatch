@@ -1,44 +1,63 @@
-"""Entry point for the worker (member 1) to hand over a new alert.
+"""Creation of a new alert by the worker (member 1): store it once, push it once.
 
-The I3 contract (`contracts/openapi.yaml`) has no creation route: alerts are created by the
-worker, and how it reaches the backend is not fixed yet (`docs/etat_equipe.md`). Until the team
-decides, the worker calls this function directly, in the API process (for example as a replay
-task started next to the API): the alert is validated as an `Alert`, stored by the same service
-the REST routes read, and pushed to every client of `/ws/alerts`.
+Used by the route `POST /alerts` (the worker runs in its own process and calls the API over
+HTTP) and directly by code running in the API process (the demo replay). The alert is
+validated as an `Alert` (contract I3), stored by the same service the REST routes read, and
+pushed to every client of `/ws/alerts`, only when it is created.
 
-A worker running in a separate process with the in-memory store cannot use it (it would fill
-its own store); that case needs either the PostGIS store plus a push from the API, or a
-`POST /alerts` route added to the contract by the three members.
+Idempotence, for worker retries after a network error (the worker generates `alert_id`):
+- new `alert_id`: stored and broadcast (`created=True`, HTTP 201);
+- same `alert_id`, same content: nothing stored or broadcast, the stored alert is returned
+  (`created=False`, HTTP 200);
+- same `alert_id`, other content: `AlertConflictError` (HTTP 409).
+"Same content" ignores `status`, which belongs to the operator: a retry that arrives after
+the operator has decided returns the decided alert rather than a conflict.
 """
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, NamedTuple
 
 from backend.app.alerts.service import AlertService, get_alert_service
 from backend.app.alerts.ws import broadcaster
 from emberwatch.common.contracts import Alert, AlertStatus
 
 
-class DuplicateAlertError(ValueError):
-    """An alert with this alert_id is already stored."""
+class AlertConflictError(ValueError):
+    """An alert with this alert_id is already stored, with other content."""
+
+
+DuplicateAlertError = AlertConflictError  # former name, kept for existing imports
+
+
+class PublishResult(NamedTuple):
+    alert: Alert
+    created: bool
+
+
+def same_content(stored: Alert, new: Alert) -> bool:
+    """True when both alerts carry the same contract fields, the operator's status aside."""
+    return stored.model_dump(mode="json", exclude={"status"}) == new.model_dump(
+        mode="json", exclude={"status"}
+    )
 
 
 async def publish_alert(
     alert: Alert | dict[str, Any], service: AlertService | None = None
-) -> Alert:
-    """Validate, store and broadcast a new alert; returns the stored alert.
+) -> PublishResult:
+    """Validate, store and broadcast a new alert; a retry of a stored one changes nothing.
 
-    A new alert must be PENDING_CONFIRMATION (the operator decides, not the worker), and its
-    alert_id must be new: a worker retry with the same alert is refused rather than overwriting
-    a decision already taken.
+    A new alert must be PENDING_CONFIRMATION: the operator decides, not the worker.
     """
     alert = Alert.model_validate(alert)
     if alert.status != AlertStatus.PENDING_CONFIRMATION:
         raise ValueError("a new alert must be PENDING_CONFIRMATION")
     service = service or get_alert_service()
-    if service.get(alert.alert_id) is not None:
-        raise DuplicateAlertError(str(alert.alert_id))
+    stored = service.get(alert.alert_id)
+    if stored is not None:
+        if same_content(stored, alert):
+            return PublishResult(stored, created=False)
+        raise AlertConflictError(f"alert {alert.alert_id} already exists with other content")
     stored = service.add(alert)
     await broadcaster.broadcast(stored)
-    return stored
+    return PublishResult(stored, created=True)

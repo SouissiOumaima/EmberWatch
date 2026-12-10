@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 
 from backend.app.alerts import service as alert_service
 from backend.app.alerts.cameras import load_cameras
-from backend.app.alerts.publish import DuplicateAlertError, publish_alert
+from backend.app.alerts.publish import AlertConflictError, publish_alert
 from backend.app.config import get_settings
 from backend.app.main import app
 from emberwatch.common.contracts import Alert, Box
@@ -55,8 +55,9 @@ def test_published_alert_is_listed_and_pushed_to_websocket_clients(client):
     alert = worker_alert()
     with client.websocket_connect("/ws/alerts") as ws:
         assert json.loads(ws.receive_text())["alert_id"] == EXAMPLE_ID  # pending on connect
-        client.portal.call(publish_alert, alert)
+        result = client.portal.call(publish_alert, alert)
         pushed = json.loads(ws.receive_text())
+    assert result.created and result.alert.alert_id == alert.alert_id
     assert pushed["alert_id"] == str(alert.alert_id)
     assert pushed["location"]["method"] == "CAMERA_POSITION"
     assert pushed["location"]["uncertainty_m"] == 20_000  # lo-s: orientation uncertain
@@ -75,14 +76,24 @@ def test_published_alert_can_then_be_decided(client):
     assert response.status_code == 200 and response.json()["status"] == "DISMISSED"
 
 
-def test_a_retry_or_a_decided_alert_is_refused(client):
+def test_a_retry_changes_nothing_and_other_content_is_a_conflict(client):
     alert = worker_alert()
-    client.portal.call(publish_alert, alert)
-    with pytest.raises(DuplicateAlertError):
-        client.portal.call(publish_alert, alert)
+    assert client.portal.call(publish_alert, alert).created
+    retry = client.portal.call(publish_alert, alert.model_dump(mode="json"))
+    assert not retry.created and retry.alert == alert
+    with pytest.raises(AlertConflictError):
+        client.portal.call(publish_alert, alert.model_copy(update={"confidence": 0.5}))
     decided = worker_alert().model_copy(update={"status": "CONFIRMED"})
     with pytest.raises(ValueError, match="PENDING_CONFIRMATION"):
         client.portal.call(publish_alert, decided)
+
+
+def test_a_retry_after_the_decision_returns_the_decided_alert(client):
+    alert = worker_alert()
+    client.portal.call(publish_alert, alert)
+    client.post(f"/alerts/{alert.alert_id}/decision", json={"decision": "CONFIRM"})
+    retry = client.portal.call(publish_alert, alert)
+    assert not retry.created and retry.alert.status == "CONFIRMED"
 
 
 def test_an_invalid_alert_is_refused_before_storage(client):
