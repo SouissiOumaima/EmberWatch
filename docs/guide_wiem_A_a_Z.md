@@ -301,7 +301,7 @@ python scripts/frame_detection/persistence_figlib.py
   [data/processed/frame_detection/m3_protocol_report.json]. Ce n'est pas le même protocole que
   le tableau ci-dessus : ne pas comparer 7,2 et 23,9.
 - Démo : sur 3 séquences test choisies pour leur fumée nette, alerte 1, 2 et 3 min après
-  l'ignition, 0,76 à 0,78 s par image sur GPU [docs/demo.md].
+  l'ignition, 0,32 à 0,34 s par image sur GPU [docs/demo.md].
 
 **f) Choix et raisons.**
 - **SAHI :** sans découpage, l'image est réduite à 640 px et une petite fumée disparaît.
