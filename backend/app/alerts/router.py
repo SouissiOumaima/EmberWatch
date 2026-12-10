@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, HTTPException, Response, WebSocket, WebSocketDisconnect
 
 from backend.app.alerts.cameras import router as cameras_router
+from backend.app.alerts.publish import AlertConflictError, publish_alert
 from backend.app.alerts.service import (
     AlertService,
     AlreadyDecidedError,
@@ -28,6 +30,41 @@ def list_alerts(
     service: AlertService = Depends(get_alert_service),
 ) -> list[Alert]:
     return service.list(status=status, camera_id=camera_id)
+
+
+class NewAlert(Alert):
+    """Body of POST /alerts: a complete Alert. The fields required by alert.schema.json have no
+    default here, so the worker must send them; alert_id in particular comes from the worker,
+    which makes a retry recognisable."""
+
+    schema_version: Literal["1.0"]
+    alert_id: UUID
+    status: AlertStatus
+
+
+@router.post(
+    "/alerts",
+    response_model=Alert,
+    status_code=201,
+    responses={
+        200: {"description": "Same alert_id and content already stored (retry): no change"},
+        409: {"description": "Same alert_id already stored with other content"},
+        422: {"description": "Body is not a valid new alert"},
+    },
+)
+async def create_alert(
+    alert: NewAlert, response: Response, service: AlertService = Depends(get_alert_service)
+) -> Alert:
+    """Store a new alert from the worker and push it on /ws/alerts (on creation only)."""
+    try:
+        result = await publish_alert(Alert.model_validate(alert.model_dump()), service)
+    except AlertConflictError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from None
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from None
+    if not result.created:
+        response.status_code = 200
+    return result.alert
 
 
 @router.get("/alerts/{alert_id}", response_model=Alert)
