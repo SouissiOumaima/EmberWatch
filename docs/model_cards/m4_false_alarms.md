@@ -105,3 +105,30 @@ Thresholds come from val (`persistence_selection.json`); the curves only describ
   - **By box size**: no false-positive box below 16 px, 2.5 % between 16 and 32 px, 21.3 %
     between 32 and 64, 29.9 % between 64 and 128, 17.1 % between 128 and 256, 29.3 % from
     256 px on. Most false positives are therefore not tiny SAHI artefacts.
+
+## Documented operating points (FIgLib, 2 of 5 rule)
+
+Functional requirement of M4: operating points the operator can choose from, with what to expect.
+For each target frame recall, the threshold is the highest one reaching that recall **on val**;
+the val values are what to expect, the test values what was measured. Same command as above
+(`analysis_figlib.py`, section "operating points" of `figlib_analysis.json`).
+
+| Target recall | Threshold (val) | Precision val / test | Recall val / test | FA / camera-day val / test | Median delay val / test (min) | Detected sequences val / test |
+|---|---|---|---|---|---|---|
+| 0.70 | 0.1573 | 0.700 / 0.754 | 0.701 / 0.756 | 22.9 / 24.4 | 3.0 / 4.0 | 89.2 % / 97.3 % |
+| 0.75 | 0.1100 | 0.648 / 0.702 | 0.750 / 0.818 | 29.4 / 30.0 | 2.0 / 2.8 | 90.5 % / 97.3 % |
+| 0.80 | 0.0570 | 0.572 / 0.625 | 0.800 / 0.905 | 30.9 / 34.4 | 1.0 / 1.0 | 94.6 % / 98.6 % |
+| 0.90 | not reachable on val | | | | | |
+
+Reading:
+- The test values are better than the val values at the same threshold (higher recall and
+  precision, more sequences detected): the test split is easier than val for this detector.
+  The expected values from val are therefore cautious, but the gap shows that one split is not
+  enough to promise a precise level.
+- A frame recall of 0.90 is not reachable on val: the detector keeps no box below a confidence
+  of 0.05, so some smoke frames always score 0. Going higher would need a lower confidence
+  floor (and a new SAHI run).
+- The retained F1 point (threshold 0.1534) sits between the first two rows: val recall 0.706,
+  test recall 0.761, 23.9 FA / camera-day on test.
+- Between the 0.75 and 0.80 rows the threshold drops from 0.110 to 0.057, close to the
+  confidence floor: the last recall points are expensive in false alarms.

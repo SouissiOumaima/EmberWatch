@@ -186,6 +186,14 @@ data/processed/frame_detection/figlib_analysis.json] :
     ou plus (calculé) : les faux positifs ne sont pas majoritairement de petits artefacts du
     découpage en tuiles (`docs/figures/m2_fp_by_size_test.png`).
 
+**Points de fonctionnement documentés.** Pour un rappel image par image visé de 0,70, 0,75
+et 0,80, le seuil de la règle « 2 sur 5 » est choisi sur la validation (0,1573, 0,1100 et
+0,0570), puis mesuré sur le test : respectivement 24,4, 30,0 et 34,4 fausses alarmes par
+caméra-jour pour un rappel de 0,756, 0,818 et 0,905, et un délai médian de 4,0, 2,8 et 1,0 min.
+Un rappel de 0,90 n'est pas atteignable sur la validation, faute de boîtes sous la confiance
+minimale de 0,05. Le test est plus favorable que la validation au même seuil
+[docs/model_cards/m4_false_alarms.md, data/processed/frame_detection/figlib_analysis.json].
+
 ### 3.4 Galerie des erreurs et protocole de validation
 
 Les faux positifs de M2 au seuil retenu, c'est-à-dire les boîtes de confiance supérieure ou égale à 0,1534 sur les images
