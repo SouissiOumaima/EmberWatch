@@ -228,9 +228,12 @@ fc0328b, 2d4a718, de90204, 2bee4c1, c0fa192, b87b2ee, d03da17, af64052, 233c49c,
 1. **Envoyer à Hadil** les deux fichiers image seule et leurs SHA-256, les résultats avec son
    protocole et l'exemple `curl` de `POST /alerts` (section « À envoyer à Hadil »). Lui demander
    de confirmer le cas « nouvel essai après décision de l'opérateur » (200 avec l'alerte décidée)
-   et de t'envoyer `predictions_val.csv` et `predictions_test.csv` de M3 ; ensuite :
-   `python scripts/frame_detection/compare_m2_m3.py --m3 <predictions_test.csv> --m3-val <predictions_val.csv>`
-   (tâche 10c).
+   et de t'envoyer `predictions_val.csv`, `predictions_test.csv` et `metrics.json` de M3 ;
+   ensuite, avec son seuil `tuned_threshold` et sa règle (même protocole que lui) :
+   `python scripts/frame_detection/compare_m2_m3.py --m3 <predictions_test.csv> --m3-threshold <tuned_threshold> --m3-k 2 --m3-n 3`
+   (tâche 10c ; script testé le 10 décembre sur de faux fichiers au format de `train_m3.py`,
+   voir `docs/messages_equipe.md`, point 1). Messages prêts dans `docs/messages_equipe.md`
+   (points 1, 2, 3 et 7 mis à jour le 10 décembre).
 2. **Valider la galerie** : 57 groupes dans `data/interim/frame_detection/gallery/validation.html`,
    puis `python scripts/frame_detection/gallery_validation.py agreement --sample <fichier téléchargé>`.
 3. **Revoir les 348 tuiles** minées (`data/interim/frame_detection/hard_negatives/revue.html`),

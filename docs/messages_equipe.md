@@ -7,26 +7,40 @@ un message court prêt à envoyer pour chaque point.
 
 ### 1. Prédictions M3 sur FIgLib test et val (I4), pour la comparaison M4
 
-`train_m3.py` écrit `predictions_test.csv` et `predictions_val.csv` au format I4, mais aucun
-fichier ne m'a été envoyé. Le script de comparaison est prêt (`scripts/frame_detection/compare_m2_m3.py`).
+`train_m3.py` (branche `feature/temporal-detection-m3`, 416a6d2) écrit `predictions_val.csv`,
+`predictions_test.csv` (I4) et `metrics.json` (seuil `tuned_threshold` choisi sur val par le F1
+séquence, règle 2 sur 3), mais ces fichiers sortent de son run Kaggle et ne sont pas dans Git.
 
-> Salut Hadil ! Pour la comparaison M2 / M3 (lot M4), tu peux m'envoyer `predictions_test.csv`
-> et `predictions_val.csv` de ton meilleur run M3 (format I4) ? Dis-moi aussi la règle que tu
-> appliques sur les scores (k = 2, n = 3 ?) et si ton seuil est choisi sur val. Je fixe le
-> seuil de M3 sur ton fichier val, pas sur test. Mon script est prêt, il suffira de le lancer.
+Mon script de comparaison a été testé le 10 décembre sur de faux fichiers au format exact de
+`predictions_table` (premières images de chaque séquence absentes, scores à 4 décimales) : il
+tourne de bout en bout. Deux points à savoir quand les vrais fichiers arriveront :
+- **Même protocole que lui :** prendre son `tuned_threshold` de `metrics.json`, avec
+  `--m3-threshold <tuned_threshold> --m3-k 2 --m3-n 3`. Avec `--m3-val`, mon script choisit le
+  seuil par le F1 **image** sur val, ce qui n'est pas son critère.
+- **Images communes seulement :** M3 n'a pas de score pour les premières images d'une séquence
+  (pas encore d'historique). Les fausses alertes par caméra-jour de M2 dépendent donc des images
+  gardées : sur le faux fichier (2 premières images retirées), M2 passe de 23,9 à 29,8 fausses
+  alertes par caméra-jour, parce que le temps observé avant l'ignition diminue. Comparer M2 et
+  M3 uniquement sur les images communes, comme le fait le script.
 
-### 2. Comment le worker transmet les alertes au backend
+> Salut Hadil ! Pour la comparaison M2 / M3 (lot M4), tu peux m'envoyer `predictions_val.csv`,
+> `predictions_test.csv` et `metrics.json` de ton meilleur run M3 ? J'utiliserai ton
+> `tuned_threshold` et ta règle 2 sur 3, pour comparer avec exactement ton protocole, sur les
+> images que les deux modèles couvrent. Mon script est prêt et testé sur ton format.
 
-Le contrat I3 n'a pas de route de création (`POST /alerts`), et `inference_worker.py` est encore
-un bouchon. J'ai ajouté `backend/app/alerts/publish.py` : `publish_alert(alert)` enregistre et
-diffuse l'alerte sur le WebSocket. Cela ne marche que si le worker tourne dans le processus de
-l'API.
+Commande, une fois les fichiers reçus :
+`python scripts/frame_detection/compare_m2_m3.py --m3 <predictions_test.csv> --m3-threshold <tuned_threshold> --m3-k 2 --m3-n 3`
 
-> Pour ton worker : comment veux-tu créer les alertes ? (a) Tu appelles directement
-> `await publish_alert(alert)` (`backend/app/alerts/publish.py`), avec le worker lancé dans le
-> processus de l'API. C'est prêt et testé. (b) Un `POST /alerts` dans `openapi.yaml`, si ton
-> worker tourne dans un autre processus. Il faudrait alors notre accord à trois pour modifier
-> le contrat, et je l'implémente avec la diffusion WebSocket. Tu préfères laquelle ?
+### 2. Comment le worker transmet les alertes au backend : réglé
+
+Hadil a répondu le 10 décembre : son worker tourne dans un processus séparé. La route
+`POST /alerts` a été faite selon la spécification validée avec lui (201, 200 si même contenu,
+409, 422, diffusion une seule fois), sur `feature/m4-taxonomy` (ecf26e9), sans PR. Il reste un
+point à lui faire confirmer :
+
+> La route compare le contenu sans le `status` : si ton worker renvoie une alerte après que
+> l'opérateur l'a confirmée ou rejetée, il reçoit 200 avec l'alerte décidée, pas un 409. Ça te
+> va ?
 
 ### 3. Envoi de I4 (mes prédictions), avec sa SHA-256
 
@@ -37,6 +51,13 @@ C'est moi qui envoie ; je le note ici pour ne pas l'oublier.
 > `41b2b71fe4c50110d98d0646d46ec685738daea6e97848bdc06f5b6ef86d86c3`. La colonne `score` est
 > déjà le score de persistance (2e plus grand score parmi les 5 dernières images) : n'ajoute pas
 > de règle k sur n par-dessus. Le seuil choisi sur val est 0,1534.
+
+> Et pour ton protocole, les scores **image seule** (sans persistance), `model_version`
+> `yolo-smoke-sahi-frame@0.1` : `frame_predictions_frame_val.csv` (5 786 lignes, SHA-256
+> `3c975a6b8aa24ce2b876ecdc79f8eaee85113ddb625be46f02050fe2f1220df5`) et
+> `frame_predictions_frame_test.csv` (5 611 lignes, SHA-256
+> `0776951f2408183027c4f34ff1a9a5f37123bc9a98cbb624e5372e4f28c34fe6`). Ce sont eux qu'il faut
+> passer dans ta règle 2 sur 3.
 
 ### 4. Revue et merge de mes branches
 
@@ -72,12 +93,16 @@ Le frontend dessine un cercle de rayon `uncertainty_m`. Le bouchon actuel renvoi
 
 ### 7. Adopter la taxonomie M4 dans le contrat
 
-> Pour `reason_code` (`openapi.yaml` et `ReasonCode`), je propose de remplacer la liste
-> provisoire par la taxonomie M4 : cloud, fog_low_cloud, haze, dust, sun_glare,
-> lens_obstruction, industrial_agricultural_smoke, vehicle_dust, other. Elle est déjà dans le
-> frontend et dans `FalseAlarmCategory`, et testée. En attendant, le frontend envoie la valeur
-> provisoire la plus proche et garde le code exact dans `reason`. On est d'accord pour modifier
-> le contrat ?
+C'est prêt sur `feature/m4-taxonomy` (poussée le 10 décembre, sans PR) : enum `reason_code` de
+`openapi.yaml`, `ReasonCode` du backend, frontend sans contournement, et `POST /alerts` ; version
+de l'API 1.1, `schema_version` inchangé (« 1.0 »). Description de la PR : `docs/pr_taxonomy.md`.
+Hadil a validé `POST /alerts` ; il manque l'accord d'Oumaima pour le contrat.
+
+> Oumaima, la branche `feature/m4-taxonomy` met la taxonomie M4 dans `reason_code` (cloud,
+> fog_low_cloud, haze, dust, sun_glare, lens_obstruction, industrial_agricultural_smoke,
+> vehicle_dust, other) et ajoute `POST /alerts` pour le worker de Hadil (version de l'API 1.1,
+> `schema_version` des enregistrements inchangé). Le détail est dans `docs/pr_taxonomy.md`. Tu
+> es d'accord pour que j'ouvre la PR vers develop ?
 
 ### 8. Exemple d'alerte incohérent avec I5
 
