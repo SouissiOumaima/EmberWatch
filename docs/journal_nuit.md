@@ -171,3 +171,26 @@ curl -X POST http://localhost:8000/alerts -H "Content-Type: application/json" --
 - **Pas de suréchantillonnage des 106 tuiles :** le plan prévoyait environ 1 500 tuiles ; la
   limite de 30 minutes en garde 106 (0,7 % du jeu d'entraînement). Je n'ai pas compensé par
   répétition, pour ne pas changer le protocole du plan sans ton accord.
+
+## Relecture (tâche 18) : incohérences trouvées et corrigées
+
+- **Nombre de tests :** le rapport et le guide citaient « 25 tests d'API, 111 de détection, 397 au
+  total ». Recompte (`python -m pytest --collect-only -q tests`, 10 décembre, 10:22) : sur
+  `feature/frame-detection-persistence`, 21 tests dans les 4 fichiers de l'API, 132 de détection,
+  418 au total ; sur `feature/m4-taxonomy`, 55 dans les 7 fichiers de l'API, 450 au total. Je n'ai
+  pas retrouvé quels fichiers donnaient 25 ; le rapport et le guide citent maintenant les fichiers
+  comptés. Vitest : 20 (19 sur `feature/m4-taxonomy`) ; Playwright : 5 (dont la démo).
+- **Temps SAHI par image :** la fiche M2 donne 0,25 à 0,33 s sur GPU (`time_sahi_figlib.py`), la
+  démo a mesuré 0,76 à 0,78 s avec le même réglage (seuil 0,05, lecture de l'image comprise). Les
+  deux mesures ont été prises dans des états différents de la machine ; à re-mesurer GPU libre.
+- **Courbe « à produire » dans le plan des slides (slide 8) :** elle existe depuis la tâche 12
+  (`docs/figures/m2_fa_vs_delay_test.png`), corrigé.
+- **Rapport, section 3.5 :** il disait encore que le téléchargement s'était arrêté après deux
+  séquences et que le minage n'était pas lancé ; remplacé par les chiffres du minage.
+- **Guide, lot 2.3 :** « pas de `POST /alerts` » et « `publish_alert` ne marche que dans le
+  processus de l'API » ne sont plus vrais sur `feature/m4-taxonomy` ; mis à jour.
+- **Vérifié sans écart :** tableau de persistance (image seule, 2 sur 5, 1 sur 5), caméras non vues
+  (F1 0,814, AP 0,905, 16,7), −72 % de fausses alarmes, une séquence détectée de moins sur 74,
+  D-Fire (0,837 / 0,823, 0,520 / 0,526, 4 306 et 2 333 images), époque 61 (mAP@0,5 de validation
+  0,832, mAP@0,5:0,95 0,526), durée médiane d'une époque (257 s), SHA-256 du fichier I4.
+

@@ -192,6 +192,9 @@ et poussées en temps réel au tableau de bord, selon le contrat I3.
 5. Route `/cameras` en lecture seule sur le fichier I5 d'Oumaima.
 6. `publish_alert`, pour que le worker de Hadil puisse créer une alerte.
 7. Documentation `docs/api.md`, avec des exemples réels.
+8. Sur la branche `feature/m4-taxonomy` (poussée, PR en attente de l'accord d'Oumaima) : la route
+   `POST /alerts`, spécifiée avec Hadil parce que son worker tourne dans un autre processus, et
+   la taxonomie M4 comme liste des motifs de rejet (`reason_code`) dans le contrat et le backend.
 
 **c) Fichiers.**
 - `backend/app/alerts/router.py` : les routes et le WebSocket.
@@ -210,8 +213,9 @@ python -m pytest tests -q
 ```
 
 **e) Chiffres.**
-- 25 tests pour l'API et les services associés, sur 397 tests dans le dépôt
-  [`python -m pytest --co tests`, 10 décembre].
+- 21 tests pour l'API et les services associés (55 sur `feature/m4-taxonomy`), sur 418 tests
+  dans le dépôt (450 sur `feature/m4-taxonomy`) [`python -m pytest --collect-only -q tests`,
+  10 décembre].
 - 123 caméras servies par `/cameras` [docs/api.md].
 
 **f) Choix et raisons.**
@@ -222,21 +226,26 @@ python -m pytest tests -q
   « rejetée » par erreur ; le journal garde la trace de la décision.
 - **`/cameras` et `publish_alert` sans toucher à `main.py`,** qui est partagé : la route est
   incluse depuis mon routeur.
-- **Pas de `POST /alerts` :** il faudrait modifier le contrat I3, ce qui demande l'accord des trois
-  membres. C'est proposé à l'équipe.
+- **`POST /alerts` idempotent (sur `feature/m4-taxonomy`) :** le worker génère l'`alert_id`.
+  S'il renvoie la même alerte après une erreur réseau, l'API répond `200` avec l'alerte déjà
+  enregistrée, sans doublon ni seconde diffusion ; même identifiant avec un autre contenu :
+  `409` ; création : `201`. Comme la route modifie le contrat I3, elle attend l'accord des trois
+  membres avant sa PR.
+- **`schema_version` reste « 1.0 » :** la règle de `contracts/README.md` vise les formats
+  d'enregistrement, qui ne changent pas ; c'est la version de l'API qui passe à 1.1.
 
 **g) Limites.**
 - Le stockage PostGIS n'a pas été testé sur une vraie base cette nuit (Docker n'était pas
   démarré).
 - `fix/alerts-models` n'est pas encore mergée.
-- `publish_alert` ne marche que si le worker tourne dans le processus de l'API.
+- `POST /alerts` et la taxonomie M4 ne sont pas encore dans `develop` (PR en attente).
 
 **h) À retenir pour l'oral.**
 1. Les trois routes, le WebSocket, et les codes 404, 409 et 422.
 2. Le journal d'audit : qui a décidé quoi, quand, et avec quel motif.
 3. La colonne texte plutôt qu'un ENUM, et pourquoi.
-4. Comment une alerte arrive : le worker appelle `publish_alert`, puis le WebSocket la pousse au
-   tableau de bord.
+4. Comment une alerte arrive : le worker envoie `POST /alerts` (201, ou 200 pour un nouvel
+   essai), puis le WebSocket la pousse au tableau de bord, une seule fois.
 
 ### Lot 2.4 — Inférence SAHI et règle de persistance sur FIgLib (I4)
 
@@ -283,6 +292,16 @@ python scripts/frame_detection/persistence_figlib.py
   fausses alarmes par caméra-jour [data/processed/frame_detection/figlib_persistence_report.json].
 - Fichier I4 : 5 611 lignes, `yolo-smoke-sahi-k2of5@0.1`, SHA-256 `41b2b71f…`
   [data/processed/frame_detection/figlib_persistence_report.json].
+- Pour le protocole de Hadil, les scores **image seule** (sans persistance) sont exportés à part
+  pour val et test (`yolo-smoke-sahi-frame@0.1`) : appliquer sa règle 2 sur 3 au fichier 2 sur 5
+  ferait une double persistance [docs/journal_nuit.md].
+- Avec son code d'évaluation (règle 2 sur 3 relancée à l'ignition, seuil 0,413 choisi sur val
+  par F1 séquence), M2 image seule obtient sur test : précision et rappel de séquence 0,851,
+  7,2 fausses alarmes par caméra-jour, temps de détection moyen 9,56 min, médian 6,00 min
+  [data/processed/frame_detection/m3_protocol_report.json]. Ce n'est pas le même protocole que
+  le tableau ci-dessus : ne pas comparer 7,2 et 23,9.
+- Démo : sur 3 séquences test choisies pour leur fumée nette, alerte 1, 2 et 3 min après
+  l'ignition, 0,76 à 0,78 s par image sur GPU [docs/demo.md].
 
 **f) Choix et raisons.**
 - **SAHI :** sans découpage, l'image est réduite à 640 px et une petite fumée disparaît.
@@ -344,7 +363,8 @@ npm run test:e2e       # navigateur réel (Playwright), lance le backend tout se
 ```
 
 **e) Chiffres.**
-- 19 tests unitaires et 4 tests de bout en bout, tous verts [frontend/, docs/journal_nuit.md].
+- 20 tests unitaires (Vitest) et 5 tests de bout en bout (Playwright, dont la démo), tous verts
+  [`npx vitest run`, `npx playwright test`, 10 décembre].
 - 7 captures d'écran dans `data/interim/screenshots/`.
 
 **f) Choix et raisons.**

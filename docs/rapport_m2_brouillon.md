@@ -195,6 +195,30 @@ Un rappel de 0,90 n'est pas atteignable sur la validation, faute de boîtes sous
 minimale de 0,05. Le test est plus favorable que la validation au même seuil
 [docs/model_cards/m4_false_alarms.md, data/processed/frame_detection/figlib_analysis.json].
 
+### 3.3 ter Évaluation selon le protocole du membre 1
+
+Pour comparer M2 et M3 à protocole identique, les métriques de séquence de M2 ont aussi été
+calculées avec le code d'évaluation du membre 1, exécuté sans modification
+[data/processed/frame_detection/m3_protocol_report.json]. Ce protocole applique aux scores I4
+une règle 2 sur 3, relancée à l'ignition. Une alerte avant l'ignition compte comme fausse alarme.
+Le rappel de séquence est la part des séquences détectées après l'ignition, et la précision de
+séquence rapporte les séquences détectées à la somme des séquences détectées et des séquences
+avec fausse alarme. Le temps de détection est mesuré sur les séquences détectées. Le seuil a été
+choisi sur la validation seule (F1 de séquence maximal) ; le seuil fixe du code du membre 1
+(0,5) est aussi rapporté.
+
+| Scores I4 | Seuil | Précision | Rappel | F1 | Fausses alarmes / caméra-jour | Temps moyen | Temps médian |
+|---|---|---|---|---|---|---|---|
+| Image seule | 0,413 (validation) | 0,851 | 0,851 | 0,851 | 7,2 | 9,56 min | 6,00 min |
+| Image seule | 0,5 (fixe) | 0,879 | 0,784 | 0,829 | 5,5 | 10,39 min | 6,28 min |
+
+Ces valeurs ne se comparent pas à celles du tableau de référence de M2 (règle 2 sur 5 sans
+relance à l'ignition, seuil choisi par F1 image par image) : la règle, le seuil et le critère
+diffèrent. Elles serviront à la comparaison avec M3 dès que ses prédictions sur le même test
+seront disponibles. Appliquer la règle de M3 au fichier I4 de référence (déjà persistant, 2 sur
+5) reviendrait à une double persistance ; les scores image seule ont donc été exportés à part,
+pour la validation et le test [docs/journal_nuit.md].
+
 ### 3.4 Galerie des erreurs et protocole de validation
 
 Les faux positifs de M2 au seuil retenu, c'est-à-dire les boîtes de confiance supérieure ou égale à 0,1534 sur les images
@@ -244,7 +268,8 @@ rappel égal.]**
 ### 3.6 Limites
 
 - La réduction de 30 % n'a pas été mesurée à ce jour.
-- La comparaison avec M3 attend les prédictions du membre 1 au format I4. **[À COMPLÉTER.]**
+- La comparaison avec M3 attend les prédictions du membre 1 sur FIgLib test ; M2 est déjà évalué
+  avec son protocole (section 3.3 ter). **[À COMPLÉTER : comparaison à la réception.]**
 - Les catégories de la galerie sont des propositions automatiques tant que la validation n'est
   pas faite ; la taxonomie n'a pas de catégorie pour les plans d'eau, les structures ou le
   terrain, classés en `other`.
@@ -262,9 +287,11 @@ traiter les messages comme des mises à jour par identifiant [docs/api.md].
 Deux stockages partagent la même interface : un stockage en mémoire pour le développement et un
 stockage PostGIS qui conserve un journal des décisions. Une régression du fichier des modèles de
 base de données a été corrigée sur une branche dédiée, qui ajoute aussi le code de motif de rejet
-au journal [docs/etat_equipe.md]. Le stockage PostGIS n'a pas pu être testé sur une base réelle,
-le moteur Docker n'étant pas démarré [docs/journal_nuit.md]. **[À COMPLÉTER : état de la fusion
-de `fix/alerts-models` dans `develop` et test sur PostGIS.]**
+au journal [docs/etat_equipe.md] ; elle est intégrée à la branche `feature/m4-taxonomy`. Le
+stockage PostGIS n'a pas pu être testé sur une base réelle : le moteur Docker ne répondait pas
+[docs/journal_nuit.md]. Des tests PostGIS existent et s'exécutent dès qu'une base est disponible
+[tests/test_alerts_create_postgres.py sur `feature/m4-taxonomy`]. **[À COMPLÉTER : état des
+fusions dans `develop` et test sur PostGIS.]**
 
 Trois services complètent l'API, hors du contrat I3 et sans modifier le fichier partagé
 `backend/app/main.py` [docs/api.md] :
@@ -277,14 +304,22 @@ Trois services complètent l'API, hors du contrat I3 et sans modifier le fichier
   contenu du GeoTIFF n'étant pas encore fixé par le contrat, le lecteur suppose une bande de
   probabilités en EPSG:4326 et refuse les autres cas avec le code 422 ; cette hypothèse est à
   confirmer par le membre 3 [docs/api.md, docs/etat_equipe.md].
-- **Création d'alertes.** Le contrat I3 ne prévoit pas de route de création. La fonction
-  `publish_alert` permet au worker du membre 1, s'il s'exécute dans le processus de l'API, de
-  valider, enregistrer et diffuser une alerte ; un identifiant déjà connu ou un statut autre que
-  « en attente » sont refusés [docs/api.md].
+- **Création d'alertes.** Le worker du membre 1 s'exécute dans un processus séparé. Une route
+  `POST /alerts`, spécifiée avec lui, a donc été préparée sur la branche `feature/m4-taxonomy`
+  (version 1.1 de l'API, en attente de l'accord de l'équipe). Elle renvoie 201 à la création,
+  200 avec l'alerte existante pour un nouvel essai identique (ni doublon ni nouvelle diffusion),
+  409 pour un même identifiant au contenu différent, et 422 pour un corps invalide. L'alerte est
+  diffusée par WebSocket à la création seulement. La route appelle la fonction `publish_alert`,
+  utilisée aussi par la démonstration [docs/pr_taxonomy.md sur `feature/m4-taxonomy`].
+  La même branche remplace la liste provisoire des motifs de rejet par la taxonomie M4.
 
-Les tests automatisés de ce périmètre comptent 25 tests pour l'API et ces services, et 111 tests
-pour les modules de détection, sur 397 tests au total dans le dépôt
-[`python -m pytest --co tests`, 10 décembre].
+Les tests automatisés de ce périmètre comptent, sur `feature/frame-detection-persistence`,
+21 tests pour l'API et ces services (fichiers `test_cameras_api.py`,
+`test_forecast_rasters_api.py`, `test_alert_publish.py`, `test_alert_decision_reason.py`) et 132
+tests pour les modules de détection, sur 418 tests au total ; sur `feature/m4-taxonomy`, les
+fichiers de l'API en comptent 55 (avec `POST /alerts`, la taxonomie et les tables PostGIS), sur
+450 au total [`python -m pytest --collect-only -q tests`, 10 décembre]. **[À COMPLÉTER :
+recompter sur les branches finales.]**
 
 ## 5. Tableau de bord
 
@@ -301,13 +336,14 @@ une carte [frontend/]. Les fonctions ajoutées dans la dernière phase sont les 
   backend, la couche de prévision restant désactivée lorsqu'aucun raster n'est disponible
   [frontend/src/api/client.js].
 
-Le tableau de bord est couvert par 19 tests unitaires (Vitest) et par 4 tests de bout en bout
+Le tableau de bord est couvert par 20 tests unitaires (Vitest) et par 5 tests de bout en bout
 exécutés dans un navigateur réel (Playwright, Chrome sans interface) contre le backend en mémoire
-[frontend/e2e/dashboard.spec.js]. Ces derniers vérifient l'affichage d'une alerte avec ses
+[frontend/e2e/dashboard.spec.js, frontend/e2e/demo.spec.js]. Ces derniers vérifient l'affichage d'une alerte avec ses
 preuves et son incertitude, l'affichage grossier de la sortie actuelle de `locate()` pour une
 caméra réelle (± 20 km), l'obligation de choisir un motif de rejet et sa transmission au
 backend, et le passage de l'indicateur de « Live » à « Reconnecting » puis à nouveau à « Live »
-lorsque le backend est arrêté puis relancé. Ils ont révélé deux défauts, corrigés : la carte se
+lorsque le backend est arrêté puis relancé, et, pour la démonstration, l'arrivée par WebSocket
+de l'alerte produite par le rejeu d'une séquence. Les quatre premiers ont révélé deux défauts, corrigés : la carte se
 cadrait à la fois sur les alertes et sur les 123 caméras, et, après une reconnexion, le message
 d'erreur de la coupure restait affiché et la liste des alertes n'était pas rechargée
 [docs/journal_nuit.md].
@@ -318,6 +354,17 @@ issue de `locate()` (`03`), formulaire de rejet (`04`), alerte rejetée (`05`), 
 et retour en direct (`07`). **[À COMPLÉTER : choix des captures pour le rapport final.]** Les
 images de preuve affichées dans ces captures sont de vraies images FIgLib, substituées aux noms
 de fichiers de l'alerte d'exemple par le test.
+
+Une démonstration rejoue trois séquences de FIgLib test image par image, à une image par
+seconde, à travers YOLO + SAHI et la règle 2 sur 5 figée sur la validation ; au déclenchement,
+l'alerte est enregistrée et apparaît dans le tableau de bord par WebSocket [docs/demo.md]. Sur
+GPU, les alertes surviennent 1,0, 2,0 et 3,0 minutes après l'ignition étiquetée, pour 0,76 à
+0,78 s de traitement par image [data/interim/frame_detection/demo_live_run.json, hors dépôt].
+Ces séquences ont été choisies parce que la détection y est nette ; elles illustrent le
+fonctionnement et ne remplacent pas les métriques sur l'ensemble du test. Un test Playwright
+vérifie ce parcours de bout en bout (captures `08` à `10`). Il a révélé un défaut, corrigé : une
+position grossière de ± 10 km n'était pas entièrement visible sur la carte.
+
 
 ## 6. Intégration avec le travail de l'équipe
 
@@ -364,5 +411,10 @@ L'état des branches de l'équipe a été relevé en lecture seule le 10 décemb
 | Minage des négatifs (train) | `python scripts/frame_detection/predict_figlib.py --split train --allow-missing --before-offset -600`, puis `python scripts/frame_detection/mine_hard_negatives.py` |
 | Courbes d'analyse (M4) | `python scripts/frame_detection/analysis_figlib.py` |
 | Comparaison M2 / M3 | `python scripts/frame_detection/compare_m2_m3.py --m3 <predictions_test.csv> --m3-val <predictions_val.csv>` |
+| Scores image seule au format I4 | `python scripts/frame_detection/export_frame_i4.py` |
+| M2 avec le protocole du membre 1 | `python scripts/frame_detection/m3_protocol_figlib.py` |
+| Démonstration | `python scripts/frame_detection/demo_replay.py --wait` (voir `docs/demo.md`) |
+| Jeu de réentraînement (lot 2.8) | `python scripts/frame_detection/build_hn_dataset.py` (après la revue des tuiles) |
+| Comparaison à rappel égal (lot 2.8) | `python scripts/frame_detection/eval_hn_figlib.py --candidate <caches du modèle>` |
 | Tests Python | `python -m pytest tests -q` |
 | Tests du tableau de bord | `cd frontend && npm test && npm run build && npm run test:e2e` |
