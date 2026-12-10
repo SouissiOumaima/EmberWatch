@@ -28,7 +28,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from emberwatch.temporal_detection.data.figlib import load_frame
+from emberwatch.temporal_detection.data.figlib import fire_groups, load_frame
 from emberwatch.temporal_detection.data.sequences import FrameStackDataset, frame_table
 from emberwatch.temporal_detection.evaluate import frame_metrics, sequence_metrics
 
@@ -79,6 +79,25 @@ def predictions_table(dataset: FrameStackDataset, scores: np.ndarray, version: s
     return table.reset_index(drop=True)
 
 
+def train_halves(sequence_ids: list[str], seed: int = 0) -> dict[str, int]:
+    """Split train sequences into halves 0 and 1, keeping each fire group in one half.
+
+    Used to train the tile encoder on one half and M3 on the other, so that M3 learns on
+    embeddings of frames the encoder never saw, like the val and test ones.
+    """
+    groups: dict[int, list[str]] = {}
+    for sequence_id, group in fire_groups(sorted(set(sequence_ids))).items():
+        groups.setdefault(group, []).append(sequence_id)
+    order = sorted(groups)
+    np.random.default_rng(seed).shuffle(order)
+    half_of, sizes = {}, [0, 0]
+    for group in sorted(order, key=lambda g: -len(groups[g])):  # largest groups first
+        half = int(sizes[1] < sizes[0])
+        sizes[half] += len(groups[group])
+        half_of.update(dict.fromkeys(groups[group], half))
+    return half_of
+
+
 def train(
     roots: list[Path],
     splits: Path,
@@ -96,9 +115,14 @@ def train(
     tile_size: int = 224,
     overlap: int = 20,
     max_sequences: int | None = None,
+    train_half: int | None = None,
     loader: Callable[[Path], np.ndarray] = load_frame,
 ) -> dict:
-    """Train, keep the best epoch on validation AUC, write predictions and metrics."""
+    """Train, keep the best epoch on validation AUC, write predictions and metrics.
+
+    With `train_half` (0 or 1), only that half of the train sequences is used
+    (`train_halves`); the list is saved with the weights.
+    """
     import torch
     from torch.utils.data import DataLoader, RandomSampler
 
@@ -116,6 +140,11 @@ def train(
             frames.groupby("split")["sequence_id"].unique().map(lambda s: list(s[:max_sequences]))
         )
         frames = frames[frames["sequence_id"].isin({s for ids in keep for s in ids})]
+    train_ids = sorted(frames.loc[frames["split"] == "train", "sequence_id"].unique())
+    if train_half is not None:
+        half_of = train_halves(train_ids, seed=seed)
+        train_ids = [s for s in train_ids if half_of[s] == train_half]
+        frames = frames[(frames["split"] != "train") | frames["sequence_id"].isin(train_ids)]
     data = {
         split: FrameStackDataset(
             frames[frames["split"] == split],
@@ -147,6 +176,8 @@ def train(
         "tile_size": tile_size,
         "overlap": overlap,
         "seed": seed,
+        "train_half": train_half,
+        "train_sequences": train_ids,
     }
 
     history, best_auc = [], -1.0
@@ -219,6 +250,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--max-sequences", type=int, help="Quick trial: sequences per split.")
+    parser.add_argument(
+        "--train-half", type=int, choices=(0, 1), help="Train on one half of the train fires."
+    )
     args = parser.parse_args(argv)
 
     metrics = train(
@@ -234,6 +268,7 @@ def main(argv: list[str] | None = None) -> int:
         workers=args.workers,
         seed=args.seed,
         max_sequences=args.max_sequences,
+        train_half=args.train_half,
     )
     for split in ("val", "test"):
         print(split, json.dumps(metrics[split], indent=1, default=float))
