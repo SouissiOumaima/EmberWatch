@@ -145,6 +145,17 @@ curl -X POST http://localhost:8000/alerts -H "Content-Type: application/json" --
   ProgramData ou Windows Update (hors VS Code, Chrome et Téléchargements) ; l'espace est remonté
   seul à 2,7 Go quelques minutes plus tard. Rien supprimé.
 
+- **Nettoyage du 10 décembre (à ta demande) :** worktrees `../EmberWatch-pr20` et
+  `../EmberWatch-nits` retirés par `git worktree remove` (branches gardées). Puis suppression des
+  120 séquences train du minage (`data/interim/figlib_train_mining.txt`, 3,3 Go, 9 283 fichiers
+  sans lien dur), après vérification : les 348 tuiles sont de vrais recadrages 640 × 640 dans
+  `data/interim/frame_detection/hard_negatives/tiles/` (106 partagent un lien dur avec
+  `data/processed/smoke_boxes_hn_provisoire/`, aucune avec FIgLib) et `revue.html` ne référence
+  que `tiles/`. Restent 74 séquences val et 74 test. `index.csv` garde les lignes train (lu par
+  aucun code). Espace libre : 4 099 Mo avant, 7 458 Mo après. Le cache
+  `figlib_detections_train.csv` est gardé ; relancer le minage demanderait de retélécharger ces
+  séquences.
+
 ## Décisions
 
 - **Enquête :** uniquement `git log`, `git show`, `git diff` et `git grep` sur `origin/*`, sans
