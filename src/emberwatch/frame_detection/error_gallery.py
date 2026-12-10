@@ -18,18 +18,11 @@ from zoneinfo import ZoneInfo
 import numpy as np
 import pandas as pd
 
+from emberwatch.frame_detection.false_alarms import FalseAlarmCategory
+
 # M4 taxonomy (same list as frontend/src/constants/dismissReasons.js and the M4 card)
-M4_CATEGORIES = (
-    "cloud",
-    "fog_low_cloud",
-    "haze",
-    "dust",
-    "sun_glare",
-    "lens_obstruction",
-    "industrial_agricultural_smoke",
-    "vehicle_dust",
-    "other",
-)
+# (single source: FalseAlarmCategory in false_alarms.py)
+M4_CATEGORIES = tuple(c.value for c in FalseAlarmCategory)
 PROPOSAL_SOURCE = "proposée par IA, à valider"
 LOCAL_TZ = ZoneInfo("America/Los_Angeles")  # HPWREN cameras, Southern California
 

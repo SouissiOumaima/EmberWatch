@@ -30,7 +30,7 @@ Where the list currently lives, and how far each place is from it:
 | `frontend/src/constants/dismissReasons.js` | The 9 codes above, in one constant (operator drop-down when dismissing). |
 | `contracts/openapi.yaml`, `Decision.reason_code` | Still the draft enum `CLOUD, FOG_DUST, SUN_GLARE, INDUSTRIAL_STEAM, CONTROLLED_BURN, OTHER`. Changing it needs the agreement of the three members. Until then the frontend maps each M4 code to the closest draft value and writes the exact code at the start of `reason` (`m4:<code> - comment`). |
 | `backend/app/alerts/service.py`, `ReasonCode` | Same draft enum as the contract. The `reason_code` column of the decision table is on branch `fix/alerts-models` (not merged). |
-| `src/emberwatch/frame_detection/false_alarms.py`, `FalseAlarmCategory` | Older names: `glare`, `lens`, `industrial_smoke` instead of `sun_glare`, `lens_obstruction`, `industrial_agricultural_smoke`. To align once the list is adopted. |
+| `src/emberwatch/frame_detection/false_alarms.py`, `FalseAlarmCategory` | The 9 codes above. Single Python source: the gallery list (`error_gallery.M4_CATEGORIES`) is built from it, and `tests/frame_detection/test_false_alarm_taxonomy.py` checks that the frontend constant holds the same codes in the same order. |
 
 ## What is done
 
@@ -40,8 +40,11 @@ Where the list currently lives, and how far each place is from it:
 
 ## What is not done (limits)
 
-- **Hard-negative mining**: `mine_hard_negatives` in `false_alarms.py` raises
-  `NotImplementedError`. No hard negatives were collected and the detector was not retrained.
+- **Hard-negative mining**: the machine part is written (`hard_negative_mining.py`,
+  `scripts/frame_detection/mine_hard_negatives.py`: FIgLib train frames more than 10 minutes
+  before ignition, boxes at the retained threshold, at most 30 tiles per sequence, review page
+  keep / remove). The mined tiles still need the human review, and the detector was not
+  retrained: no hard negative has been used yet.
 - **-30 % false alarms at equal recall**: not attempted, so not reached. There is no measured
   reduction to report.
 - **Operating-point curve** (false alarms per camera-day vs. time to detection):
