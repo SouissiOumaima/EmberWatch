@@ -163,6 +163,29 @@ fausses alarmes par caméra-jour sur FIgLib test, à un rappel image par image d
 [data/processed/frame_detection/figlib_persistence_report.json]. L'objectif de −30 % correspond
 à 16,7 fausses alarmes par caméra-jour ou moins (calculé), au même rappel.
 
+### 3.3 bis Courbes d'analyse sur FIgLib test
+
+Les courbes suivantes décrivent le test sans y choisir de seuil ; les points de fonctionnement
+marqués sont ceux choisis sur la validation [scripts/frame_detection/analysis_figlib.py,
+data/processed/frame_detection/figlib_analysis.json] :
+
+- **Précision-rappel image par image** (`docs/figures/m2_pr_curve_test.png`). La courbe du score
+  de persistance « 2 sur 5 » est au-dessus de celle de l'image seule ou confondue avec elle sur
+  la plus grande partie de la plage de rappel.
+- **Fausses alarmes par caméra-jour en fonction du délai médian** (`docs/figures/m2_fa_vs_delay_test.png`).
+  À délai égal, la règle « 2 sur 5 » produit moins de fausses alarmes que l'image seule sur la
+  plus grande partie de la courbe, sauf autour de 4 à 5 minutes, où les deux sont proches.
+- **Répartition des faux positifs** (boîtes de confiance ≥ 0,1534 avant l'ignition) : 675 images
+  sur 2 594, 997 boîtes ; 11 des 36 caméras de test n'en ont aucun.
+  - Par caméra, ils sont concentrés : `smer-tcs9-mobo-c` en produit sur 40 images sur 40,
+    `stgo-e-mobo-c` sur 35 sur 40 (`docs/figures/m2_fp_by_camera_test.png`).
+  - Par heure locale, entre 9 h et 15 h, où se trouvent la plupart des images, 19 % à 33 % des
+    images en contiennent ; les autres heures comptent trop peu d'images pour conclure
+    (`docs/figures/m2_fp_by_hour_test.png`).
+  - Par taille, aucune boîte ne mesure moins de 16 pixels de côté et 76,3 % mesurent 64 pixels
+    ou plus (calculé) : les faux positifs ne sont pas majoritairement de petits artefacts du
+    découpage en tuiles (`docs/figures/m2_fp_by_size_test.png`).
+
 ### 3.4 Galerie des erreurs et protocole de validation
 
 Les faux positifs de M2 au seuil retenu, c'est-à-dire les boîtes de confiance supérieure ou égale à 0,1534 sur les images
@@ -320,6 +343,7 @@ L'état des branches de l'équipe a été relevé en lecture seule le 10 décemb
 | Galerie des faux positifs | `python scripts/frame_detection/error_gallery_figlib.py` |
 | Échantillon et accord | `python scripts/frame_detection/gallery_validation.py sample`, puis `agreement` |
 | Minage des négatifs (train) | `python scripts/frame_detection/predict_figlib.py --split train --allow-missing --before-offset -600`, puis `python scripts/frame_detection/mine_hard_negatives.py` |
+| Courbes d'analyse (M4) | `python scripts/frame_detection/analysis_figlib.py` |
 | Comparaison M2 / M3 | `python scripts/frame_detection/compare_m2_m3.py --m3 <predictions_test.csv> --m3-val <predictions_val.csv>` |
 | Tests Python | `python -m pytest tests -q` |
 | Tests du tableau de bord | `cd frontend && npm test && npm run build && npm run test:e2e` |
