@@ -90,13 +90,13 @@ curl -X POST http://localhost:8000/alerts -H "Content-Type: application/json" --
 | 3. Test Playwright | Fait | 87a01c5, 2facd04 | 4 tests verts. 7 captures dans `data/interim/screenshots/`. 2 bugs corrigés : cadrage de la carte, et erreur restée affichée et liste non rechargée après une reconnexion. |
 | 4. Route /cameras | Fait | 4b3f82b | Lit le fichier I5 d'Oumaima. Codes 404 et 503. Le frontend l'utilise hors mode mock. |
 | 5. Routeur raster des prévisions | Fait (format supposé) | 3d10bd5 | `/forecasts/{id}/raster`, `/grid` et `/raster.png`. Hypothèse « 1 bande float, EPSG:4326 », à confirmer par Oumaima. |
-| 6 / E. Test PostGIS | Non fait (condition) | | 10:12 : `docker info` répond « 500 Internal Server Error » (moteur Docker Desktop en échec). Tests PostGIS écrits sur `feature/m4-taxonomy` (`tests/test_alerts_create_postgres.py`), ignorés tant que la base ne répond pas. |
+| 6 / E. Test PostGIS | Bloqué | | 10:12 et 10:55 : `docker info` et `docker version` répondent « 500 Internal Server Error » (moteur Docker Desktop en échec, alors que Docker Desktop et la distribution WSL `docker-desktop` tournent). En plus, le port 5432 est déjà pris par un service Windows PostgreSQL 17 (`postgresql-x64-17`) qui refuse l'utilisateur `emberwatch` : avec `ports: "5432:5432"` dans `docker-compose.yml`, le service `db` ne pourrait pas démarrer même avec un Docker réparé. Je n'ai touché ni à Docker, ni à ce service, ni au compose (fichier de Hadil). Tests PostGIS prêts sur `feature/m4-taxonomy` (`tests/test_alerts_create_postgres.py`), ignorés tant que la base ne répond pas. |
 | 7. false_alarms.py | Fait | 159eae9 | L'enum est la source unique de la taxonomie ; un test la compare au frontend. |
 | 8. Rapport | Fait (brouillon) | cf89c87 | `docs/rapport_m2_brouillon.md`. [À COMPLÉTER] : galerie, lot 2.8, captures choisies. |
 | 9. Plan des slides | Fait | b4a7384 | `docs/slides_m2_plan.md`, 10 slides. |
-| 10a. Création d'alertes par le worker | Fait | 6a85428 | `publish_alert` (appel direct) et test simulant le worker. Pas de route HTTP, parce que le contrat I3 n'en prévoit pas. |
+| 10a. Création d'alertes par le worker | Fait | 6a85428, ecf26e9 | `publish_alert` (appel direct) et test simulant le worker ; puis `POST /alerts` sur `feature/m4-taxonomy` (spécification validée avec Hadil : le worker tourne dans un processus séparé). |
 | 10b. Affichage de locate() | Fait | 2facd04 | Test Playwright avec la sortie réelle du bouchon pour lo-s-mobo-c : ± 20 km, position grossière. |
-| 10c. Comparaison M2 / M3 | Partiel (attend Hadil) | e8ed9ca, 3b3b6c7 | Script `compare_m2_m3.py` testé sur données synthétiques ; `predictions_test.csv` de M3 introuvable sur les branches distantes. |
+| 10c. Comparaison M2 / M3 | Partiel (attend Hadil) | e8ed9ca, 3b3b6c7 | Script `compare_m2_m3.py` testé sur données synthétiques. 10 décembre, 10:55 : nouvelle branche de Hadil `feature/temporal-detection-m3` (416a6d2, 08:46) ; `train_m3.py` écrit `predictions_test.csv` au format I4, mais le fichier n'est pas dans Git (il sort de son run Kaggle). `evaluate.py` est inchangé, donc les résultats du protocole B restent valables. |
 | 10d. Messages équipe | Fait | 61c9698 | `docs/messages_equipe.md`, 9 points avec message prêt à envoyer. |
 | 11. Guide A à Z | Fait | 89031a5 | `docs/guide_wiem_A_a_Z.md`. |
 | 12. Courbes d'analyse M4 | Fait | 309336c, 7f6530a | 5 figures dans `docs/figures/`, `scripts/frame_detection/analysis_figlib.py`, résultats dans `data/processed/frame_detection/figlib_analysis.md`. |
@@ -105,7 +105,7 @@ curl -X POST http://localhost:8000/alerts -H "Content-Type: application/json" --
 | 15. Démo | Fait | 2d4a718, de90204, 2bee4c1, c0fa192 | `scripts/frame_detection/demo_replay.py`, `docs/demo.md`. En direct (GPU) : alertes à 1,0 / 2,0 / 3,0 min après l'ignition sur les 3 séquences, 0,32 à 0,34 s par image GPU libre (re-mesuré le 10 décembre ; 0,76 à 0,78 s pendant l'entraînement). Test Playwright de bout en bout (alerte reçue par WebSocket) et 3 captures (08 à 10). Bug corrigé : la carte ne cadrait pas le cercle d'incertitude. |
 | 16. Fine-tuning provisoire | Partiel (essai technique, 1 époque) | b87b2ee, d03da17 | Options `--optimizer/--lr0/--save-period` et jeu D-Fire train + 106 tuiles non revues (offset < -1800 s, 45 séquences). 1er essai : planté au démarrage (fichier de pagination insuffisant). 2e essai : époque 1 terminée en 31 min 49 s (1 779 itérations, 1,1 s par itération), mémoire GPU 1,85 Go (Ultralytics) et 2 275 Mio au maximum (nvidia-smi). Arrêté par le garde-fou disque à 10:42:21 (1 736 Mo puis 256 Mo libres en 30 s), avant la validation et la sauvegarde : pas de point de contrôle, sauvegarde non vérifiée, pas d'évaluation FIgLib. Le vrai fine-tuning se fera après ta revue des tuiles. |
 | 17. README de mes modules | Fait | fc0328b | `docs/m2_modules.md`. |
-| 18. Relecture finale | À faire | | |
+| 18. Relecture finale | Fait | 052485b, fd07de9, 26080a1 | Incohérences listées dans « Relecture (tâche 18) » ; temps SAHI re-mesuré GPU libre. |
 | A. Fichiers image seule pour Hadil | Fait | af64052 | Voir « À envoyer à Hadil ». |
 | B. Protocole exact de Hadil | Fait | 233c49c | `scripts/frame_detection/m3_protocol_figlib.py` ; résultats dans « À envoyer à Hadil », la fiche M4 et la fiche M2. |
 | C. Branche feature/m4-taxonomy | Fait (sans PR) | 87cb244, 2cb4276, ecf26e9, cb8764b | Taxonomie M4 dans `openapi.yaml`, `ReasonCode`, frontend ; `POST /alerts` ; `docs/pr_taxonomy.md`. Poussée, pas de PR. |
@@ -197,4 +197,53 @@ curl -X POST http://localhost:8000/alerts -H "Content-Type: application/json" --
   (F1 0,814, AP 0,905, 16,7), −72 % de fausses alarmes, une séquence détectée de moins sur 74,
   D-Fire (0,837 / 0,823, 0,520 / 0,526, 4 306 et 2 333 images), époque 61 (mAP@0,5 de validation
   0,832, mAP@0,5:0,95 0,526), durée médiane d'une époque (257 s), SHA-256 du fichier I4.
+
+## Résumé global (10 décembre, 11:00)
+
+- **Fait :** tâches 0 à 5, 7 à 15, 17, 18, et A, B, C. La branche `feature/frame-detection-persistence`
+  (31 commits cette nuit) et la branche `feature/m4-taxonomy` (4 commits en plus, sans PR) sont
+  poussées. Tous les commits de la nuit ont toi seule comme autrice.
+- **Partiel :** 10c (fichier M3 de Hadil pas encore reçu), 16 (essai technique d'une époque :
+  31 min 49 s, 1,85 Go de mémoire GPU, arrêté avant la sauvegarde, aucune métrique).
+- **Bloqué :** 6 / E (moteur Docker en erreur 500, et port 5432 déjà pris par un PostgreSQL 17
+  installé sur Windows).
+- **Tests au dernier passage :** `feature/frame-detection-persistence` 418 réussis, 2 ignorés
+  (`python -m pytest tests -o addopts="" -q`, 10 décembre, 10:47) ; `ruff check` sans erreur. Le
+  seul écart `ruff format` du dépôt est dans `src/emberwatch/temporal_detection/data/figlib.py`
+  (fichier de Hadil, commit 0de7fd5), non modifié.
+- **Disque C: :** 3,2 Go libres à 10:52.
+
+### Commits de la nuit
+
+`feature/frame-detection-persistence` : 11a0759, 4b3f82b, 159eae9, 3d10bd5, 87a01c5, 2facd04,
+6a85428, e8ed9ca, 3b3b6c7, 61c9698, cf89c87, b4a7384, 89031a5, 309336c, 81d67d8, 7f6530a, 9ca1203,
+fc0328b, 2d4a718, de90204, 2bee4c1, c0fa192, b87b2ee, d03da17, af64052, 233c49c, 4961f0f, 878211d,
+052485b, fd07de9, 26080a1.
+
+`feature/m4-taxonomy` (en plus de la précédente) : 87cb244 (merge de `fix/alerts-models`, dont
+0bd13a9), 2cb4276, ecf26e9, cb8764b.
+
+### Ce qui t'attend (par ordre de priorité)
+
+1. **Envoyer à Hadil** les deux fichiers image seule et leurs SHA-256, les résultats avec son
+   protocole et l'exemple `curl` de `POST /alerts` (section « À envoyer à Hadil »). Lui demander
+   de confirmer le cas « nouvel essai après décision de l'opérateur » (200 avec l'alerte décidée)
+   et de t'envoyer `predictions_val.csv` et `predictions_test.csv` de M3 ; ensuite :
+   `python scripts/frame_detection/compare_m2_m3.py --m3 <predictions_test.csv> --m3-val <predictions_val.csv>`
+   (tâche 10c).
+2. **Valider la galerie** : 57 groupes dans `data/interim/frame_detection/gallery/validation.html`,
+   puis `python scripts/frame_detection/gallery_validation.py agreement --sample <fichier téléchargé>`.
+3. **Revoir les 348 tuiles** minées (`data/interim/frame_detection/hard_negatives/revue.html`),
+   puis décider : vrai fine-tuning du lot 2.8 (environ 32 min par époque, il faut de la place
+   disque pour les points de contrôle) ou limite écrite dans la fiche M4.
+4. **Accord d'Oumaima** sur `feature/m4-taxonomy` (contrat modifié : enum `reason_code`, `POST /alerts`,
+   version de l'API 1.1), puis ouvrir la PR (description prête dans `docs/pr_taxonomy.md`).
+5. **Merges en squash** de la PR #17 et de la future PR `feature/m4-taxonomy` : supprimer les
+   lignes `Co-Authored-By` du message proposé par GitHub (13 commits de #17, et 0bd13a9 dans
+   `feature/m4-taxonomy`).
+6. **PostGIS** : réparer Docker Desktop (redémarrage, ou « Troubleshoot > Reset ») et libérer le
+   port 5432 (arrêter le service `postgresql-x64-17` pendant le test), puis
+   `docker compose up -d db` et `python -m pytest tests/test_alerts_create_postgres.py` sur
+   `feature/m4-taxonomy`.
+7. **Compléter les [À COMPLÉTER]** du rapport, du guide et des slides après les points 2 et 3.
 
