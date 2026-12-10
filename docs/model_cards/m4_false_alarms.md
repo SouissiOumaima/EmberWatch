@@ -82,37 +82,57 @@ The -30 % target would be measured from such a reference, at equal recall. FIgLi
 the frames before ignition of fire sequences; they carry no false-alarm category, so these
 false alarms are not broken down by the taxonomy.
 
-## Sequence metrics with the M3 protocol (FIgLib test, 74 sequences)
+## Four detectors with the M3 protocol (FIgLib test, 74 sequences)
 
-To compare M2 with M3 on equal terms, the sequence metrics below come from member 1's own
-evaluation code (`src/emberwatch/temporal_detection/evaluate.py` on
-`origin/feature/temporal-detection-baseline`, read with `git show` and run unchanged; SHA-256 of
-the file `ace5d7af…53eb6`), applied to M2's I4 scores:
+The same protocol is applied to the four detectors, from their I4 files on val and test (5,786
+and 5,611 frames each, the same frames for all four). It is member 1's own evaluation code
+(`src/emberwatch/temporal_detection/evaluate.py` on `origin/feature/temporal-detection-m3`, read
+with `git show` and run unchanged; SHA-256 of the file `ace5d7af…53eb6`):
 
-- alert rule 2 of the last 3 scores >= threshold, run separately before and after ignition
-  (fresh start at ignition); an alert before ignition is a false alarm;
+- alert rule 2 of the last 3 scores >= threshold (`KOfNAlertRule`), run separately before and
+  after ignition (fresh start at ignition); an alert before ignition is a false alarm;
+- threshold chosen on val only, on member 1's grid (0.05 to 0.95 by 0.05, then 0.97, 0.98,
+  0.99), as the one with the best sequence F1 (ties: the highest), as in his `train_m3.py`;
 - sequence recall = share of sequences detected after ignition; sequence precision = detected
-  sequences / (detected sequences + sequences with a false alarm);
-- time to detection (TTD) = offset of the first alert after ignition, in minutes, over detected
-  sequences; false alarms per camera-day = alerts before ignition per day of observed
-  pre-ignition time;
-- threshold: chosen on val only (maximum sequence F1, ties to the highest threshold). His code
-  itself uses a fixed 0.5 (`configs/temporal_detection/default.yaml`), also reported.
+  sequences / (detected sequences + sequences with a false alarm); time to detection (TTD) =
+  minutes from the labelled ignition to the first alert after it, over detected sequences;
+  false alarms per camera-day = alerts before ignition / camera time observed before ignition;
+  frame AUC = his rank-based ROC AUC of the frame scores (independent of the threshold).
 
-| I4 scores | Threshold | Precision | Recall | F1 | Sequences with FA | FA / camera-day | Mean TTD | Median TTD |
-|---|---|---|---|---|---|---|---|---|
-| Single frame (`yolo-smoke-sahi-frame@0.1`) | 0.413 (val) | 0.851 | 0.851 | 0.851 | 11 | 7.2 | 9.56 min | 6.00 min |
-| Single frame | 0.5 (M3 default) | 0.879 | 0.784 | 0.829 | 8 | 5.5 | 10.39 min | 6.28 min |
-| 2 of 5 (`yolo-smoke-sahi-k2of5@0.1`), double persistence | 0.413 (val) | 0.851 | 0.851 | 0.851 | 11 | 7.8 | 9.53 min | 6.57 min |
-| 2 of 5, double persistence | 0.5 (M3 default) | 0.879 | 0.784 | 0.829 | 8 | 5.5 | 11.06 min | 7.29 min |
+**Check of the script:** it finds member 1's thresholds (0.70 for the baseline, 0.95 for M3)
+and all his "tuned" test metrics of `m3_t5_metrics.json` (sequence metrics and frame AUC)
+exactly. The input files match the SHA-256 he sent.
 
-Source: `data/processed/frame_detection/m3_protocol_report.json`, from
-`python scripts/frame_detection/m3_protocol_figlib.py`. The single-frame rows are the ones to
-compare with M3: the 2-of-5 file already carries a persistence, and M3's rule on top of it
-applies persistence twice. These figures are **not comparable** with the M2 baseline table
-(rule 2 of 5 without restart at ignition, threshold 0.1534 chosen by frame
-F1 on val): rule, threshold and criterion all differ, so 7.2 and 23.9 false alarms per
-camera-day are not two measures of the same thing.
+| Model (I4 `model_version`) | Threshold (val) | Detected seq. | Precision seq. | Recall seq. | F1 seq. | Seq. with FA | FA / camera-day | Mean TTD | Median TTD | Frame AUC |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Baseline ResNet-34 (`baseline-resnet34@0.1`, member 1) | 0.70 | 67 / 74 | 0.882 | 0.905 | 0.893 | 9 | 7.8 | 8.12 min | 5.00 min | 0.858 |
+| M3 (`m3-lstm-transformer-t5@0.1`, member 1) | 0.95 | 67 / 74 | 0.848 | 0.905 | 0.876 | 12 | 8.3 | 8.14 min | 5.00 min | 0.874 |
+| M2 single frame (`yolo-smoke-sahi-frame@0.1`) | 0.40 | 63 / 74 | 0.840 | 0.851 | 0.846 | 12 | 7.8 | 9.54 min | 6.00 min | 0.800 |
+| M2 2 of 5, double persistence (same scores + 2 of 5) | 0.40 | 63 / 74 | 0.840 | 0.851 | 0.846 | 12 | 8.3 | 9.48 min | 6.57 min | 0.815 |
+
+Source: `data/processed/frame_detection/m4_protocol_comparison.json`, from
+`python scripts/frame_detection/m4_protocol_compare.py --hadil-dir ../data/interim/hadil_m3
+--check-metrics ../data/interim/hadil_m3/m3_t5_metrics.json` (member 1's files are not in Git).
+
+Reading:
+- Under this protocol, member 1's ResNet-34 baseline has the best sequence F1 (0.893), then M3
+  (0.876), then M2 (0.846). The baseline and M3 detect 67 of the 74 test sequences, M2 63.
+- False alarms per camera-day are close: 7.8 (baseline, M2 single frame) and 8.3 (M3, M2 2 of 5).
+  M2 alerts later: mean TTD 9.54 min against 8.12 to 8.14 min.
+- M2 has the lowest frame AUC (0.800). Its score is the confidence of its best box, and 22.8 %
+  of the test frames have no box at confidence >= 0.05, so a score of exactly 0 (none for the
+  two ResNet-34 models); the AUC treats all of them as ties.
+- The 2-of-5 row applies the 2-of-3 rule on scores that already carry a persistence (double
+  persistence): comparison only, the single-frame row is the fair one.
+- 74 test sequences: one sequence is 1.4 points of recall, and the gaps above are 4 sequences
+  (detection) and 3 sequences (false alarms). No significance test was run.
+- An earlier run (`m3_protocol_figlib.py`, 10 December) searched the threshold among the
+  observed scores instead of member 1's grid: threshold 0.413, F1 0.851, 7.2 false alarms per
+  camera-day for M2 single frame. Member 1's grid is part of his protocol, so the table above
+  replaces it.
+- Not comparable with the M2 baseline table (rule 2 of 5 without restart at ignition, threshold
+  0.1534 chosen by frame F1 on val, 23.9 false alarms per camera-day): rule, threshold and
+  criterion all differ.
 
 ## Analysis curves (FIgLib test)
 

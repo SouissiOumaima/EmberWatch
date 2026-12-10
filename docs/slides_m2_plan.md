@@ -17,10 +17,19 @@ des captures d'écran (`data/interim/screenshots/`, hors Git).
 | 9 | Négatifs difficiles et objectif −30 % | Le minage sur train est fait sans fuite (val choisit le seuil, test évalue) ; la revue humaine des tuiles précède le réentraînement. Objectif : 16,7 fausses alarmes par caméra-jour ou moins, à rappel égal. | 348 tuiles minées (147 groupes, 67 caméras) sur 114 séquences train, page de revue ; résultat du réentraînement **[À COMPLÉTER : fait ou présenté comme limite]** | `docs/model_cards/m4_false_alarms.md`, `data/interim/frame_detection/hard_negatives/revue_tuiles.csv` |
 | 10 | La plateforme de l'opérateur | L'alerte arrive en direct avec ses preuves et l'incertitude de position, le rejet exige un motif M4, et la connexion se rétablit seule ; le tout est testé dans un vrai navigateur. | Captures `09` (alerte de la démo reçue en direct), `04` (motif de rejet), `06` puis `07` (reconnexion) ; démo en direct possible (`docs/demo.md`) ; 5 tests Playwright, 20 tests Vitest | `frontend/e2e/`, `docs/demo.md`, `data/interim/screenshots/` |
 
+## Slide de secours
+
+| # | Titre | Message clé | À montrer | Source |
+|---|---|---|---|---|
+| S1 (secours) | M2 face aux modèles du membre 1 (même protocole) | Avec le protocole exact du membre 1 (2 sur 3 relancée à l'ignition, seuil choisi sur val), sa référence ResNet-34 a le meilleur F1 de séquence (0,893), M3 0,876, M2 0,846 ; fausses alarmes comparables (7,8 à 8,3 par caméra-jour), M2 alerte environ 1,4 min plus tard. Script validé : il retrouve ses seuils et ses chiffres. | Tableau des 4 détecteurs (seuil, séquences détectées, F1, fausses alarmes / caméra-jour, temps moyen, AUC image) | `data/processed/frame_detection/m4_protocol_comparison.json` |
+
 ## Conseils de présentation
 
 - Slides 5 et 6 ensemble : montrer le gain, puis dire tout de suite ce qui le limite.
 - Ne jamais présenter le 0,837 de D-Fire comme une mesure sur de nouvelles caméras (slide 3) :
   ce sont les mêmes caméras, avec des quasi-doublons.
+- Sortir la slide S1 si le jury demande comment M2 se place face à M3 : dire d'abord que le
+  protocole est celui du membre 1 et que le script retrouve ses chiffres, puis que M2 est
+  derrière, de quelques séquences sur 74.
 - Garder une slide de secours avec le tableau de la galerie et les questions ouvertes à l'équipe
   (`docs/messages_equipe.md`).
