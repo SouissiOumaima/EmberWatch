@@ -1,0 +1,121 @@
+"""Streaming detector and the replay worker end to end, on tiny fake models (needs torch, timm)."""
+
+import json
+from datetime import UTC, datetime, timedelta
+
+import jsonschema
+import numpy as np
+import pandas as pd
+import pytest
+
+torch = pytest.importorskip("torch")
+pytest.importorskip("timm")
+
+from backend.app.workers import inference_worker  # noqa: E402
+from emberwatch.temporal_detection.models.baseline import TileClassifier  # noqa: E402
+from emberwatch.temporal_detection.models.st_model import build_st_model  # noqa: E402
+from emberwatch.temporal_detection.online import StreamingDetector  # noqa: E402
+
+T0 = datetime(2019, 6, 10, 19, 0, tzinfo=UTC)
+
+
+@pytest.fixture
+def checkpoints(tmp_path):
+    torch.manual_seed(0)
+    encoder = TileClassifier("resnet18", pretrained=False)
+    enc = tmp_path / "baseline.pt"
+    torch.save(
+        {
+            "state_dict": encoder.state_dict(),
+            "settings": {"backbone": "resnet18", "pooling": "max", "tile_size": 32, "overlap": 0},
+        },
+        enc,
+    )
+    settings = {
+        "n_frames": 3,
+        "temporal": "lstm",
+        "spatial": "transformer",
+        "hidden": 16,
+        "layers": 1,
+        "embedding_size": 512,
+        "n_tiles": 6,
+    }
+    head = build_st_model(embedding_size=512, n_tiles=6, hidden=16, layers=1)
+    m3 = tmp_path / "m3.pt"
+    torch.save({"state_dict": head.state_dict(), "settings": settings}, m3)
+    return enc, m3
+
+
+def _frame(seed=0):
+    return np.random.default_rng(seed).integers(0, 255, (64, 96, 3), dtype=np.uint8)
+
+
+def test_m3_stream_and_rule(checkpoints):
+    enc, m3 = checkpoints
+    detector = StreamingDetector(enc, m3, threshold=0.0, device="cpu")  # every frame positive
+    assert detector.n_frames == 3 and detector.model_version == "m3-lstm-transformer-t3@0.1"
+    results = [detector.update("cam", _frame(i), T0 + timedelta(minutes=i)) for i in range(4)]
+    assert [r.alert for r in results] == [False, True, False, False]  # 2 of 3, then latched
+    assert [r.stack_size for r in results] == [1, 2, 3, 3]
+    assert all(0 <= r.score <= 1 and r.tile_scores.shape == (6,) for r in results)
+    assert len(detector.corners) == 6 and all(r.latency_ms > 0 for r in results)
+
+
+def test_cameras_are_independent_and_never_alert_above_one(checkpoints):
+    enc, m3 = checkpoints
+    detector = StreamingDetector(enc, m3, threshold=1.0, device="cpu")
+    for i in range(3):
+        assert not detector.update("a", _frame(i), T0 + timedelta(minutes=i)).alert
+    assert detector.update("b", _frame(9), T0).stack_size == 1
+
+
+def test_baseline_mode_matches_the_encoder(checkpoints):
+    enc, _ = checkpoints
+    detector = StreamingDetector(enc, None, device="cpu")
+    assert detector.n_frames == 1 and detector.model_version == "baseline-resnet18@0.1"
+    frame = _frame(3)
+    result = detector.update("cam", frame, T0)
+    tiles = np.stack([frame[r : r + 32, c : c + 32] for r in (0, 32) for c in (0, 32, 64)])
+    with torch.no_grad():
+        _, logit = detector.encoder(torch.from_numpy(tiles[None]))
+    assert result.score == pytest.approx(float(torch.sigmoid(logit[0])), abs=1e-5)
+
+
+def test_worker_replays_and_writes_valid_alerts(checkpoints, tmp_path):
+    enc, m3 = checkpoints
+    root = tmp_path / "figlib"
+    sequences = {"20190610_FIRE_bh-w-mobo-c": "test", "20200101_FIRE_rm-n-mobo-c": "test"}
+    for sequence_id in sequences:
+        folder = root / sequence_id
+        folder.mkdir(parents=True)
+        for offset in range(-120, 181, 60):
+            (folder / f"{1_600_000_000 + offset}_{offset:+06d}.jpg").write_bytes(b"")
+    splits = tmp_path / "splits.csv"
+    pd.DataFrame(
+        [(s, s.rsplit("_", 1)[0], s.rsplit("_", 1)[1], v) for s, v in sequences.items()],
+        columns=["sequence_id", "fire_id", "camera_id", "split"],
+    ).to_csv(splits, index=False)
+    frames = inference_worker.frame_table([root], splits=splits)
+    detector = StreamingDetector(enc, m3, threshold=0.0, device="cpu")
+    alerts = tmp_path / "alerts.jsonl"
+    report = inference_worker.run(
+        detector,
+        frames,
+        inference_worker.AlertPublisher(dry_run=alerts),
+        inference_worker.load_cameras(),
+        speed=0,
+        loader=lambda path: _frame(1),
+        frames_root=root,
+    )
+    assert report["frames"] == 12 and report["latency_ms"]["p95"] > 0
+    lines = [json.loads(line) for line in alerts.read_text().splitlines()]
+    assert len(lines) == 2  # one alert per camera (rule latched afterwards)
+    schema = json.loads(open("contracts/alert.schema.json", encoding="utf-8").read())
+    for alert in lines:
+        jsonschema.validate(alert, schema)
+        assert (
+            alert["location"]["method"] == "CAMERA_POSITION" and len(alert["evidence_frames"]) == 2
+        )
+        assert alert["evidence_frames"][-1].startswith(alert["sequence_id"] + "/")
+    entry = report["sequences"]["20190610_FIRE_bh-w-mobo-c"]
+    assert entry["false_alarms"] == 1 and entry["time_to_detection_min"] is None

@@ -30,6 +30,27 @@ services:
       db:
         condition: service_healthy
 
+  worker:
+    # Only with the demo profile: docker compose --profile demo up
+    profiles: ["demo"]
+    build:
+      context: .
+      dockerfile: docker/worker.Dockerfile
+    command: >-
+      --frames-root /app/data/interim/figlib_1040x1856
+      --encoder /app/models/baseline_best.pt
+      --m3 /app/models/m3_t5_best.pt
+      --metrics /app/models/m3_t5_metrics.json
+      --cameras ${WORKER_CAMERAS:-3}
+      --speed ${WORKER_SPEED:-20}
+      --api-url http://backend:8000
+      --report /app/data/replay_report.json
+    volumes:
+      - ./data:/app/data
+      - ./models:/app/models
+    depends_on:
+      - backend
+
   frontend:
     build:
       context: .
