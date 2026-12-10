@@ -175,7 +175,8 @@ def sequence_metrics(frames: pd.DataFrame, k: int, n: int, threshold: float) -> 
     - false alarms per camera-day divide the alerts by the camera time observed before
       ignition (span of the negative frames plus one median interval per sequence);
     - a sequence is detected when the rule raises an alert from ignition on; the delay is the
-      offset of that frame, in minutes after the first visible smoke.
+      offset of that frame, in minutes after the labelled ignition (offset 0), which can
+      come before the first visible smoke.
     """
     rows, seconds = [], 0.0
     for _, seq in frames.sort_values(["sequence_id", "timestamp"]).groupby("sequence_id"):
