@@ -1,0 +1,122 @@
+# Démo de soutenance : de l'image FIgLib à l'alerte dans le tableau de bord
+
+La démo rejoue des séquences FIgLib **test** image par image. Chaque image passe dans YOLO + SAHI,
+puis dans la règle de persistance figée sur val (2 sur les 5 dernières images, score ≥ 0,1534).
+Au déclenchement, l'alerte (contrat I3) est enregistrée par le backend en mode mémoire et poussée
+au tableau de bord par WebSocket : elle apparaît sans recharger la page, avec ses 4 images de
+preuve et la position renvoyée par `locate()` d'Oumaima (encore un bouchon : position de la
+caméra, ± 10 km).
+
+Le script est [scripts/frame_detection/demo_replay.py](../scripts/frame_detection/demo_replay.py).
+Il lance dans un seul processus l'API (port 8000, mode mémoire, sans l'alerte d'exemple) et un
+petit serveur des images FIgLib (port 8001), qui sert les images de preuve.
+
+## Prérequis (à vérifier la veille)
+
+| Élément | Emplacement | Vérification |
+|---|---|---|
+| Les 3 séquences de la démo | `data/interim/figlib_1040x1856/<séquence>/` | `ls data/interim/figlib_1040x1856 \| grep -E "syp-w\|HendersonFire\|20180728_FIRE_rm-w"` |
+| Poids M2 | `runs/frame_detection/yolov8s_smoke-2/weights/best.pt` | fichier présent |
+| Règle figée sur val | `data/processed/frame_detection/persistence_selection.json` | `k = 2`, `n = 5`, `threshold = 0.1534` |
+| Cache des détections (secours sans GPU) | `data/interim/frame_detection/figlib_detections_test.csv` | fichier présent |
+| Dépendances du frontend | `frontend/node_modules` | `cd frontend; npm install` une fois |
+| Connexion Internet | | les fonds de carte viennent d'OpenStreetMap |
+
+## Séquences choisies
+
+Choisies dans le cache des détections de FIgLib test : la règle 2 sur 5 se déclenche après
+l'ignition, sans aucune fausse alerte avant, et la fumée est nette (score maximal après
+l'ignition ≥ 0,77).
+
+| Séquence | Caméra | Délai ignition → alerte | Score de l'image qui déclenche |
+|---|---|---|---|
+| `20180718_FIRE_syp-w-mobo-c` | syp-w-mobo-c | 1,0 min | 0,417 |
+| `20261015_HendersonFire_buff-s-mobo-c` | buff-s-mobo-c | 2,0 min | 0,585 |
+| `20180728_FIRE_rm-w-mobo-c` | rm-w-mobo-c | 3,0 min | 0,646 |
+
+Source : exécution réelle avec YOLO + SAHI sur GPU (RTX 3050), journal
+`data/interim/frame_detection/demo_live_run.json` (hors Git), reproductible avec :
+
+```
+python scripts/frame_detection/demo_replay.py --exit-when-done --log data/interim/frame_detection/demo_live_run.json
+```
+
+Le mode `--cached` donne les mêmes délais (1, 2 et 3 min). Temps moyen par image en direct :
+0,76 à 0,78 s (lecture de l'image + SAHI), donc le rythme d'une image par seconde tient.
+
+Le délai est compté depuis l'ignition **étiquetée** dans FIgLib. La fumée n'est pas toujours
+visible dès cet instant ; ces trois séquences sont des cas favorables, choisis pour la démo, et
+ne remplacent pas les métriques sur tout le split test (délai médian, fausses alertes par
+caméra-jour : voir la fiche M2).
+
+## Déroulé (environ 2 minutes)
+
+**Terminal 1 : le tableau de bord** (PowerShell, depuis la racine du dépôt)
+
+```powershell
+cd frontend
+$env:VITE_USE_MOCKS="false"
+$env:VITE_API_URL="http://127.0.0.1:8000"
+$env:VITE_EVIDENCE_BASE_URL="http://127.0.0.1:8001"
+npm run dev
+```
+
+**Terminal 2 : le rejeu** (PowerShell, depuis la racine du dépôt)
+
+```powershell
+python scripts/frame_detection/demo_replay.py --wait
+```
+
+1. Attendre « Press Enter to start the replay. » dans le terminal 2 (chargement du modèle :
+   quelques secondes).
+2. Ouvrir http://localhost:5173 : l'indicateur affiche **Live** et la liste des alertes est vide.
+3. Appuyer sur Entrée dans le terminal 2. Chaque séquence démarre 10 minutes avant l'ignition, à
+   une image par seconde (une minute de caméra par seconde). Le terminal affiche, pour chaque
+   image, son heure par rapport à l'ignition, son score et le nombre d'images positives sur les
+   5 dernières.
+4. Au déclenchement (« ALERT »), l'alerte apparaît dans le tableau de bord : caméra, confiance,
+   4 images de preuve (les plus anciennes d'abord), cercle d'incertitude sur la carte.
+5. Après 3 images de plus, la séquence suivante démarre (pause de 5 s). Durée par séquence :
+   15 à 17 s.
+6. À la fin, les serveurs restent ouverts : montrer la confirmation d'une alerte, puis le rejet
+   d'une autre, qui exige un motif de la taxonomie M4. Arrêter avec Ctrl+C.
+
+Durée mesurée du rejeu complet des 3 séquences, chargement du modèle compris : 1 min 43 s.
+
+## Options utiles
+
+| Option | Effet |
+|---|---|
+| `--cached` | Pas de GPU : les détections viennent du cache de `predict_figlib.py` (mêmes boîtes, mêmes scores). Solution de secours si le GPU manque. |
+| `--sequence <id> [...]` | Rejoue d'autres séquences de FIgLib test (les autres splits sont refusés, sauf avec `--allow-non-test`). |
+| `--fps 2` | Rejeu deux fois plus rapide. |
+| `--start-offset -300` | Commence 5 minutes avant l'ignition au lieu de 10. |
+| `--after-alert -1` | Rejoue chaque séquence jusqu'au bout. |
+| `--keep-example` | Garde l'alerte d'exemple de `contracts/examples/alert.json`. |
+
+## Vérification automatique
+
+Le test Playwright [frontend/e2e/demo.spec.js](../frontend/e2e/demo.spec.js) lance le rejeu en
+mode `--cached`, ouvre le tableau de bord, attend l'état **Live**, puis démarre le rejeu : l'alerte
+ne peut donc arriver que par WebSocket. Il vérifie la carte de l'alerte (caméra, statut, 4 images
+de preuve chargées, position grossière) et le délai de 1,0 min.
+
+```
+cd frontend
+npx playwright test e2e/demo.spec.js
+```
+
+Captures (hors Git) dans `data/interim/screenshots/` : `08_demo_avant_alerte.png`,
+`09_demo_alerte_recue.png` et `10_demo_carte_alerte.png`.
+
+## En cas de problème
+
+- **« address already in use »** : un autre backend tourne sur le port 8000. L'arrêter, ou
+  lancer avec `--port 8010 --evidence-port 8011` et adapter `VITE_API_URL` et
+  `VITE_EVIDENCE_BASE_URL`.
+- **L'indicateur reste sur « Reconnecting »** : le script n'est pas lancé, ou le frontend vise un
+  autre port que celui de l'API (vérifier `VITE_API_URL`).
+- **Images de preuve affichées comme simples noms** : `VITE_EVIDENCE_BASE_URL` n'était pas
+  défini au lancement de `npm run dev` (les variables `VITE_` sont lues au démarrage).
+- **Carte grise** : pas de connexion Internet (fonds OpenStreetMap). Le reste de la démo marche.
+- **Pas de GPU, ou GPU occupé** : ajouter `--cached`.
