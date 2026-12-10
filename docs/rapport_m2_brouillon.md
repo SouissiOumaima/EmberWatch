@@ -195,29 +195,41 @@ Un rappel de 0,90 n'est pas atteignable sur la validation, faute de boîtes sous
 minimale de 0,05. Le test est plus favorable que la validation au même seuil
 [docs/model_cards/m4_false_alarms.md, data/processed/frame_detection/figlib_analysis.json].
 
-### 3.3 ter Évaluation selon le protocole du membre 1
+### 3.3 ter Comparaison des quatre détecteurs selon le protocole du membre 1
 
-Pour comparer M2 et M3 à protocole identique, les métriques de séquence de M2 ont aussi été
-calculées avec le code d'évaluation du membre 1, exécuté sans modification
-[data/processed/frame_detection/m3_protocol_report.json]. Ce protocole applique aux scores I4
-une règle 2 sur 3, relancée à l'ignition. Une alerte avant l'ignition compte comme fausse alarme.
-Le rappel de séquence est la part des séquences détectées après l'ignition, et la précision de
-séquence rapporte les séquences détectées à la somme des séquences détectées et des séquences
-avec fausse alarme. Le temps de détection est mesuré sur les séquences détectées. Le seuil a été
-choisi sur la validation seule (F1 de séquence maximal) ; le seuil fixe du code du membre 1
-(0,5) est aussi rapporté.
+Pour comparer M2 aux modèles du membre 1 à protocole identique, les quatre détecteurs ont été
+évalués avec le code d'évaluation du membre 1, exécuté sans modification, à partir de leurs
+fichiers I4 de validation et de test, qui couvrent exactement les mêmes images
+[data/processed/frame_detection/m4_protocol_comparison.json]. Le protocole applique une règle
+2 sur 3, relancée à l'ignition ; une alerte avant l'ignition compte comme fausse alarme. Le seuil
+est choisi sur la validation seule, sur la grille du membre 1 (de 0,05 à 0,95 par pas de 0,05,
+puis 0,97, 0,98 et 0,99), comme celui qui maximise le F1 de séquence (en cas d'égalité, le plus
+haut). Le rappel de séquence est la part des séquences détectées après l'ignition ; la précision
+de séquence rapporte les séquences détectées à la somme des séquences détectées et des séquences
+avec fausse alarme ; le temps de détection est mesuré sur les séquences détectées ; les fausses
+alarmes par caméra-jour rapportent les alertes antérieures à l'ignition à la durée observée
+avant l'ignition. Le script retrouve exactement les seuils du membre 1 (0,70 et 0,95) et
+l'ensemble de ses métriques de test, ce qui le valide.
 
-| Scores I4 | Seuil | Précision | Rappel | F1 | Fausses alarmes / caméra-jour | Temps moyen | Temps médian |
-|---|---|---|---|---|---|---|---|
-| Image seule | 0,413 (validation) | 0,851 | 0,851 | 0,851 | 7,2 | 9,56 min | 6,00 min |
-| Image seule | 0,5 (fixe) | 0,879 | 0,784 | 0,829 | 5,5 | 10,39 min | 6,28 min |
+| Modèle | Seuil (val.) | Séquences détectées | Précision | Rappel | F1 | Fausses alarmes / caméra-jour | Temps moyen | Temps médian | AUC image |
+|---|---|---|---|---|---|---|---|---|---|
+| Référence ResNet-34 (membre 1) | 0,70 | 67 / 74 | 0,882 | 0,905 | 0,893 | 7,8 | 8,12 min | 5,00 min | 0,858 |
+| M3 (membre 1) | 0,95 | 67 / 74 | 0,848 | 0,905 | 0,876 | 8,3 | 8,14 min | 5,00 min | 0,874 |
+| M2, image seule | 0,40 | 63 / 74 | 0,840 | 0,851 | 0,846 | 7,8 | 9,54 min | 6,00 min | 0,800 |
+| M2, 2 sur 5 (double persistance) | 0,40 | 63 / 74 | 0,840 | 0,851 | 0,846 | 8,3 | 9,48 min | 6,57 min | 0,815 |
 
-Ces valeurs ne se comparent pas à celles du tableau de référence de M2 (règle 2 sur 5 sans
-relance à l'ignition, seuil choisi par F1 image par image) : la règle, le seuil et le critère
-diffèrent. Elles serviront à la comparaison avec M3 dès que ses prédictions sur le même test
-seront disponibles. Appliquer la règle de M3 au fichier I4 de référence (déjà persistant, 2 sur
-5) reviendrait à une double persistance ; les scores image seule ont donc été exportés à part,
-pour la validation et le test [docs/journal_nuit.md].
+Selon ce protocole, la référence ResNet-34 du membre 1 obtient le meilleur F1 de séquence, devant
+M3 puis M2 ; M2 détecte quatre séquences de moins et alerte en moyenne environ 1,4 minute plus
+tard, pour un nombre de fausses alarmes par caméra-jour comparable. Son AUC image plus faible
+s'explique en partie par la forme de son score : 22,8 % des images de test n'ont aucune boîte de
+confiance supérieure ou égale à 0,05 et reçoivent un score nul, traité comme une égalité
+[docs/model_cards/m4_false_alarms.md]. Avec 74 séquences, une séquence représente 1,4 point de
+rappel et aucun test de significativité n'a été mené. La ligne « 2 sur 5 » applique la règle du
+membre 1 à des scores déjà persistants (double persistance) et n'est donnée qu'à titre indicatif.
+Ces valeurs ne se comparent pas au tableau de référence de M2 (règle 2 sur 5 sans relance,
+seuil choisi par F1 image par image). Une première évaluation, qui cherchait le seuil parmi les
+scores observés plutôt que sur la grille du membre 1, donnait pour M2 image seule un seuil de
+0,413 et un F1 de 0,851 ; elle est remplacée par le tableau ci-dessus.
 
 ### 3.4 Galerie des erreurs et protocole de validation
 
@@ -270,8 +282,10 @@ rappel égal.]**
 ### 3.6 Limites
 
 - La réduction de 30 % n'a pas été mesurée à ce jour.
-- La comparaison avec M3 attend les prédictions du membre 1 sur FIgLib test ; M2 est déjà évalué
-  avec son protocole (section 3.3 ter). **[À COMPLÉTER : comparaison à la réception.]**
+- Selon le protocole du membre 1, M2 est derrière sa référence ResNet-34 et M3 (F1 de séquence
+  0,846 contre 0,893 et 0,876, quatre séquences détectées de moins), pour un nombre de fausses
+  alarmes par caméra-jour comparable (section 3.3 ter). Sur 74 séquences, ces écarts restent
+  de quelques séquences, sans test de significativité.
 - Les catégories de la galerie sont des propositions automatiques tant que la validation n'est
   pas faite ; la taxonomie n'a pas de catégorie pour les plans d'eau, les structures ou le
   terrain, classés en `other`.
@@ -384,10 +398,10 @@ L'état des branches de l'équipe a été relevé en lecture seule le 10 décemb
 - **Caméras (I5).** Le fichier existe et est servi par l'API.
 - **Prévisions (I6).** Le format JSON est défini, mais pas le contenu du GeoTIFF ; aucun fichier
   réel n'est encore disponible.
-- **Prédictions M3 (I4).** Le code qui les produit existe sur la branche du membre 1, mais aucun
-  fichier n'a été transmis ; le script de comparaison M2 / M3 est prêt et testé sur des données
-  synthétiques [scripts/frame_detection/compare_m2_m3.py]. **[À COMPLÉTER : comparaison à la
-  réception des prédictions.]**
+- **Prédictions M3 (I4).** Le membre 1 a transmis le 10 décembre ses prédictions de validation
+  et de test (référence ResNet-34 et M3, SHA-256 vérifiées, toutes les images couvertes) ; la
+  comparaison des quatre détecteurs avec son protocole figure en section 3.3 ter
+  [data/processed/frame_detection/m4_protocol_comparison.json].
 
 ## 7. Limites générales et perspectives
 
@@ -414,7 +428,7 @@ L'état des branches de l'équipe a été relevé en lecture seule le 10 décemb
 | Courbes d'analyse (M4) | `python scripts/frame_detection/analysis_figlib.py` |
 | Comparaison M2 / M3 | `python scripts/frame_detection/compare_m2_m3.py --m3 <predictions_test.csv> --m3-val <predictions_val.csv>` |
 | Scores image seule au format I4 | `python scripts/frame_detection/export_frame_i4.py` |
-| M2 avec le protocole du membre 1 | `python scripts/frame_detection/m3_protocol_figlib.py` |
+| Comparaison des quatre détecteurs (protocole du membre 1) | `python scripts/frame_detection/m4_protocol_compare.py --hadil-dir ../data/interim/hadil_m3 --check-metrics ../data/interim/hadil_m3/m3_t5_metrics.json` |
 | Démonstration | `python scripts/frame_detection/demo_replay.py --wait` (voir `docs/demo.md`) |
 | Jeu de réentraînement (lot 2.8) | `python scripts/frame_detection/build_hn_dataset.py` (après la revue des tuiles) |
 | Comparaison à rappel égal (lot 2.8) | `python scripts/frame_detection/eval_hn_figlib.py --candidate <caches du modèle>` |

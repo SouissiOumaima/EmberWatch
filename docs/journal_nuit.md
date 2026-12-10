@@ -19,23 +19,32 @@ test (mêmes poids, même réglage SAHI que `frame_predictions.csv`).
 Le fichier précédent, `frame_predictions.csv` (`yolo-smoke-sahi-k2of5@0.1`), contient déjà la
 persistance 2 sur 5 : il ne faut pas lui appliquer la règle d'alerte de M3 (double persistance).
 
-### Résultats de M2 avec ton protocole (FIgLib test, 74 séquences)
+### Résultats de M2 avec ton protocole (FIgLib test, 74 séquences) — mis à jour le 10 décembre
 
-Calculés avec ton `evaluate.py` (branche `feature/temporal-detection-baseline`, lu par
-`git show` et exécuté sans modification) : règle 2 sur 3, relancée à l'ignition. Ton code fixe
-le seuil à 0,5 ; j'ai aussi choisi un seuil sur val seulement, celui qui maximise le F1 séquence
-(en cas d'égalité, le plus haut). Commande : `python scripts/frame_detection/m3_protocol_figlib.py`,
-résultats dans `data/processed/frame_detection/m3_protocol_report.json`.
+Calculés avec ton `evaluate.py` (branche `feature/temporal-detection-m3`, lu par `git show` et
+exécuté sans modification) : règle 2 sur 3 (`KOfNAlertRule`) relancée à l'ignition ; seuil choisi
+sur val sur ta grille (0,05 à 0,95 par 0,05, puis 0,97, 0,98, 0,99), F1 séquence maximal, le
+plus haut en cas d'égalité ; fausses alertes par caméra-jour = alertes avant l'ignition / durée
+observée avant l'ignition. Les 4 modèles sont évalués de la même façon, sur les mêmes 5 611
+images de test (5 786 en val).
 
-| Scores I4 | Seuil | Précision séq. | Rappel séq. | F1 séq. | Séquences avec FA | FA / caméra-jour | TTD moyen | TTD médian |
-|---|---|---|---|---|---|---|---|---|
-| Image seule | 0,413 (val) | 0,851 | 0,851 | 0,851 | 11 | 7,2 | 9,56 min | 6,00 min |
-| Image seule | 0,5 (ton défaut) | 0,879 | 0,784 | 0,829 | 8 | 5,5 | 10,39 min | 6,28 min |
-| 2 sur 5 (double persistance) | 0,413 (val) | 0,851 | 0,851 | 0,851 | 11 | 7,8 | 9,53 min | 6,57 min |
-| 2 sur 5 (double persistance) | 0,5 (ton défaut) | 0,879 | 0,784 | 0,829 | 8 | 5,5 | 11,06 min | 7,29 min |
+**Vérification :** le script retrouve exactement tes seuils (0,70 pour la baseline, 0,95 pour M3)
+et tous tes chiffres « tuned » de test de `m3_t5_metrics.json` (métriques de séquence et AUC
+image). Tes 4 fichiers ont bien les SHA-256 que tu as données, et couvrent toutes les images.
 
-À lui demander : quel critère utilises-tu pour choisir le seuil sur val (F1 séquence, rappel
-sous plafond de FA, autre) ? Ton code actuel garde 0,5.
+Commande : `python scripts/frame_detection/m4_protocol_compare.py --hadil-dir ../data/interim/hadil_m3 --check-metrics ../data/interim/hadil_m3/m3_t5_metrics.json`,
+résultats dans `data/processed/frame_detection/m4_protocol_comparison.{json,md}`.
+
+| Modèle | Seuil (val) | Séquences détectées | Précision séq. | Rappel séq. | F1 séq. | Séquences avec FA | FA / caméra-jour | TTD moyen | TTD médian | AUC image |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Ta baseline ResNet-34 | 0,70 | 67 / 74 | 0,882 | 0,905 | 0,893 | 9 | 7,8 | 8,12 min | 5,00 min | 0,858 |
+| Ton M3 | 0,95 | 67 / 74 | 0,848 | 0,905 | 0,876 | 12 | 8,3 | 8,14 min | 5,00 min | 0,874 |
+| **M2 image seule** (`yolo-smoke-sahi-frame@0.1`) | 0,40 | 63 / 74 | 0,840 | 0,851 | 0,846 | 12 | 7,8 | 9,54 min | 6,00 min | 0,800 |
+| M2 2 sur 5 (double persistance, indicatif) | 0,40 | 63 / 74 | 0,840 | 0,851 | 0,846 | 12 | 8,3 | 9,48 min | 6,57 min | 0,815 |
+
+La ligne à comparer avec tes modèles est « M2 image seule ». Le tableau précédent de cette
+section (seuil 0,413, cherché parmi les scores observés et non sur ta grille, F1 0,851, 7,2 FA
+par caméra-jour) est remplacé par celui-ci.
 
 ### Route `POST /alerts` (branche `feature/m4-taxonomy`)
 
@@ -96,7 +105,7 @@ curl -X POST http://localhost:8000/alerts -H "Content-Type: application/json" --
 | 9. Plan des slides | Fait | b4a7384 | `docs/slides_m2_plan.md`, 10 slides. |
 | 10a. Création d'alertes par le worker | Fait | 6a85428, ecf26e9 | `publish_alert` (appel direct) et test simulant le worker ; puis `POST /alerts` sur `feature/m4-taxonomy` (spécification validée avec Hadil : le worker tourne dans un processus séparé). |
 | 10b. Affichage de locate() | Fait | 2facd04 | Test Playwright avec la sortie réelle du bouchon pour lo-s-mobo-c : ± 20 km, position grossière. |
-| 10c. Comparaison M2 / M3 | Partiel (attend Hadil) | e8ed9ca, 3b3b6c7 | Script `compare_m2_m3.py` testé sur données synthétiques. 10 décembre, 10:55 : nouvelle branche de Hadil `feature/temporal-detection-m3` (416a6d2, 08:46) ; `train_m3.py` écrit `predictions_test.csv` au format I4, mais le fichier n'est pas dans Git (il sort de son run Kaggle). `evaluate.py` est inchangé, donc les résultats du protocole B restent valables. |
+| 10c. Comparaison M2 / M3 | Fait (10 décembre) | ac6aecc | Fichiers de Hadil reçus ; comparaison des 4 détecteurs avec son protocole exact, voir « Fichiers de Hadil (10 décembre, après-midi) ». |
 | 10d. Messages équipe | Fait | 61c9698 | `docs/messages_equipe.md`, 9 points avec message prêt à envoyer. |
 | 11. Guide A à Z | Fait | 89031a5 | `docs/guide_wiem_A_a_Z.md`. |
 | 12. Courbes d'analyse M4 | Fait | 309336c, 7f6530a | 5 figures dans `docs/figures/`, `scripts/frame_detection/analysis_figlib.py`, résultats dans `data/processed/frame_detection/figlib_analysis.md`. |
@@ -109,6 +118,16 @@ curl -X POST http://localhost:8000/alerts -H "Content-Type: application/json" --
 | A. Fichiers image seule pour Hadil | Fait | af64052 | Voir « À envoyer à Hadil ». |
 | B. Protocole exact de Hadil | Fait | 233c49c | `scripts/frame_detection/m3_protocol_figlib.py` ; résultats dans « À envoyer à Hadil », la fiche M4 et la fiche M2. |
 | C. Branche feature/m4-taxonomy | Fait (sans PR) | 87cb244, 2cb4276, ecf26e9, cb8764b | Taxonomie M4 dans `openapi.yaml`, `ReasonCode`, frontend ; `POST /alerts` ; `docs/pr_taxonomy.md`. Poussée, pas de PR. |
+
+## Fichiers de Hadil (10 décembre, après-midi)
+
+| Tâche | État | Commits | Détail |
+|---|---|---|---|
+| 1. Vérification des fichiers | Fait | | Dans `../data/interim/hadil_m3/` (dossier `project_vision_github/data/interim/hadil_m3/`, au-dessus du dépôt, hors Git ; lus sur place, non déplacés). Les 4 SHA-256 correspondent. 5 611 lignes en test et 5 786 en val pour chaque fichier, mêmes images (`sequence_id`, `offset_s`) que mes fichiers I4 : aucune image manquante. SHA-256 de `m3_t5_metrics.json` : `1eedb395a38146ed37c50eddb71d2cbe3dcee7cc5b78b48d0ff3a7147829cfc7`. |
+| 2. Comparaison des 4 détecteurs | Fait | ac6aecc, (docs) | `scripts/frame_detection/m4_protocol_compare.py` + 3 tests. Retrouve exactement ses seuils (0,70, 0,95) et ses chiffres de test « tuned ». Les scores 2 sur 5 reconstruits depuis les scores image seule sont identiques à `frame_predictions.csv` (écart maximal 0). Tableau ajouté aux fiches M4 et M2, au rapport de métriques (`data/processed/frame_detection/figlib_persistence_report.md`, hors Git), au brouillon du rapport (3.3 ter), au guide et en slide de secours S1 (pour rester à 10 slides). |
+| 3. Section « À envoyer à Hadil » | Fait | (docs) | Tableau des 4 modèles avec son protocole. |
+| 4. Relecture de la PR #20 | À faire | | |
+| 5. Branche fix/m2-review-nits | À faire | | |
 
 ## Décisions
 

@@ -295,11 +295,21 @@ python scripts/frame_detection/persistence_figlib.py
 - Pour le protocole de Hadil, les scores **image seule** (sans persistance) sont exportés à part
   pour val et test (`yolo-smoke-sahi-frame@0.1`) : appliquer sa règle 2 sur 3 au fichier 2 sur 5
   ferait une double persistance [docs/journal_nuit.md].
-- Avec son code d'évaluation (règle 2 sur 3 relancée à l'ignition, seuil 0,413 choisi sur val
-  par F1 séquence), M2 image seule obtient sur test : précision et rappel de séquence 0,851,
-  7,2 fausses alarmes par caméra-jour, temps de détection moyen 9,56 min, médian 6,00 min
-  [data/processed/frame_detection/m3_protocol_report.json]. Ce n'est pas le même protocole que
-  le tableau ci-dessus : ne pas comparer 7,2 et 23,9.
+- **Comparaison des 4 détecteurs avec le protocole exact de Hadil** (règle 2 sur 3 relancée à
+  l'ignition, seuil choisi sur val sur sa grille 0,05 à 0,99 par le F1 séquence), sur les mêmes
+  5 611 images de test [data/processed/frame_detection/m4_protocol_comparison.json] :
+
+  | Modèle | Seuil | Séquences détectées | F1 séq. | FA / caméra-jour | Temps moyen | AUC image |
+  |---|---|---|---|---|---|---|
+  | ResNet-34 de Hadil | 0,70 | 67 / 74 | 0,893 | 7,8 | 8,12 min | 0,858 |
+  | M3 de Hadil | 0,95 | 67 / 74 | 0,876 | 8,3 | 8,14 min | 0,874 |
+  | M2 image seule (toi) | 0,40 | 63 / 74 | 0,846 | 7,8 | 9,54 min | 0,800 |
+
+  Le script retrouve exactement les seuils et les chiffres de test de Hadil
+  (`m3_t5_metrics.json`) : c'est la preuve qu'on applique bien le même protocole. À dire
+  honnêtement : avec ce protocole, M2 est derrière (4 séquences de moins, environ 1,4 min plus
+  tard), pour autant de fausses alarmes. Avec 74 séquences, une séquence = 1,4 point de rappel.
+  Ce n'est pas le même protocole que le tableau ci-dessus : ne pas comparer 7,8 et 23,9.
 - Démo : sur 3 séquences test choisies pour leur fumée nette, alerte 1, 2 et 3 min après
   l'ignition, 0,32 à 0,34 s par image sur GPU [docs/demo.md].
 
