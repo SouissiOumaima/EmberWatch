@@ -117,3 +117,49 @@ def by_box_size(fp_frames: pd.DataFrame) -> pd.DataFrame:
             "share": counts.to_numpy() / total if total else 0.0,
         }
     )
+
+
+def threshold_for_recall(frames: pd.DataFrame, k: int, n: int, recall: float) -> float | None:
+    """Highest threshold whose frame recall on `frames` (val) is at least `recall`, or None."""
+    scored = add_persistence(frames, k, n)
+    curve = pr_curve(scored["label"], scored["persistence_score"])
+    ok = curve[curve["recall"] >= recall]
+    return float(ok["threshold"].max()) if len(ok) else None
+
+
+def operating_point(frames: pd.DataFrame, k: int, n: int, threshold: float) -> dict:
+    """Frame precision / recall and sequence metrics of `persistence score >= threshold`."""
+    scored = add_persistence(frames, k, n)
+    y = scored["label"].to_numpy().astype(bool)
+    d = scored["persistence_score"].to_numpy() >= threshold
+    tp, fp = int((y & d).sum()), int((~y & d).sum())
+    seq = sequence_metrics(frames, k, n, threshold)
+    return {
+        "threshold": float(threshold),
+        "precision": tp / (tp + fp) if tp + fp else 0.0,
+        "recall": tp / int(y.sum()) if y.sum() else 0.0,
+        "false_alarms_per_camera_day": seq["false_alarms_per_camera_day"],
+        "median_delay_min": seq["median_delay_min"],
+        "detection_rate": seq["detection_rate"],
+    }
+
+
+def operating_points(
+    val: pd.DataFrame, test: pd.DataFrame, k: int, n: int, recalls=(0.7, 0.8, 0.9)
+) -> list[dict]:
+    """For each target recall: threshold chosen on val, expected (val) and measured (test)."""
+    rows = []
+    for target in recalls:
+        tau = threshold_for_recall(val, k, n, target)
+        if tau is None:
+            rows.append({"target_recall": target, "reachable_on_val": False})
+            continue
+        rows.append(
+            {
+                "target_recall": target,
+                "reachable_on_val": True,
+                "val": operating_point(val, k, n, tau),
+                "test": operating_point(test, k, n, tau),
+            }
+        )
+    return rows

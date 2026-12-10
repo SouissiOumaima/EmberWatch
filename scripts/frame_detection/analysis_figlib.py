@@ -1,5 +1,8 @@
 """Analysis curves of M2 on FIgLib test (M4): PR curve, false alarms vs delay, false positives.
 
+Also the operating points of the M4 requirement: for target frame recalls, the threshold is
+chosen on val (expected values), then measured on test.
+
 Reads the test detection cache and the rule chosen on val (persistence_selection.json); nothing
 here chooses a threshold. Writes the figures to docs/figures/ and the numbers to
 data/processed/frame_detection/figlib_analysis.{json,md}.
@@ -16,6 +19,8 @@ import sys
 from pathlib import Path
 
 DEFAULT_DETECTIONS = Path("data/interim/frame_detection/figlib_detections_test.csv")
+DEFAULT_VAL = Path("data/interim/frame_detection/figlib_detections_val.csv")
+TARGET_RECALLS = (0.70, 0.75, 0.80, 0.90)
 DEFAULT_SELECTION = Path("data/processed/frame_detection/persistence_selection.json")
 DEFAULT_FIGURES = Path("docs/figures")
 DEFAULT_OUT = Path("data/processed/frame_detection")
@@ -29,6 +34,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--detections", type=Path, default=DEFAULT_DETECTIONS)
     parser.add_argument("--selection", type=Path, default=DEFAULT_SELECTION)
+    parser.add_argument(
+        "--val-detections", type=Path, default=DEFAULT_VAL, help="Val cache (operating points)."
+    )
     parser.add_argument("--figures", type=Path, default=DEFAULT_FIGURES)
     parser.add_argument("--out", type=Path, default=DEFAULT_OUT)
     return parser.parse_args(argv)
@@ -66,6 +74,7 @@ def main(argv: list[str] | None = None) -> int:
         by_hour,
         delay_false_alarm_curve,
         false_positive_frames,
+        operating_points,
         pr_curve,
     )
     from emberwatch.frame_detection.figlib_predictions import load_detections
@@ -211,6 +220,16 @@ def main(argv: list[str] | None = None) -> int:
         "hours_observed": [int(h) for h in hours["hour"]],
         "by_size": sizes.to_dict("records"),
     }
+    # 4. Operating points: threshold chosen on val for a target frame recall (2 of 5 rule),
+    # expected values on val, measured values on test
+    val = load_detections(args.val_detections)
+    k, n = int(sel["k"]), int(sel["n"])
+    report["operating_points"] = {
+        "rule": f"{k} of {n}",
+        "chosen_on": str(args.val_detections),
+        "points": operating_points(val, frames, k, n, TARGET_RECALLS),
+    }
+
     (args.out / "figlib_analysis.json").write_text(
         json.dumps(report, indent=2, ensure_ascii=False, default=float), encoding="utf-8",
         newline="\n",
@@ -242,6 +261,26 @@ def main(argv: list[str] | None = None) -> int:
         "|---|---|---|",
         *[f"| {r['size_px']} | {int(r['boxes'])} | {r['share']:.1%} |" for r in f["by_size"]],
     ]
+    md += [
+        "",
+        f"Points de fonctionnement (règle {k} sur {n}, seuil choisi sur val pour un rappel visé) :",
+        "",
+        "| Rappel visé | τ (val) | Précision val / test | Rappel val / test | FA / caméra-jour "
+        "val / test | Délai médian val / test (min) | Séquences détectées val / test |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for point in report["operating_points"]["points"]:
+        if not point["reachable_on_val"]:
+            md.append(f"| {point['target_recall']:.2f} | non atteignable sur val | | | | | |")
+            continue
+        v, t = point["val"], point["test"]
+        md.append(
+            f"| {point['target_recall']:.2f} | {v['threshold']:.4f} | {v['precision']:.3f} / "
+            f"{t['precision']:.3f} | {v['recall']:.3f} / {t['recall']:.3f} | "
+            f"{v['false_alarms_per_camera_day']:.1f} / {t['false_alarms_per_camera_day']:.1f} | "
+            f"{v['median_delay_min']:.1f} / {t['median_delay_min']:.1f} | "
+            f"{v['detection_rate']:.1%} / {t['detection_rate']:.1%} |"
+        )
     (args.out / "figlib_analysis.md").write_text("\n".join(md) + "\n", encoding="utf-8",
                                                  newline="\n")  # fmt: skip
     if hasattr(sys.stdout, "reconfigure"):

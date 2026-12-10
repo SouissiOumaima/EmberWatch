@@ -72,3 +72,17 @@ def test_delay_curve_and_false_positive_tables():
     assert cams.iloc[0]["camera_id"] == "cam-a" and cams.iloc[0]["rate"] == 2 / 20
     sizes = by_box_size(fp).set_index("size_px")
     assert sizes.loc["16-32", "boxes"] == 2 and sizes["boxes"].sum() == 2
+
+
+def test_operating_points_are_chosen_on_val_and_measured_on_test():
+    from emberwatch.frame_detection.figlib_analysis import operating_points, threshold_for_recall
+
+    val = frames_table()
+    test = frames_table().assign(sequence_id=lambda d: "t" + d["sequence_id"])
+    # val positives: 20 frames, 16 with smoke at 0.8 (offset >= 120): max recall 0.8
+    assert threshold_for_recall(val, 1, 1, 0.8) == 0.8
+    assert threshold_for_recall(val, 1, 1, 0.9) is None
+    rows = operating_points(val, test, 1, 1, recalls=(0.5, 0.9))
+    assert rows[0]["reachable_on_val"] and rows[0]["val"]["threshold"] == 0.8
+    assert rows[0]["test"]["recall"] == 0.8 and rows[0]["test"]["precision"] == 1.0
+    assert rows[1] == {"target_recall": 0.9, "reachable_on_val": False}
