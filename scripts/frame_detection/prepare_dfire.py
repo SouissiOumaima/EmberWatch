@@ -22,7 +22,6 @@ from __future__ import annotations
 import argparse
 import csv
 import json
-import random
 import shutil
 import sys
 from pathlib import Path
@@ -81,7 +80,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
-    random.seed(args.seed)
     if not args.src.is_dir():
         print(f"error: source folder {args.src} not found", file=sys.stderr)
         return 1
