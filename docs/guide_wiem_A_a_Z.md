@@ -484,7 +484,15 @@ python scripts/frame_detection/mine_hard_negatives.py
 **e) Chiffres.**
 - Objectif : 16,7 fausses alarmes par caméra-jour ou moins (23,9 × 0,7, calculé)
   [data/processed/frame_detection/figlib_persistence_report.json].
-- Tuiles minées et résultat du réentraînement : **[À COMPLÉTER]**.
+- Minage sur 120 séquences train : 114 ont des images à plus de 10 min avant l'ignition
+  (3 357 images, 102 caméras). Sur 1 064 de ces images (70 séquences), le détecteur voit au
+  moins une boîte au seuil retenu, alors que rien n'est étiqueté comme fumée.
+- Tuiles minées : 348, en 147 groupes, sur 67 caméras
+  [data/interim/frame_detection/hard_negatives/revue_tuiles.csv, hors Git].
+- Au plus 22 tuiles par séquence en pratique : la limite de 3 images par groupe joue avant celle
+  de 30 tuiles.
+- Résultat du réentraînement après ta revue : **[À COMPLÉTER]**. L'essai provisoire de la nuit
+  (tuiles non revues) ne sert qu'à vérifier la durée et la mémoire : ne pas citer ses métriques.
 
 **f) Choix et raisons.**
 - **Train seulement :** val sert à choisir le seuil, test à évaluer. Miner sur val ou test

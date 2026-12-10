@@ -1,8 +1,73 @@
-# Journal de nuit (travail autonome, nuit du 10 au 11 décembre)
+# Journal de nuit (travail autonome, nuit du 9 au 10 décembre)
 
 Ce journal est mis à jour après chaque tâche. Pour chacune : son état, les commits, les décisions
 prises et leur raison, et la prochaine étape. Branche de travail :
 `feature/frame-detection-persistence`.
+
+## À envoyer à Hadil
+
+Scores image seule de M2 (YOLO + SAHI, **sans persistance**), au format I4, `model_version`
+`yolo-smoke-sahi-frame@0.1`. Produits par
+`python scripts/frame_detection/export_frame_i4.py` à partir des caches de détection de val et de
+test (mêmes poids, même réglage SAHI que `frame_predictions.csv`).
+
+| Fichier | Lignes | Séquences | SHA-256 |
+|---|---|---|---|
+| `data/processed/frame_detection/frame_predictions_frame_val.csv` | 5 786 | 74 | `3c975a6b8aa24ce2b876ecdc79f8eaee85113ddb625be46f02050fe2f1220df5` |
+| `data/processed/frame_detection/frame_predictions_frame_test.csv` | 5 611 | 74 | `0776951f2408183027c4f34ff1a9a5f37123bc9a98cbb624e5372e4f28c34fe6` |
+
+Le fichier précédent, `frame_predictions.csv` (`yolo-smoke-sahi-k2of5@0.1`), contient déjà la
+persistance 2 sur 5 : il ne faut pas lui appliquer la règle d'alerte de M3 (double persistance).
+
+### Résultats de M2 avec ton protocole (FIgLib test, 74 séquences)
+
+Calculés avec ton `evaluate.py` (branche `feature/temporal-detection-baseline`, lu par
+`git show` et exécuté sans modification) : règle 2 sur 3, relancée à l'ignition. Ton code fixe
+le seuil à 0,5 ; j'ai aussi choisi un seuil sur val seulement, celui qui maximise le F1 séquence
+(en cas d'égalité, le plus haut). Commande : `python scripts/frame_detection/m3_protocol_figlib.py`,
+résultats dans `data/processed/frame_detection/m3_protocol_report.json`.
+
+| Scores I4 | Seuil | Précision séq. | Rappel séq. | F1 séq. | Séquences avec FA | FA / caméra-jour | TTD moyen | TTD médian |
+|---|---|---|---|---|---|---|---|---|
+| Image seule | 0,413 (val) | 0,851 | 0,851 | 0,851 | 11 | 7,2 | 9,56 min | 6,00 min |
+| Image seule | 0,5 (ton défaut) | 0,879 | 0,784 | 0,829 | 8 | 5,5 | 10,39 min | 6,28 min |
+| 2 sur 5 (double persistance) | 0,413 (val) | 0,851 | 0,851 | 0,851 | 11 | 7,8 | 9,53 min | 6,57 min |
+| 2 sur 5 (double persistance) | 0,5 (ton défaut) | 0,879 | 0,784 | 0,829 | 8 | 5,5 | 11,06 min | 7,29 min |
+
+À lui demander : quel critère utilises-tu pour choisir le seuil sur val (F1 séquence, rappel
+sous plafond de FA, autre) ? Ton code actuel garde 0,5.
+
+### Route `POST /alerts` (branche `feature/m4-taxonomy`)
+
+- Branche poussée, **sans PR** (attend l'accord d'Oumaima) : `feature/m4-taxonomy`, commit de la
+  route `ecf26e9`, dernier commit `cb8764b`. Description de la future PR : `docs/pr_taxonomy.md`.
+- Comportement : `201` à la création (diffusion sur `/ws/alerts`), `200` + alerte existante pour
+  le même `alert_id` et le même contenu (pas de doublon, pas de nouvelle diffusion), `409` si le
+  contenu diffère, `422` si le corps est invalide. Le `status` n'entre pas dans la comparaison
+  (un nouvel essai après la décision de l'opérateur renvoie `200`) : point à valider avec lui.
+- Testé en mémoire. Les tests PostGIS existent mais n'ont pas tourné (Docker en panne, voir E).
+- Exemple (réponses réelles capturées sur le backend en mémoire : 201, puis 200 pour le même
+  envoi, 409 avec `"confidence": 0.9`, 422 avec `"confidence": 1.7`) :
+
+```bash
+curl -X POST http://localhost:8000/alerts -H "Content-Type: application/json" --data @alert.json
+```
+
+```json
+{
+  "schema_version": "1.0",
+  "alert_id": "3f6b2a1c-8d4e-4f7a-9b2c-1e5d6f7a8b9c",
+  "camera_id": "syp-w-mobo-c",
+  "sequence_id": "20180718_FIRE_syp-w-mobo-c",
+  "t_first_detection": "2018-07-18T19:03:49Z",
+  "confidence": 0.42,
+  "box": [614.4, 806.2, 676.2, 936.2],
+  "evidence_frames": ["20180718_FIRE_syp-w-mobo-c/1531940629_+00060.jpg"],
+  "location": {"lat": 34.52707, "lon": -119.97887, "uncertainty_m": 10000, "method": "CAMERA_POSITION"},
+  "status": "PENDING_CONFIRMATION",
+  "models": {"M3": "st-smoke@1.2", "M5": "locate@0.1"}
+}
+```
 
 ## Incident du début de nuit (résolu)
 
@@ -20,21 +85,30 @@ prises et leur raison, et la prochaine étape. Branche de travail :
 | Tâche | État | Commits | Détail |
 |---|---|---|---|
 | 0. Enquête équipe | Fait | 11a0759 | `docs/etat_equipe.md` |
-| 1. Lot 2.8 (téléchargement + minage) | En cours | fef79f8 | Code du minage, de la page de revue et tests commités. Téléchargement des 120 séquences train en cours (62/120 à 05:50, 3,5 Go libres). |
-| 2. docs/api.md | Fait | c3fc1b4 | Exemples capturés sur le backend en mémoire. À compléter avec /cameras, les rasters et `publish_alert`. |
+| 1. Lot 2.8 (téléchargement + minage) | Fait (partie machine) | fef79f8 | 120 séquences train ; 114 ont des images à plus de 10 min avant l'ignition (3 357 images, 102 caméras) ; 1 064 de ces images (70 séquences) ont une boîte au seuil retenu. 348 tuiles, 147 groupes, 67 caméras. Page de revue : `data/interim/frame_detection/hard_negatives/revue.html`. L'inférence s'était arrêtée sans message à 06:25 ; relancée à 09:30, finie (reprise du cache). |
+| 2. docs/api.md | Fait | c3fc1b4 | Exemples capturés sur le backend en mémoire. Complété par 61c9698 (/cameras, rasters, `publish_alert`). |
 | 3. Test Playwright | Fait | 87a01c5, 2facd04 | 4 tests verts. 7 captures dans `data/interim/screenshots/`. 2 bugs corrigés : cadrage de la carte, et erreur restée affichée et liste non rechargée après une reconnexion. |
 | 4. Route /cameras | Fait | 4b3f82b | Lit le fichier I5 d'Oumaima. Codes 404 et 503. Le frontend l'utilise hors mode mock. |
 | 5. Routeur raster des prévisions | Fait (format supposé) | 3d10bd5 | `/forecasts/{id}/raster`, `/grid` et `/raster.png`. Hypothèse « 1 bande float, EPSG:4326 », à confirmer par Oumaima. |
-| 6. Test PostGIS | Non fait (condition) | | Moteur Docker arrêté (`docker info` échoue) |
+| 6 / E. Test PostGIS | Non fait (condition) | | 10:12 : `docker info` répond « 500 Internal Server Error » (moteur Docker Desktop en échec). Tests PostGIS écrits sur `feature/m4-taxonomy` (`tests/test_alerts_create_postgres.py`), ignorés tant que la base ne répond pas. |
 | 7. false_alarms.py | Fait | 159eae9 | L'enum est la source unique de la taxonomie ; un test la compare au frontend. |
-| 8. Rapport | Écrit en partie | | |
-| 9. Plan des slides | À faire | | |
+| 8. Rapport | Fait (brouillon) | cf89c87 | `docs/rapport_m2_brouillon.md`. [À COMPLÉTER] : galerie, lot 2.8, captures choisies. |
+| 9. Plan des slides | Fait | b4a7384 | `docs/slides_m2_plan.md`, 10 slides. |
 | 10a. Création d'alertes par le worker | Fait | 6a85428 | `publish_alert` (appel direct) et test simulant le worker. Pas de route HTTP, parce que le contrat I3 n'en prévoit pas. |
 | 10b. Affichage de locate() | Fait | 2facd04 | Test Playwright avec la sortie réelle du bouchon pour lo-s-mobo-c : ± 20 km, position grossière. |
-| 10c. Comparaison M2 / M3 | À faire | | |
-| 10d. Messages équipe | À faire | | |
-| 11. Guide A à Z | À faire | | |
-| 12 à 18 (suite demandée à 05:55) | À faire | | Après les tâches 0 à 11 |
+| 10c. Comparaison M2 / M3 | Partiel (attend Hadil) | e8ed9ca, 3b3b6c7 | Script `compare_m2_m3.py` testé sur données synthétiques ; `predictions_test.csv` de M3 introuvable sur les branches distantes. |
+| 10d. Messages équipe | Fait | 61c9698 | `docs/messages_equipe.md`, 9 points avec message prêt à envoyer. |
+| 11. Guide A à Z | Fait | 89031a5 | `docs/guide_wiem_A_a_Z.md`. |
+| 12. Courbes d'analyse M4 | Fait | 309336c, 7f6530a | 5 figures dans `docs/figures/`, `scripts/frame_detection/analysis_figlib.py`, résultats dans `data/processed/frame_detection/figlib_analysis.md`. |
+| 13. Points de fonctionnement | Fait | 81d67d8 | Rappel visé 0,70 / 0,75 / 0,80 choisi sur val, mesuré sur test ; 0,90 inatteignable sur val avec 2 sur 5. Tableau dans la fiche M4. |
+| 14. Fiches dataset | Fait | 9ca1203 | `docs/dataset_cards/dfire_smoke.md`, `docs/dataset_cards/figlib_m2.md`. |
+| 15. Démo | Fait | 2d4a718, de90204, 2bee4c1, c0fa192 | `scripts/frame_detection/demo_replay.py`, `docs/demo.md`. En direct (GPU) : alertes à 1,0 / 2,0 / 3,0 min après l'ignition sur les 3 séquences, 0,76 à 0,78 s par image. Test Playwright de bout en bout (alerte reçue par WebSocket) et 3 captures (08 à 10). Bug corrigé : la carte ne cadrait pas le cercle d'incertitude. |
+| 16. Fine-tuning provisoire | En cours (1 époque seulement) | b87b2ee, d03da17 | Options `--optimizer/--lr0/--save-period` et jeu D-Fire train + 106 tuiles non revues (offset < -1800 s, 45 séquences). 1er essai : planté au démarrage (fichier de pagination insuffisant). 2e essai : 1,1 s par itération, soit environ 33 min par époque ; arrêt prévu après l'époque 1 (voir Décisions). |
+| 17. README de mes modules | Fait | fc0328b | `docs/m2_modules.md`. |
+| 18. Relecture finale | À faire | | |
+| A. Fichiers image seule pour Hadil | Fait | af64052 | Voir « À envoyer à Hadil ». |
+| B. Protocole exact de Hadil | Fait | 233c49c | `scripts/frame_detection/m3_protocol_figlib.py` ; résultats dans « À envoyer à Hadil », la fiche M4 et la fiche M2. |
+| C. Branche feature/m4-taxonomy | Fait (sans PR) | 87cb244, 2cb4276, ecf26e9, cb8764b | Taxonomie M4 dans `openapi.yaml`, `ReasonCode`, frontend ; `POST /alerts` ; `docs/pr_taxonomy.md`. Poussée, pas de PR. |
 
 ## Décisions
 
@@ -67,3 +141,33 @@ prises et leur raison, et la prochaine étape. Branche de travail :
 - **Worker :** appel direct de `publish_alert` dans le processus de l'API. Une route
   `POST /alerts` demanderait de modifier `openapi.yaml` (accord des 3 membres) : c'est proposé
   dans `docs/messages_equipe.md`.
+- **Protocole de Hadil (B) :** son `evaluate.py` n'est pas sur ma branche ; le script le lit par
+  `git show origin/feature/temporal-detection-baseline:…` et l'exécute tel quel, sans copier son
+  code. Son code fixe le seuil à 0,5 ; la consigne demandait un seuil choisi sur val : j'ai pris
+  le maximum du F1 séquence sur val (égalité : seuil le plus haut) et je donne aussi 0,5.
+- **feature/m4-taxonomy partie de feature/frame-detection-persistence :** c'est la seule branche
+  qui contient `publish_alert`, `/cameras` et le backend récent. J'y ai mergé `fix/alerts-models`
+  (ma branche), sans quoi `ALERTS_BACKEND=postgres` ne fonctionne pas. Travail fait dans un
+  worktree (`../EmberWatch-m4`) pour ne pas toucher au dossier où tournaient les calculs ;
+  `frontend/node_modules` y est une jonction vers celui du dépôt principal (aucun espace disque).
+- **schema_version inchangé (« 1.0 ») :** d'après `contracts/README.md`, il change quand un format
+  d'enregistrement change ; ni `alert.schema.json` ni les exemples ne contiennent `reason_code`,
+  et le corps de `POST /alerts` est l'`Alert` existante. `info.version` de l'API passe à 1.1.
+- **POST /alerts, comparaison « même contenu » sans `status` :** un nouvel essai du worker qui
+  arrive après la décision de l'opérateur renvoie l'alerte décidée (`200`) au lieu d'un `409`.
+  Cas non couvert par la spécification : à valider avec Hadil.
+- **POST /alerts, champs obligatoires :** `alert_id`, `schema_version` et `status` sont exigés
+  dans le corps (le modèle Python leur donne une valeur par défaut, ce qui aurait rendu les
+  nouveaux essais méconnaissables sans `alert_id`).
+- **Fine-tuning provisoire limité à 1 époque :** la vitesse réelle (1,1 s par itération, environ
+  33 min par époque, contre 285 s estimées dans le plan) donnerait environ 11 h pour 20 époques,
+  et les 20 points de contrôle (environ 0,9 Go) ne tiennent pas sur le disque (environ 700 Mo
+  libres, qui baissent : Docker Desktop écrit dans son disque WSL `AppData\Local\Docker` pendant
+  que son moteur échoue ; je n'ai pas touché à Docker). Une époque suffit à l'objectif de l'essai :
+  vérifier que l'entraînement tient en mémoire, mesurer la durée et la mémoire, et vérifier la
+  sauvegarde. Un script de surveillance arrête l'entraînement dès que `last.pt` existe, ou si le
+  disque passe sous 400 Mo. Pas d'évaluation FIgLib de ce modèle : 2 à 3 h de GPU pour un modèle
+  d'une époque non revu, sans valeur de résultat.
+- **Pas de suréchantillonnage des 106 tuiles :** le plan prévoyait environ 1 500 tuiles ; la
+  limite de 30 minutes en garde 106 (0,7 % du jeu d'entraînement). Je n'ai pas compensé par
+  répétition, pour ne pas changer le protocole du plan sans ton accord.
