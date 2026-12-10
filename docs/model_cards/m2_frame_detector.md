@@ -81,14 +81,22 @@ box confidence (0 without box). The persistence score at t is the k-th largest s
 score of the last n frames up to t (strictly online; `score >= threshold` is exactly the
 `KOfNAlertRule` condition).
 
-**Selection on val only** (frame-level F1, grid n = 1..5, 1 <= k <= n, threshold over the
-observed scores), frozen in `persistence_selection.json` before the test file is read:
+**Selection on val only** (frame-level F1, grid n = 1..5, threshold over the observed scores),
+frozen in `persistence_selection.json` before the test file is read. Only rules with k >= 2 can
+be chosen: the specification defines persistence as smoke "detected in k of the last n frames".
 
 | Rule | k | n | Threshold | Val F1 |
 |---|---|---|---|---|
 | Single frame | 1 | 1 | 0.1272 | 0.695 |
-| **Chosen (exported in I4)** | 1 | 5 | 0.2856 | 0.718 |
-| Best rule with k >= 2 (information) | 2 | 5 | 0.1534 | 0.703 |
+| **Chosen, k >= 2 (exported in I4)** | 2 | 5 | 0.1534 | 0.703 |
+| First selection, any k (discarded) | 1 | 5 | 0.2856 | 0.718 |
+
+**Change of selection, decided after seeing test results.** The first run let k = 1 and chose
+1 of 5. That rule only stretches each single detection over the window; it does not require
+the detection to repeat, so it does not match the specification's definition and was discarded.
+The k >= 2 restriction was decided **after** the test results of 1 of 5 had been seen. The
+choice inside the restricted grid still uses val only, but the test set is not blind to the
+decision to restrict the grid. Both results are shown below.
 
 **Test** (74 sequences, 5 611 frames; "unseen cameras" = 32 sequences whose camera viewpoint is
 in neither train nor val):
@@ -96,35 +104,34 @@ in neither train nor val):
 | Subset | Rule | Precision | Recall | F1 | AP | FA seq. | FA / camera-day | Detected seq. | Median delay (min) |
 |---|---|---|---|---|---|---|---|---|---|
 | all | single frame | 0.734 | 0.758 | 0.746 | 0.836 | 0.622 | 85.5 | 0.986 | 1.0 |
-| all | 1 of 5 (I4) | 0.835 | 0.705 | 0.764 | 0.852 | 0.297 | 20.0 | 0.946 | 4.0 |
-| all | 2 of 5 (info) | 0.751 | 0.761 | 0.756 | 0.849 | 0.405 | 23.9 | 0.973 | 4.0 |
+| all | **2 of 5 (I4)** | 0.751 | 0.761 | 0.756 | 0.849 | 0.405 | 23.9 | 0.973 | 4.0 |
+| all | 1 of 5 (discarded) | 0.835 | 0.705 | 0.764 | 0.852 | 0.297 | 20.0 | 0.946 | 4.0 |
 | unseen cameras | single frame | 0.816 | 0.797 | 0.806 | 0.898 | 0.625 | 70.8 | 0.969 | 2.0 |
-| unseen cameras | 1 of 5 (I4) | 0.895 | 0.751 | 0.816 | 0.914 | 0.219 | 12.9 | 0.969 | 4.0 |
-| unseen cameras | 2 of 5 (info) | 0.835 | 0.794 | 0.814 | 0.905 | 0.250 | 16.7 | 0.969 | 4.0 |
+| unseen cameras | **2 of 5 (I4)** | 0.835 | 0.794 | 0.814 | 0.905 | 0.250 | 16.7 | 0.969 | 4.0 |
+| unseen cameras | 1 of 5 (discarded) | 0.895 | 0.751 | 0.816 | 0.914 | 0.219 | 12.9 | 0.969 | 4.0 |
 
 Precision / recall / F1 are image by image (label 1 when offset_s >= 0), for the online decision
 `score >= threshold`. Sequence columns follow M3's protocol (member 1's evaluation):
 `KOfNAlertRule` on the single-frame scores, run separately before ignition and from ignition on.
 FA seq. = share of sequences with an alert before ignition; FA / camera-day = those alerts per
-day of camera time observed before ignition; delay = first alert after the first visible smoke.
+day of camera time observed before ignition; delay = offset of the first alert from ignition.
 
 Reading:
 
-- The persistence rule cuts false alarms per camera-day by 77 % (85.5 to 20.0) and the share of
-  sequences with a false alarm from 62 % to 30 %, for 3 fewer detected sequences out of 74
-  (0.986 to 0.946) and a median delay of 4 min instead of 1.
-- With k = 1 the rule extends each detection over the window rather than requiring it to
-  repeat; most of the false-alarm reduction comes with the higher threshold that this allows.
-  The best k >= 2 rule (2 of 5) keeps more detections (0.973) with more false alarms (23.9 per
-  camera-day).
-- 30 % of the test sequences still have at least one alert before ignition: the frame detector
+- 2 of 5 cuts false alarms per camera-day by 72 % (85.5 to 23.9) and the share of sequences
+  with a false alarm from 62 % to 41 %, for 1 fewer detected sequence out of 74 (0.986 to
+  0.973) and a median delay of 4 min instead of 1.
+- The discarded 1 of 5 has fewer false alarms (20.0 per camera-day) but misses more sequences
+  (0.946); its gain comes mostly from a higher threshold, not from persistence.
+- 41 % of the test sequences still have at least one alert before ignition: the frame detector
   is far from usable alone, which is the point of M3 and M4.
 - The unseen-camera subset is not worse than the whole test split; it is smaller (32 sequences)
   and its numbers are noisier.
 
 I4 file: `data/processed/frame_detection/frame_predictions.csv` (not in Git, sent to member 1),
-5 611 rows, `model_version` `yolo-smoke-sahi-k1of5@0.1`, SHA-256
-`d950b3c11fc4e8bbc4ae1bc43a20aec8fdb0f001b72e05cd7198b1ae1f66e36f`.
+5 611 rows, `model_version` `yolo-smoke-sahi-k2of5@0.1`, SHA-256
+`41b2b71fe4c50110d98d0646d46ec685738daea6e97848bdc06f5b6ef86d86c3`. It replaces the first
+export (`yolo-smoke-sahi-k1of5@0.1`, SHA-256 `d950b3c1...`), which must not be used.
 
 Commands:
 
@@ -143,6 +150,11 @@ Sources: `data/processed/frame_detection/figlib_persistence_report.{md,json}` an
 - D-Fire test numbers are optimistic (near-duplicates, same cameras).
 - The training run did not finish (69 of 100 epochs); a complete run might do slightly better.
 - One class (smoke); fire and night images are not targeted.
-- The persistence rule is a fixed k-of-n rule on the best box score; it does not track the box
-  position over time.
+- **No position consistency between frames**: the persistence score uses the best box
+  confidence of each frame, wherever the box is; two detections at different places in the
+  window count as persistent. The specification's "at the same place" is not implemented.
+- **FIgLib frame labels underestimate recall**: a frame is positive from offset_s >= 0, but
+  smoke is often not visible in the first minutes after ignition, so some "positive" frames
+  show no smoke. Delays are measured from ignition, not from the first visible smoke.
+- The k >= 2 restriction was decided after seeing test results (see above).
 - No hard-negative mining or retraining on false alarms yet (see the M4 card).

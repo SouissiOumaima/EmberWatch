@@ -106,12 +106,27 @@ class Selection:
         return asdict(self)
 
 
+def best_in_grid(grid: pd.DataFrame, min_k: int = 1) -> Selection:
+    """Best row of a val grid among rules with k >= min_k.
+
+    Ties keep the smallest n, then the smallest k (the simplest, fastest rule).
+    """
+    candidates = grid[grid["k"] >= min_k]
+    if candidates.empty:
+        raise ValueError(f"no rule with k >= {min_k} in the grid")
+    best = candidates.sort_values(["val_f1", "n", "k"], ascending=[False, True, True]).iloc[0]
+    return Selection(int(best.k), int(best.n), float(best.threshold), float(best.val_f1))
+
+
 def select_on_val(
-    val: pd.DataFrame, max_n: int = 5, pairs: Iterable[tuple[int, int]] | None = None
+    val: pd.DataFrame,
+    max_n: int = 5,
+    pairs: Iterable[tuple[int, int]] | None = None,
+    min_k: int = 1,
 ) -> tuple[Selection, pd.DataFrame]:
     """Grid over (k, n) and the threshold, by frame-level F1 on val; returns the best and the grid.
 
-    Ties keep the smallest n, then the smallest k (the simplest, fastest rule).
+    The grid holds every pair; the best is taken among rules with k >= min_k (see best_in_grid).
     """
     pairs = list(pairs or [(k, n) for n in range(1, max_n + 1) for k in range(1, n + 1)])
     rows = []
@@ -120,8 +135,7 @@ def select_on_val(
         tau, f1 = best_f1_threshold(scored["label"].to_numpy(), scored["persistence_score"])
         rows.append({"k": k, "n": n, "threshold": tau, "val_f1": f1})
     grid = pd.DataFrame(rows)
-    best = grid.sort_values(["val_f1", "n", "k"], ascending=[False, True, True]).iloc[0]
-    return Selection(int(best.k), int(best.n), float(best.threshold), float(best.val_f1)), grid
+    return best_in_grid(grid, min_k), grid
 
 
 def frame_metrics(labels: np.ndarray, decisions: np.ndarray) -> dict:

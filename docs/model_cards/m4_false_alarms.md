@@ -60,8 +60,8 @@ False-alarm level of the frame detector on FIgLib test (74 sequences), before an
 | Rule (chosen on val) | FA / camera-day | Sequences with an alert before ignition | Detected sequences |
 |---|---|---|---|
 | Single frame, threshold 0.127 | 85.5 | 62.2 % | 98.6 % |
-| 1 of 5, threshold 0.286 (I4) | 20.0 | 29.7 % | 94.6 % |
-| 2 of 5, threshold 0.153 | 23.9 | 40.5 % | 97.3 % |
+| **2 of 5, threshold 0.153 (I4)** | 23.9 | 40.5 % | 97.3 % |
+| 1 of 5, threshold 0.286 (discarded, k = 1) | 20.0 | 29.7 % | 94.6 % |
 
 The -30 % target would be measured from such a reference, at equal recall. FIgLib negatives are
 the frames before ignition of fire sequences; they carry no false-alarm category, so these
