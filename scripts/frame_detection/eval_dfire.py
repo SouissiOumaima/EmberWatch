@@ -16,6 +16,7 @@ Example:
 from __future__ import annotations
 
 import argparse
+import csv
 import hashlib
 import json
 import platform
@@ -69,10 +70,19 @@ def test_images(data_yaml: Path) -> list[Path]:
 
 
 def load_near_duplicates(prepare_report: Path) -> dict | None:
-    """The `near_duplicates` section of prepare_dfire's report.json, or None if missing."""
+    """The `near_duplicates` section of prepare_dfire's report.json, or None if missing.
+
+    The pairs are read from the CSV named by `pairs_file` (next to report.json); older
+    reports that list the pairs inline are read as they are.
+    """
     if not prepare_report.is_file():
         return None
-    return json.loads(prepare_report.read_text(encoding="utf-8")).get("near_duplicates")
+    dup = json.loads(prepare_report.read_text(encoding="utf-8")).get("near_duplicates")
+    if dup and "pairs" not in dup and dup.get("pairs_file"):
+        with (prepare_report.parent / dup["pairs_file"]).open(encoding="utf-8", newline="") as f:
+            pairs = [{**row, "distance": int(row["distance"])} for row in csv.DictReader(f)]
+        dup = {**dup, "pairs": pairs}
+    return dup
 
 
 def test_train_near_duplicates(dup: dict) -> dict[str, int]:

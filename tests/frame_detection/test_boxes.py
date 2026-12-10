@@ -410,7 +410,12 @@ def test_prepare_script_reports_near_duplicates_without_failing(tmp_path):
     dup = json.loads((dst / "report.json").read_text(encoding="utf-8"))["near_duplicates"]
     assert dup["count"] == 1
     assert dup["unreadable"] == []
-    assert {dup["pairs"][0]["a"], dup["pairs"][0]["b"]} == {"train/dfire_a.jpg", "test/dfire_b.jpg"}
+    # the pairs live in a CSV next to report.json, which keeps only the summary
+    assert "pairs" not in dup and dup["pairs_file"] == "near_duplicates.csv"
+    lines = (dst / "near_duplicates.csv").read_text(encoding="utf-8").splitlines()
+    assert lines[0] == "a,b,distance" and len(lines) == 2
+    a, b, _ = lines[1].split(",")
+    assert {a, b} == {"train/dfire_a.jpg", "test/dfire_b.jpg"}
 
 
 def test_prepare_script_no_phash(tmp_path):
