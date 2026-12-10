@@ -260,8 +260,10 @@ data/interim/frame_detection/hard_negatives/revue_tuiles.csv, hors dépôt]. La 
 ces tuiles n'est pas encore faite. **[À COMPLÉTER : nombre de tuiles gardées après la revue.]**
 
 Un essai technique de réentraînement, mené avec les tuiles non revues, a seulement servi à
-vérifier que l'entraînement tient en mémoire et à mesurer sa durée. Ses résultats ne sont pas
-cités ici, puisque les tuiles n'avaient pas été revues. **[À COMPLÉTER : décision de mener le
+vérifier que l'entraînement tient en mémoire et à mesurer sa durée : une époque dure
+31 min 49 s (lot de 8 images) et occupe 1,85 Go de mémoire GPU [docs/model_cards/m4_false_alarms.md,
+section Provisional fine-tuning]. Arrêté après une époque, avant la validation et la sauvegarde,
+il ne fournit aucune métrique. **[À COMPLÉTER : décision de mener le
 réentraînement après la revue, ou de le présenter comme limite ; le cas échéant, résultats à
 rappel égal.]**
 
