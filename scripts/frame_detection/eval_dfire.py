@@ -36,7 +36,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--data", type=Path, default=DEFAULT_DATA)
     parser.add_argument("--imgsz", type=int, default=640)
     parser.add_argument("--batch", type=int, default=16, help="Batch size for the mAP pass.")
-    parser.add_argument("--device", default="0", help="GPU used for mAP and GPU throughput.")
+    parser.add_argument(
+        "--device",
+        default="0",
+        help="Device for mAP and the throughput pass: CUDA index such as 0, or cpu "
+        "(then a single CPU throughput pass).",
+    )
     parser.add_argument(
         "--throughput-images",
         type=int,
@@ -152,6 +157,23 @@ def sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
+def is_cpu(device: str) -> bool:
+    return str(device).strip().lower() == "cpu"
+
+
+def gpu_index(device: str) -> int:
+    """First CUDA index of an Ultralytics device string: "0", "0,1", "cuda:1" or "cuda"."""
+    first = str(device).strip().lower().removeprefix("cuda").lstrip(":").split(",")[0]
+    return int(first) if first else 0
+
+
+def throughput_devices(device: str, skip_cpu: bool) -> dict[str, str]:
+    """Report key -> device for the throughput passes: one CPU pass at most, never labelled GPU."""
+    if is_cpu(device):
+        return {"cpu": "cpu"}
+    return {"gpu": device} if skip_cpu else {"gpu": device, "cpu": "cpu"}
+
+
 def measure_throughput(model, images: list[Path], device: str, imgsz: int, warmup: int) -> dict:
     """End-to-end images/second at batch 1, after `warmup` untimed images."""
     import torch
@@ -165,7 +187,7 @@ def measure_throughput(model, images: list[Path], device: str, imgsz: int, warmu
             speeds.append(result.speed)
         return speeds
 
-    cuda = device != "cpu"
+    cuda = not is_cpu(device)
     run(images[:warmup])
     if cuda:
         torch.cuda.synchronize()
@@ -185,7 +207,7 @@ def measure_throughput(model, images: list[Path], device: str, imgsz: int, warmu
         "mean_ms_per_image": mean,
     }
     if cuda:
-        info["gpu"] = torch.cuda.get_device_name(int(device.split(",")[0]))
+        info["gpu"] = torch.cuda.get_device_name(gpu_index(device))
     else:
         info["cpu"] = platform.processor() or platform.machine()
         info["torch_threads"] = torch.get_num_threads()
@@ -242,9 +264,10 @@ def main(argv: list[str] | None = None) -> int:
     n_timed = min(len(images), args.warmup + args.throughput_images)
     sample = images[:n_timed]
 
-    throughput = {"gpu": measure_throughput(model, sample, args.device, args.imgsz, args.warmup)}
-    if not args.skip_cpu:
-        throughput["cpu"] = measure_throughput(model, sample, "cpu", args.imgsz, args.warmup)
+    throughput = {
+        key: measure_throughput(model, sample, device, args.imgsz, args.warmup)
+        for key, device in throughput_devices(args.device, args.skip_cpu).items()
+    }
 
     report = {
         "created": datetime.now(UTC).isoformat(timespec="seconds"),
