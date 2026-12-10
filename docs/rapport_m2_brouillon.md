@@ -360,8 +360,8 @@ de fichiers de l'alerte d'exemple par le test.
 Une démonstration rejoue trois séquences de FIgLib test image par image, à une image par
 seconde, à travers YOLO + SAHI et la règle 2 sur 5 figée sur la validation ; au déclenchement,
 l'alerte est enregistrée et apparaît dans le tableau de bord par WebSocket [docs/demo.md]. Sur
-GPU, les alertes surviennent 1,0, 2,0 et 3,0 minutes après l'ignition étiquetée, pour 0,76 à
-0,78 s de traitement par image [data/interim/frame_detection/demo_live_run.json, hors dépôt].
+GPU, les alertes surviennent 1,0, 2,0 et 3,0 minutes après l'ignition étiquetée, pour 0,32 à
+0,34 s de traitement par image [data/interim/frame_detection/demo_last_run.json, hors dépôt].
 Ces séquences ont été choisies parce que la détection y est nette ; elles illustrent le
 fonctionnement et ne remplacent pas les métriques sur l'ensemble du test. Un test Playwright
 vérifie ce parcours de bout en bout (captures `08` à `10`). Il a révélé un défaut, corrigé : une

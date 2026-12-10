@@ -64,8 +64,9 @@ set can contain cameras seen in training, so neither number measures unseen came
 
 Sliced inference (SAHI, 640 px slices, 20 % overlap, plus a full-frame pass) on a 1040 x 1856
 FIgLib frame, with JPEG decoding and preprocessing: 0.25 to 0.33 s per frame on the GPU (two runs
-of 50 frames: 0.253 and 0.333 s, the laptop was also busy), 1.22 s per frame on the CPU (one run
-of 20 frames). Both are well under the one-frame-per-minute rate of the cameras.
+of 50 frames: 0.253 and 0.333 s, the laptop was also busy; two more runs with the GPU idle on
+10 December: 0.251 and 0.287 s), 1.22 s per frame on the CPU (one run of 20 frames). The live
+demo replay measured 0.315 to 0.336 s per frame with the GPU idle (`docs/demo.md`). Both are well under the one-frame-per-minute rate of the cameras.
 Command: `python scripts/frame_detection/time_sahi_figlib.py --device cuda:0 --frames 50`
 (and `--device cpu --frames 20`).
 

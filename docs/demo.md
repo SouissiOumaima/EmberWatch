@@ -41,8 +41,11 @@ Source : exécution réelle avec YOLO + SAHI sur GPU (RTX 3050), journal
 python scripts/frame_detection/demo_replay.py --exit-when-done --log data/interim/frame_detection/demo_live_run.json
 ```
 
-Le mode `--cached` donne les mêmes délais (1, 2 et 3 min). Temps moyen par image en direct :
-0,76 à 0,78 s (lecture de l'image + SAHI), donc le rythme d'une image par seconde tient.
+Le mode `--cached` donne les mêmes délais (1, 2 et 3 min). Temps moyen par image en direct,
+GPU libre (10 décembre) : 0,315 à 0,336 s (lecture de l'image + SAHI), donc le rythme d'une
+image par seconde tient (`data/interim/frame_detection/demo_last_run.json`). Une première mesure
+à 0,76-0,78 s avait été prise pendant que le GPU servait à un entraînement : elle ne vaut pas
+pour une machine libre.
 
 Le délai est compté depuis l'ignition **étiquetée** dans FIgLib. La fumée n'est pas toujours
 visible dès cet instant ; ces trois séquences sont des cas favorables, choisis pour la démo, et

@@ -102,7 +102,7 @@ curl -X POST http://localhost:8000/alerts -H "Content-Type: application/json" --
 | 12. Courbes d'analyse M4 | Fait | 309336c, 7f6530a | 5 figures dans `docs/figures/`, `scripts/frame_detection/analysis_figlib.py`, résultats dans `data/processed/frame_detection/figlib_analysis.md`. |
 | 13. Points de fonctionnement | Fait | 81d67d8 | Rappel visé 0,70 / 0,75 / 0,80 choisi sur val, mesuré sur test ; 0,90 inatteignable sur val avec 2 sur 5. Tableau dans la fiche M4. |
 | 14. Fiches dataset | Fait | 9ca1203 | `docs/dataset_cards/dfire_smoke.md`, `docs/dataset_cards/figlib_m2.md`. |
-| 15. Démo | Fait | 2d4a718, de90204, 2bee4c1, c0fa192 | `scripts/frame_detection/demo_replay.py`, `docs/demo.md`. En direct (GPU) : alertes à 1,0 / 2,0 / 3,0 min après l'ignition sur les 3 séquences, 0,76 à 0,78 s par image. Test Playwright de bout en bout (alerte reçue par WebSocket) et 3 captures (08 à 10). Bug corrigé : la carte ne cadrait pas le cercle d'incertitude. |
+| 15. Démo | Fait | 2d4a718, de90204, 2bee4c1, c0fa192 | `scripts/frame_detection/demo_replay.py`, `docs/demo.md`. En direct (GPU) : alertes à 1,0 / 2,0 / 3,0 min après l'ignition sur les 3 séquences, 0,32 à 0,34 s par image GPU libre (re-mesuré le 10 décembre ; 0,76 à 0,78 s pendant l'entraînement). Test Playwright de bout en bout (alerte reçue par WebSocket) et 3 captures (08 à 10). Bug corrigé : la carte ne cadrait pas le cercle d'incertitude. |
 | 16. Fine-tuning provisoire | Partiel (essai technique, 1 époque) | b87b2ee, d03da17 | Options `--optimizer/--lr0/--save-period` et jeu D-Fire train + 106 tuiles non revues (offset < -1800 s, 45 séquences). 1er essai : planté au démarrage (fichier de pagination insuffisant). 2e essai : époque 1 terminée en 31 min 49 s (1 779 itérations, 1,1 s par itération), mémoire GPU 1,85 Go (Ultralytics) et 2 275 Mio au maximum (nvidia-smi). Arrêté par le garde-fou disque à 10:42:21 (1 736 Mo puis 256 Mo libres en 30 s), avant la validation et la sauvegarde : pas de point de contrôle, sauvegarde non vérifiée, pas d'évaluation FIgLib. Le vrai fine-tuning se fera après ta revue des tuiles. |
 | 17. README de mes modules | Fait | fc0328b | `docs/m2_modules.md`. |
 | 18. Relecture finale | À faire | | |
@@ -183,7 +183,10 @@ curl -X POST http://localhost:8000/alerts -H "Content-Type: application/json" --
   comptés. Vitest : 20 (19 sur `feature/m4-taxonomy`) ; Playwright : 5 (dont la démo).
 - **Temps SAHI par image :** la fiche M2 donne 0,25 à 0,33 s sur GPU (`time_sahi_figlib.py`), la
   démo a mesuré 0,76 à 0,78 s avec le même réglage (seuil 0,05, lecture de l'image comprise). Les
-  deux mesures ont été prises dans des états différents de la machine ; à re-mesurer GPU libre.
+  deux mesures ont été prises dans des états différents de la machine. Re-mesuré GPU libre le
+  10 décembre : `time_sahi_figlib.py` 0,251 et 0,287 s (2 × 50 images), démo en direct 0,315 à
+  0,336 s avec les mêmes délais (1, 2, 3 min). La mesure à 0,76 s datait d'un moment où le GPU
+  servait à l'entraînement provisoire. Corrigé dans demo.md, le rapport et le guide.
 - **Courbe « à produire » dans le plan des slides (slide 8) :** elle existe depuis la tâche 12
   (`docs/figures/m2_fa_vs_delay_test.png`), corrigé.
 - **Rapport, section 3.5 :** il disait encore que le téléchargement s'était arrêté après deux
