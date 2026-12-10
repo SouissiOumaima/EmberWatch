@@ -38,7 +38,15 @@ export default function Dashboard() {
       .catch((e) => setError(e.message));
     return subscribeAlerts(
       (alert) => setAlerts((list) => upsert(list, alert)),
-      (state) => setConnection({ ...state, since: Date.now() }),
+      (state) => {
+        setConnection({ ...state, since: Date.now() });
+        // Back online (first connection or after a drop): the error of the outage is stale, and
+        // alerts decided or created meanwhile are only in the backend, so reload the list.
+        if (state.status === 'open') {
+          setError(null);
+          getAlerts().then(setAlerts).catch((e) => setError(e.message));
+        }
+      },
     );
   }, []);
 
