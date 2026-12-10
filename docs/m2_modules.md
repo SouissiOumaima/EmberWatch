@@ -82,6 +82,11 @@ uvicorn backend.app.main:app --port 8000                 # in-memory store, exam
 |---|---|---|
 | `ALERTS_BACKEND` | `memory` | `postgres` for the PostGIS store (needs `fix/alerts-models` merged) |
 | `DATABASE_URL` | local PostGIS | `docker compose up -d db` starts one |
+
+The PostGIS store has not been tested against a real database on member 2's machine (Docker
+Desktop answers with an engine error 500). The PostGIS tests exist
+(`tests/test_alerts_create_postgres.py` on `feature/m4-taxonomy`); running them on a real database
+is handed over to member 1.
 | `CORS_ORIGINS` | `http://localhost:5173` | dashboard origin |
 | `CAMERAS_FILE` | `src/emberwatch/geolocation/cameras.json` | I5 file for `/cameras` |
 | `DATA_DIR`, `FORECASTS_DIR` | `data/`, `data/forecasts/` | forecast records and GeoTIFFs |
