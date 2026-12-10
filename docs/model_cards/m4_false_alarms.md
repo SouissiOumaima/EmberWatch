@@ -37,6 +37,16 @@ Where the list currently lives, and how far each place is from it:
 - Taxonomy proposal (above) and the operator drop-down that records a reason for every dismissal.
 - Reference false-alarm level of the frame detector on FIgLib test, before any M4 work: see
   "Baseline" below (computed by `scripts/frame_detection/persistence_figlib.py`).
+- False-positive gallery on FIgLib val and test (2 181 boxes, 271 groups, 87 sequences), with a
+  category proposed per group and marked "proposée par IA, à valider", and a validation sample of
+  57 groups with its button page (`scripts/frame_detection/error_gallery_figlib.py`,
+  `gallery_validation.py`). No breakdown by category is computed before the human validation.
+- Analysis curves on FIgLib test: frame precision-recall, false alarms per camera-day against
+  the median delay, and where false positives occur (hour, camera, box size). See "Analysis
+  curves" below.
+- Machine part of the hard-negative mining (FIgLib train), see below.
+- Comparison script M2 vs M3 (`scripts/frame_detection/compare_m2_m3.py`), tested on synthetic
+  I4 files.
 
 ## What is not done (limits)
 
@@ -47,13 +57,9 @@ Where the list currently lives, and how far each place is from it:
   retrained: no hard negative has been used yet.
 - **-30 % false alarms at equal recall**: not attempted, so not reached. There is no measured
   reduction to report.
-- **Operating-point curve** (false alarms per camera-day vs. time to detection):
-  `operating_point_curve` raises `NotImplementedError`. The val grid of the persistence report
-  gives some points of that trade-off, but not the curve.
 - **Comparison with M3**: needs member 1's M3 predictions in the I4 format; not received.
-- **Labelling false alarms with the taxonomy**: no false alarm has been labelled yet. FIgLib
-  frames before ignition are negatives but carry no false-alarm category, and the operator
-  reasons only exist once the dashboard is used on live or replayed alerts.
+- **Breakdown of false alarms by category**: waits for the validation of the gallery sample;
+  the proposed categories are not results.
 
 ## Baseline
 
@@ -69,3 +75,33 @@ False-alarm level of the frame detector on FIgLib test (74 sequences), before an
 The -30 % target would be measured from such a reference, at equal recall. FIgLib negatives are
 the frames before ignition of fire sequences; they carry no false-alarm category, so these
 false alarms are not broken down by the taxonomy.
+
+## Analysis curves (FIgLib test)
+
+Command: `python scripts/frame_detection/analysis_figlib.py` (figures in `docs/figures/`,
+numbers in `data/processed/frame_detection/figlib_analysis.json` and the CSV files next to it).
+Thresholds come from val (`persistence_selection.json`); the curves only describe the test.
+
+- `m2_pr_curve_test.png`: frame-level precision-recall of the single-frame score and of the
+  2-of-5 persistence score, with the val operating points (single frame: precision 0.734,
+  recall 0.758; 2 of 5: precision 0.751, recall 0.761). The persistence curve is at or above the
+  single-frame curve over most of the recall range.
+- `m2_fa_vs_delay_test.png`: false alarms per camera-day against the median delay after
+  ignition, one point per threshold (thresholds that still detect at least half of the
+  sequences). At the val operating points: 85.5 FA / camera-day for 1.0 min (single frame),
+  23.9 for 4.0 min (2 of 5). For the same median delay, 2 of 5 gives fewer false alarms than the
+  single frame on most of the curve, except around 4 to 5 minutes where the two are close and
+  the single frame is slightly lower.
+- `m2_fp_by_hour_test.png`, `m2_fp_by_camera_test.png`, `m2_fp_by_size_test.png`: frames before
+  ignition with at least one box >= 0.1534 (the retained threshold): 675 of 2 594 frames, 997
+  boxes; 11 of the 36 test cameras have none.
+  - **By camera** the false positives are concentrated: `smer-tcs9-mobo-c` 40 / 40 frames,
+    `stgo-e-mobo-c` 35 / 40, `ws-w-mobo-c` 31 / 39, `smer-tcs10-mobo-c` 26 / 40,
+    `bm-s-mobo-c` 96 / 160. A camera with a false positive on every frame points to a fixed
+    object or to smoke before the labelled ignition, to check in the gallery.
+  - **By hour** (local time): most frames are between 9:00 and 15:00, where 19 % to 33 % of the
+    frames have a false positive; the early and late hours have too few frames (3 to 39) to
+    conclude.
+  - **By box size**: no false-positive box below 16 px, 2.5 % between 16 and 32 px, 21.3 %
+    between 32 and 64, 29.9 % between 64 and 128, 17.1 % between 128 and 256, 29.3 % from
+    256 px on. Most false positives are therefore not tiny SAHI artefacts.
