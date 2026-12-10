@@ -126,8 +126,14 @@ curl -X POST http://localhost:8000/alerts -H "Content-Type: application/json" --
 | 1. Vérification des fichiers | Fait | | Dans `../data/interim/hadil_m3/` (dossier `project_vision_github/data/interim/hadil_m3/`, au-dessus du dépôt, hors Git ; lus sur place, non déplacés). Les 4 SHA-256 correspondent. 5 611 lignes en test et 5 786 en val pour chaque fichier, mêmes images (`sequence_id`, `offset_s`) que mes fichiers I4 : aucune image manquante. SHA-256 de `m3_t5_metrics.json` : `1eedb395a38146ed37c50eddb71d2cbe3dcee7cc5b78b48d0ff3a7147829cfc7`. |
 | 2. Comparaison des 4 détecteurs | Fait | ac6aecc, (docs) | `scripts/frame_detection/m4_protocol_compare.py` + 3 tests. Retrouve exactement ses seuils (0,70, 0,95) et ses chiffres de test « tuned ». Les scores 2 sur 5 reconstruits depuis les scores image seule sont identiques à `frame_predictions.csv` (écart maximal 0). Tableau ajouté aux fiches M4 et M2, au rapport de métriques (`data/processed/frame_detection/figlib_persistence_report.md`, hors Git), au brouillon du rapport (3.3 ter), au guide et en slide de secours S1 (pour rester à 10 slides). |
 | 3. Section « À envoyer à Hadil » | Fait | (docs) | Tableau des 4 modèles avec son protocole. |
-| 4. Relecture de la PR #20 | À faire | | |
+| 4. Relecture de la PR #20 | Fait (brouillon) | (docs) | `docs/review_pr20.md`. PR lue sur `refs/pull/20/head` (`125f5fd`) dans le worktree `../EmberWatch-pr20`, rien modifié. Ses tests : 10 réussis, 1 ignoré (`timm` absent) ; suite complète 293 réussis. Son `AlertPublisher` testé contre mon `POST /alerts` (`feature/m4-taxonomy`) : 201, 200, 409, 422 comme convenu. 2 points bloquants : la route n'existe pas sur sa base (merger `feature/m4-taxonomy` d'abord), et un `TimeoutError` à la lecture n'est pas réessayé (vérifié avec un faux serveur lent). 6 remarques non bloquantes. |
 | 5. Branche fix/m2-review-nits | À faire | | |
+
+- **Disque, 10 décembre vers 14:55 :** C: est tombé à 52 Mo libres pendant la relecture (la
+  première exécution des tests de la PR #20 a eu 3 échecs et 11 erreurs ; les deux suivantes sont
+  vertes, 293 réussis). Aucun gros fichier écrit dans la dernière heure et demie dans le profil,
+  ProgramData ou Windows Update (hors VS Code, Chrome et Téléchargements) ; l'espace est remonté
+  seul à 2,7 Go quelques minutes plus tard. Rien supprimé.
 
 ## Décisions
 
