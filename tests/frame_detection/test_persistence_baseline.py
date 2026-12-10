@@ -8,6 +8,7 @@ from emberwatch.frame_detection.persistence_baseline import (
     add_persistence,
     average_precision,
     best_f1_threshold,
+    best_in_grid,
     evaluate,
     frame_metrics,
     persistence_scores,
@@ -106,6 +107,28 @@ def test_select_on_val_prefers_persistence_against_isolated_false_alarms():
     assert best.val_f1 > grid.query("k == 1 and n == 1")["val_f1"].item()
     top = grid.sort_values("val_f1", ascending=False).iloc[0]
     assert best.val_f1 == top.val_f1
+
+
+def test_best_in_grid_respects_min_k_and_ties():
+    grid = pd.DataFrame(
+        [
+            {"k": 1, "n": 5, "threshold": 0.3, "val_f1": 0.80},
+            {"k": 2, "n": 5, "threshold": 0.2, "val_f1": 0.75},
+            {"k": 2, "n": 3, "threshold": 0.2, "val_f1": 0.75},
+            {"k": 3, "n": 3, "threshold": 0.1, "val_f1": 0.70},
+        ]
+    )
+    assert (best_in_grid(grid).k, best_in_grid(grid).n) == (1, 5)
+    best = best_in_grid(grid, min_k=2)
+    assert (best.k, best.n, best.val_f1) == (2, 3, 0.75)  # tie: smallest n
+    with pytest.raises(ValueError):
+        best_in_grid(grid, min_k=4)
+
+
+def test_select_on_val_min_k_keeps_the_full_grid():
+    val = _frames({"a": [0.0, 0.9, 0.0, 0.6, 0.6, 0.6], "b": [0.9, 0.0, 0.0, 0.7, 0.7, 0.7]})
+    best, grid = select_on_val(val, max_n=3, min_k=2)
+    assert len(grid) == 6 and best.k >= 2
 
 
 def test_evaluate_and_i4_export():

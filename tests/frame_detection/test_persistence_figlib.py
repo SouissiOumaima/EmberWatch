@@ -1,6 +1,7 @@
 import json
 
 import pandas as pd
+import pytest
 
 from emberwatch.frame_detection.figlib_predictions import DETECTION_COLUMNS, file_sha256
 from emberwatch.frame_detection.persistence_baseline import I4_COLUMNS
@@ -81,7 +82,10 @@ def test_end_to_end_selection_i4_and_report(tmp_path):
     assert report["i4"]["sha256"] == file_sha256(out / "frame_predictions.csv")
     assert report["i4"]["model_version"] == i4["model_version"].iloc[0]
     assert report["incomplete"] is False
-    assert report["best_k_ge_2"]["k"] >= 2
+    assert report["min_k"] == 2 and report["selection"]["k"] >= 2
+    # on this fixture the best rule over all k already has k >= 2: nothing is discarded
+    assert report["unconstrained_discarded"] is False
+    assert len(report["notes"]) == 2  # position consistency and label limits
     assert set(report["test"]) == {"all", "unseen cameras"}
     assert "SHA-256" in (out / "figlib_persistence_report.md").read_text("utf-8")
 
@@ -93,3 +97,23 @@ def test_refuses_incomplete_test_unless_allowed(tmp_path):
     assert main([*args, "--allow-incomplete"]) == 0
     report = json.loads((tmp_path / "out" / "figlib_persistence_report.json").read_text("utf-8"))
     assert report["incomplete"] is True
+
+
+def test_k1_rule_is_discarded_and_reported(tmp_path):
+    # with --min-k 3 and n <= 3 the only rule left is 3 of 3; the better k < 3 rule is
+    # evaluated on test and labelled as discarded
+    args = _setup(tmp_path)
+    assert main([*args, "--min-k", "3"]) == 0
+    report = json.loads((tmp_path / "out" / "figlib_persistence_report.json").read_text("utf-8"))
+    assert (report["selection"]["k"], report["selection"]["n"]) == (3, 3)
+    assert report["unconstrained_discarded"] is True
+    assert report["unconstrained_selection"]["k"] < 3
+    assert any("discarded" in rule for rule in report["test"]["all"])
+    assert len(report["notes"]) == 3 and "after the test" in report["notes"][0]
+    i4 = pd.read_csv(tmp_path / "out" / "frame_predictions.csv")
+    assert i4["model_version"].iloc[0].endswith("-k3of3@0.1")
+
+
+def test_min_k_must_fit_the_grid(tmp_path):
+    with pytest.raises(SystemExit):
+        main([*_setup(tmp_path), "--min-k", "4"])
