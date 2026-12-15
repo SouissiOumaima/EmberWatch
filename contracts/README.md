@@ -74,6 +74,12 @@ is true.
   example `pi-w-mobo-c` 2020 frames are 2048 x 1536). The horizontal field of view is the same
   for all sizes and pixels are square, so the axes are never scaled separately: that would
   distort the elevation.
+  If preprocessing resized frames without keeping their proportions (for example FIgLib frames
+  resized to 1856 x 1392 from 3072 x 2048 originals), callers must first undo that resize axis
+  by axis back to the original frame size (with the removed sky rows restored, in original
+  pixels), and only then call `rescale_box` with the original frame size and no `crop_offset`.
+  Example, `hp-n` (3072 x 2048 original): `y2` is 1447.7 after undoing the resize per axis, and
+  1500.7 if the distorted frame is passed directly, about 1.8 degrees of elevation.
 - `uncertainty_m` is the spread of five rays (the central ray, the left and right edges of the
   box, and the central elevation +/- 0.5 degree), measured from the central hit, with a 30 m floor.
   For flagged cameras the left and right rays are widened by `bearing_uncertainty_deg` of

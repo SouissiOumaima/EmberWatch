@@ -26,6 +26,14 @@ def rescale_box(
     so the vertical field of view follows from the aspect ratio of the frame. Scaling the
     axes separately would stretch the rows of a 4:3 frame onto a 3:2 sensor and bias the
     elevation, hence the distance to the fire.
+
+    If preprocessing resized the frames without keeping their proportions (for example FIgLib
+    frames resized to 1856 x 1392 from 3072 x 2048 originals), first undo that resize axis by
+    axis back to the original frame size, with the removed sky rows restored, in original
+    pixels. Only then call this function, with the original frame size and no `crop_offset`.
+    Example, camera `hp-n` (3072 x 2048 original): a box bottom that is `y2 = 1447.7` after
+    undoing the resize per axis becomes `y2 = 1500.7` if the distorted 1856 x 1392 frame is
+    passed directly, about 1.8 degrees of elevation too low.
     """
     x1, y1, x2, y2 = (box.x1, box.y1, box.x2, box.y2) if isinstance(box, Box) else box
     width, height = frame_size
