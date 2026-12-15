@@ -27,7 +27,7 @@ forecasting). Everything else stays inside one scope.
 | ID | Interface | Producer → consumer | Frozen | Until then (mock) |
 |---|---|---|---|---|
 | I1 | `figlib_splits.csv` (FIgLib train / val / test split) | 1 Hadil → 2 Wiem | end of week 2 | `figlib_splits.example.csv` |
-| I2 | `emberwatch.geolocation.locate(box: Box, camera: CameraMeta) -> Location` | 3 Oumaima → 1 Hadil (worker) | signature frozen week 2, implementation week 6 | stub returning the camera position with a large uncertainty |
+| I2 | `emberwatch.geolocation.locate(box: Box, camera: CameraMeta) -> Location` | 3 Oumaima → 1 Hadil (worker) | signature frozen week 2, implementation week 6 | none: implemented (camera position with a large uncertainty when the ray misses the terrain) |
 | I3 | `openapi.yaml` (alerts REST + `/ws/alerts`) | 2 Wiem → 1 Hadil (worker) and frontend | end of week 2 | worker writes its alerts as JSON; frontend runs on `frontend/src/mocks/alerts.json` |
 | I4 | `frame_predictions.csv` (YOLO + persistence scores on the FIgLib test split) and detector weights | 2 Wiem → 1 Hadil | week 4 | `m3_predictions.example.csv` gives the format; M3 is first compared to its own single-frame baseline |
 | I5 | camera metadata (`CameraMeta`, `src/emberwatch/geolocation/cameras.json`) | 3 Oumaima → 1 Hadil and 2 Wiem | end of week 2 | none: real values, one entry per FIgLib `camera_id` |
@@ -51,15 +51,34 @@ no-leakage report. Member 2 only reads it to evaluate M2 on the test split.
 
 ### I2: `locate()`
 
-Plain Python function, no service in between. Input: a `Box` (`[x1, y1, x2, y2]` in original
-pixels) and a `CameraMeta` (`examples/camera.json`). Output: a `Location` in WGS84 with
-`uncertainty_m` and `method` (`examples/location.json`). Only the body changes after week 2;
-`tests/geolocation/test_locate.py` fails if the signature does.
+Plain Python function, no service in between. Input: a `Box` (`[x1, y1, x2, y2]`) and a
+`CameraMeta` (`examples/camera.json`). Output: a `Location` in WGS84 with `uncertainty_m` and
+`method` (`examples/location.json`). The signature is frozen;
+`tests/geolocation/test_locate.py` fails if it changes.
 
-Until week 6 `locate()` is a stub: it returns the camera position with `method` `CAMERA_POSITION`
-and `uncertainty_m` of 10 km, doubled when `camera.orientation_uncertain` is true. The final
-version replaces it with the ray / DEM intersection. `pixel_to_bearing` and `pixel_to_elevation`
-in `emberwatch.geolocation` give the viewing angles of a pixel from the `CameraMeta` values.
+`locate()` casts a ray from the camera through the bottom-centre of the box (the base of the
+plume) and intersects it with the Copernicus GLO-30 DEM (`data/raw/dem`, or the folder in
+`$EMBERWATCH_DEM_DIR`; downloaded by `scripts/geolocation/download_dem.py`), up to 40 km, and
+returns `method` `DEM_RAY`. When the ray does not hit terrain (above the horizon, outside the
+DEM, no DEM tile) or the heading of the camera is unknown, it returns the camera position with
+`method` `CAMERA_POSITION` and `uncertainty_m` of 10 km, doubled when `camera.orientation_uncertain`
+is true.
+
+- The box must be in `camera.image_width` x `camera.image_height` pixels. Callers must rescale
+  boxes taken from frames of another size (see `quality.image_sizes` in `cameras.json`; for
+  example `pi-w-mobo-c` 2020 frames are 2048 x 1536). The horizontal field of view is the same for
+  all sizes, so scale both axes by `image_width / frame_width` about the centre of the frame.
+- `uncertainty_m` is the spread of five rays (the central ray, the left and right edges of the
+  box, and the central elevation +/- 0.5 degree), measured from the central hit, with a 30 m floor.
+  For flagged cameras the left and right rays are widened by `bearing_uncertainty_deg` of
+  `cameras.json`.
+- On five FIgLib sequences with a known fire location, the error was 2.8 to 3.1 km on the two
+  fires seen from `hp-n` and 11 to 27 km on the three Valley Fire views (median 11.2 km),
+  where the plume base is hidden behind a ridge. The bottom-centre anchor was chosen after
+  looking at these sequences, so the figures are indicative only.
+
+`pixel_to_bearing` and `pixel_to_elevation` in `emberwatch.geolocation` give the viewing angles
+of a pixel from the `CameraMeta` values.
 
 ### I3: alerts API
 
