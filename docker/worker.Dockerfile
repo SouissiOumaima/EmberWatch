@@ -13,12 +13,20 @@ RUN apt-get update \
 WORKDIR /app
 
 COPY requirements/ requirements/
+# geolocation.txt: locate() needs pyproj, and rasterio to read the DEM tiles.
 RUN pip install torch --index-url https://download.pytorch.org/whl/cpu \
-    && pip install -r requirements/base.txt "timm>=0.9" "opencv-python-headless>=4.9"
+    && pip install -r requirements/base.txt -r requirements/geolocation.txt \
+        "timm>=0.9" "opencv-python-headless>=4.9"
 
 COPY pyproject.toml README.md ./
 COPY src/ src/
-RUN pip install --no-deps .
+# Editable install: the package keeps reading src/emberwatch/geolocation/cameras.json, which a
+# regular install would leave out (no package data).
+RUN pip install --no-deps -e .
+
+# Copernicus DEM tiles (scripts/geolocation/download_dem.py) in the mounted data folder.
+# Without them locate() falls back to the camera position (CAMERA_POSITION).
+ENV EMBERWATCH_DEM_DIR=/app/data/raw/dem
 
 COPY backend/ backend/
 COPY contracts/ contracts/
