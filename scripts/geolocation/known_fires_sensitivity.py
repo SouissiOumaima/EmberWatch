@@ -6,8 +6,10 @@ The box of each sequence is moved in the pixels of its own frame:
 - bottom edge only (y2) by -2, -1, +1, +2 pixels (positive = lower in the image);
 - whole box horizontally by -2 and +2 pixels.
 
-Writes reports/geolocation/known_fires_sensitivity.csv: one row per shift, then one SUMMARY row per
-sequence (minimum and maximum error over all shifts, methods seen).
+Writes reports/geolocation/known_fires_sensitivity.csv: one row per shift (central ray elevation,
+distance from the camera to the terrain hit, empty when the ray does not hit and the camera position
+is returned), then one SUMMARY row per sequence (minimum and maximum error over all shifts, methods
+seen).
 
     python scripts/geolocation/known_fires_sensitivity.py
 """
@@ -23,11 +25,11 @@ from pathlib import Path
 from pyproj import Geod
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from known_fires import FIRES, to_camera_pixels  # noqa: E402
+from known_fires import FIRES  # noqa: E402
 
 from emberwatch.common.contracts import CameraMeta  # noqa: E402
 from emberwatch.common.geo import haversine_m  # noqa: E402
-from emberwatch.geolocation import pixel_to_elevation  # noqa: E402
+from emberwatch.geolocation import pixel_to_elevation, rescale_box  # noqa: E402
 from emberwatch.geolocation.dem import default_dem  # noqa: E402
 from emberwatch.geolocation.locate import CAMERAS_JSON, locate_with_dem  # noqa: E402
 
@@ -39,7 +41,8 @@ SHIFTS = [
 ]  # fmt: skip
 COLUMNS = [
     "sequence_id", "camera_id", "camera_to_fire_km", "shift", "shift_px", "ray_elevation_deg",
-    "error_m", "method", "uncertainty_m", "error_min_m", "error_max_m", "methods_seen",
+    "impact_distance_km", "error_m", "method", "uncertainty_m", "error_min_m", "error_max_m",
+    "methods_seen",
 ]  # fmt: skip
 
 
@@ -59,18 +62,24 @@ def main() -> None:
         distance_km = GEOD.inv(camera.lon, camera.lat, fire.lon, fire.lat)[2] / 1000
         results = []
         for kind, px in SHIFTS:
-            box = to_camera_pixels(shifted(fire.box, kind, px), fire.frame_size, camera)
+            box = rescale_box(shifted(fire.box, kind, px), fire.frame_size, camera)
             loc = locate_with_dem(box, camera, dem, anchor="bottom")
             elevation = pixel_to_elevation(
                 box.y2, camera.image_height, camera.vfov_deg, camera.tilt_deg
             )
             error = haversine_m(loc.lat, loc.lon, fire.lat, fire.lon)
+            hit = loc.method.value == "DEM_RAY"
+            impact_km = (
+                GEOD.inv(camera.lon, camera.lat, loc.lon, loc.lat)[2] / 1000 if hit else None
+            )
             results.append((kind, px, error, loc.method.value))
             rows.append(
                 {
                     "sequence_id": fire.sequence_id, "camera_id": fire.camera_id,
                     "camera_to_fire_km": f"{distance_km:.1f}", "shift": kind, "shift_px": px,
-                    "ray_elevation_deg": f"{elevation:+.3f}", "error_m": f"{error:.0f}",
+                    "ray_elevation_deg": f"{elevation:+.3f}",
+                    "impact_distance_km": "" if impact_km is None else f"{impact_km:.1f}",
+                    "error_m": f"{error:.0f}",
                     "method": loc.method.value, "uncertainty_m": f"{loc.uncertainty_m:.0f}",
                 }
             )  # fmt: skip
