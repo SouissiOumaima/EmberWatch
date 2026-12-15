@@ -38,6 +38,12 @@ Example (10 test cameras, one recorded minute per second):
         --encoder models/baseline_best.pt --m3 models/m3_t5_best.pt \\
         --metrics models/m3_t5_metrics.json --cameras 10 --speed 60 \\
         --api-url http://localhost:8000
+
+Same replay with the baseline, the calibrated rule of WP 1.7 and the ONNX graphs of WP 1.9:
+    python -m backend.app.workers.inference_worker \
+        --frames-root data/interim/figlib_1040x1856 --encoder models/baseline_best.pt \
+        --alert-rule reports/temporal_detection/alert_rule/alert_rules.json \
+        --onnx models/onnx --cameras 10 --speed 60 --api-url http://localhost:8000
 """
 
 from __future__ import annotations
@@ -413,6 +419,12 @@ def main(argv: list[str] | None = None) -> int:
         help="Model key in alert_rules.json (default: m3_t5 with --m3, else baseline).",
     )
     parser.add_argument("--operating-point", default="best_f1", help="e.g. fa_le_5_per_day.")
+    parser.add_argument(
+        "--onnx",
+        type=Path,
+        help="Folder of the ONNX graphs (export_onnx): run the models in ONNX Runtime.",
+    )
+    parser.add_argument("--int8", action="store_true", help="With --onnx: the INT8 graphs.")
     parser.add_argument("--speed", type=float, default=60.0, help="0: as fast as possible.")
     parser.add_argument("--api-url", help="Backend URL, e.g. http://localhost:8000.")
     parser.add_argument("--dry-run", type=Path, help="Write alerts as JSON lines here instead.")
@@ -426,6 +438,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--report", type=Path, default=Path("replay_report.json"))
     parser.add_argument("--device", help="cpu or cuda (default: cuda if available).")
     args = parser.parse_args(argv)
+    if args.int8 and not args.onnx:
+        parser.error("--int8 needs --onnx (the folder of the exported graphs)")
 
     rule_config = None
     if args.alert_rule:
@@ -458,6 +472,8 @@ def main(argv: list[str] | None = None) -> int:
         n=args.n,
         device=args.device,
         rule_config=rule_config,
+        onnx_dir=args.onnx,
+        onnx_int8=args.int8,
     )
     publisher = AlertPublisher(api_url=args.api_url, dry_run=args.dry_run)
     report = run(
