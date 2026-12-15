@@ -198,17 +198,27 @@ par `--speed`. Pour chaque image, le worker :
 Le worker tourne dans son propre processus (service `worker` de docker-compose, profil `demo`), qui attend que
 l'API soit en bonne santé.
 
-**Rejeu sur 3 caméras du test** (PC de Hadil, CPU, 243 images, sans API) :
+Avec `--onnx`, l'encodeur et la tête tournent dans ONNX Runtime (graphes du lot 1.9, `--int8` pour les versions
+INT8) ; les scores sont identiques à ceux de PyTorch (écart inférieur à 10⁻⁴, testé).
 
-| Caméra | M3, 2 sur 3 à 0,95 (10 déc.) | Référence, règle 1.7 meilleur F1 (15 déc.) |
-|---|---|---|
-| `hp-n` | détecté à +4 min | détecté à +3 min |
-| `syp-n` | détecté à +7 min | détecté à +6 min |
-| `hp-w` | fausse alarme à −15 min, puis détecté à +10 min | fausse alarme à −14 min, puis détecté à +10 min |
-| Latence par image | moyenne 2,3 s, p95 3,0 s | moyenne 1,0 s, p95 1,1 s |
+**Correction d'un défaut.** Jusqu'au 15 décembre, le worker calculait les pas de temps donnés à M3 à partir
+d'horodatages Unix en float32, qui ne sont exacts qu'à 128 s près vers 1,6·10⁹ s : deux pas d'une minute
+arrivaient comme 128 s puis 0 s. L'entraînement et l'évaluation (sections 3 à 6) n'étaient pas touchés, car ils
+calculent les écarts en float64. Le rejeu M3 ci-dessous est celui fait après la correction ; avant, `hp-n` était
+détecté à +4 min au lieu de +3 min, le reste était identique.
 
-À une image par minute et par caméra, un seul processus CPU suit largement 20 caméras en temps réel. Les deux
-rejeux n'ont pas été faits avec la même charge de la machine : les latences ne se comparent pas entre elles.
+**Rejeu sur 3 caméras du test** (PC de Hadil, CPU, 243 images, sans API, même soirée) :
+
+| Caméra | M3, 2 sur 3 à 0,95 (PyTorch) | Référence, règle 1.7 meilleur F1 (PyTorch) | Référence, règle 1.7 meilleur F1 (ONNX FP32) |
+|---|---|---|---|
+| `hp-n` | détecté à +3 min | détecté à +3 min | détecté à +3 min |
+| `syp-n` | détecté à +7 min | détecté à +6 min | détecté à +6 min |
+| `hp-w` | fausse alarme à −15 min, puis détecté à +10 min | fausse alarme à −14 min, puis détecté à +10 min | fausse alarme à −14 min, puis détecté à +10 min |
+| Latence par image (moyenne / p95) | 0,96 s / 1,00 s | 1,01 s / 1,05 s | **0,58 s / 0,62 s** |
+
+La version ONNX donne exactement les mêmes alertes, 1,7 fois plus vite. À une image par minute et par caméra, un
+seul processus CPU suit environ 60 caméras en temps réel avec PyTorch, et une centaine avec ONNX. La charge de la
+machine varie d'une exécution à l'autre : les latences sont des ordres de grandeur.
 
 ## 8. Export ONNX et INT8 (lot 1.9)
 
