@@ -2,3 +2,5 @@
 torch>=2.2
 timm>=0.9
 opencv-python>=4.9
+onnx>=1.16
+onnxruntime>=1.17
