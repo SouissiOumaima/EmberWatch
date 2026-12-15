@@ -24,7 +24,13 @@ def test_locate_signature_is_frozen():
     assert get_type_hints(locate) == {"box": Box, "camera": CameraMeta, "return": Location}
 
 
-def test_stub_returns_the_position_of_a_real_camera(cameras):
+@pytest.fixture
+def no_dem(monkeypatch, tmp_path):
+    """Point `locate()` at an empty DEM folder."""
+    monkeypatch.setenv("EMBERWATCH_DEM_DIR", str(tmp_path))
+
+
+def test_without_dem_locate_returns_the_camera_position(cameras, no_dem):
     camera = cameras["rm-n-mobo-c"]
     location = locate(BOX, camera)
     assert (location.lat, location.lon) == (camera.lat, camera.lon)
@@ -33,7 +39,7 @@ def test_stub_returns_the_position_of_a_real_camera(cameras):
 
 
 @pytest.mark.parametrize("camera_id", ["lo-s-mobo-c", "smer-tcs9-mobo-c"])
-def test_uncertain_orientation_gives_a_larger_uncertainty(cameras, camera_id):
+def test_uncertain_orientation_gives_a_larger_uncertainty(cameras, camera_id, no_dem):
     assert locate(BOX, cameras[camera_id]).uncertainty_m > FALLBACK_UNCERTAINTY_M
 
 
