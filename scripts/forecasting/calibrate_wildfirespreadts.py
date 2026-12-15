@@ -37,7 +37,9 @@ from wsts_fold1_report import (  # noqa: E402
     INK,
     INK_SECONDARY,
     LABELS,
+    CommaFormatter,
     PairedWindows,
+    fr,
     load_model,
     style,
 )
@@ -179,7 +181,8 @@ def reliability_figure(results: dict, path: Path) -> None:
             top.plot(bins.mean_probability[shown], bins.frequency[shown], marker="o", markersize=5,
                      color=colour or COLOURS[model], linewidth=width, linestyle=linestyle,
                      markeredgecolor="white", markeredgewidth=1,
-                     label=f"{label} : ECE {r['ece']:.4f}, Brier {r['brier']:.4f}")  # fmt: skip
+                     label=f"{label} : ECE {fr(r['ece'], 4)}, "
+                           f"Brier {fr(r['brier'], 4)}")  # fmt: skip
         centres = (results[model]["before"]["bins"].edges[:-1] + 1 / (2 * N_BINS))[:N_BINS]
         for key, colour, offset in (
             ("before", "#8a8a8a", -0.012),
@@ -189,7 +192,7 @@ def reliability_figure(results: dict, path: Path) -> None:
                 centres + offset, results[model][key]["bins"].count, width=0.022, color=colour
             )
         slope, bias = results[model]["slope"], results[model]["bias"]
-        top.set_title(f"{LABELS[model]} : T = {slope:.2f}, biais = {bias:.2f}", color=INK,
+        top.set_title(f"{LABELS[model]} : T = {fr(slope, 2)}, biais = {fr(bias, 2)}", color=INK,
                       fontsize=10, loc="left")  # fmt: skip
         top.set_xscale("log")
         top.set_yscale("log")
@@ -201,6 +204,7 @@ def reliability_figure(results: dict, path: Path) -> None:
         top.grid(color=GRID, linewidth=0.6, which="major")
         bottom.set_yscale("log")
         bottom.set_xlim(0, 1)
+        bottom.xaxis.set_major_formatter(CommaFormatter())
         bottom.set_xlabel("probabilité prédite (gris : avant ; couleur : température + biais)",
                           color=INK_SECONDARY, fontsize=9)  # fmt: skip
         bottom.set_ylabel("pixels (échelle log)", color=INK_SECONDARY, fontsize=9)

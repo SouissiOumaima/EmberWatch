@@ -33,9 +33,11 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
 import torch
-from matplotlib.colors import ListedColormap
+from matplotlib.colors import ListedColormap, LogNorm
+from matplotlib.ticker import ScalarFormatter
 from torch.utils.data import DataLoader, Dataset
 
+from emberwatch.forecasting.calibration import apply_affine
 from emberwatch.forecasting.data.datacube import WstsStats, load_wildfirespreadts, wsts_layout
 from emberwatch.forecasting.evaluate import ScoreHistogram, average_precision
 from emberwatch.forecasting.inference import resolve_device
@@ -171,8 +173,24 @@ def parse_log(path: Path) -> dict[str, list]:
     return {"epoch": epochs, "loss": loss, "ap": ap, "best": best}
 
 
+def fr(value: float, digits: int = 2) -> str:
+    """Number with a decimal comma, as in the written report."""
+    return f"{value:.{digits}f}".replace(".", ",")
+
+
+class CommaFormatter(ScalarFormatter):
+    """Tick labels with a decimal comma."""
+
+    def __init__(self) -> None:
+        super().__init__(useOffset=False)
+
+    def __call__(self, x, pos=None):
+        return super().__call__(x, pos).replace(".", ",")
+
+
 def style(ax) -> None:
     ax.set_facecolor("white")
+    ax.yaxis.set_major_formatter(CommaFormatter())
     for side in ("top", "right"):
         ax.spines[side].set_visible(False)
     for side in ("left", "bottom"):
@@ -187,7 +205,7 @@ def curves_figure() -> None:
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.2))
     for key, ylabel, title in (
         ("loss", "perte d'entraînement (BCE pondérée)", "Perte d'entraînement"),
-        ("ap", "AP sur les imprimettes 2020", "AP de validation (imprimettes 128 × 128, 2020)"),
+        ("ap", "AP sur les recadrages 2020", "AP de validation (recadrages 128 × 128, 2020)"),
     ):
         ax = axes[0 if key == "loss" else 1]
         style(ax)
@@ -205,7 +223,7 @@ def curves_figure() -> None:
                         markeredgecolor="white", markeredgewidth=1.5)  # fmt: skip
                 above = model == "convlstm"
                 ax.annotate(
-                    f"meilleure époque {b} : {log['ap'][b - 1]:.4f}", (b, log["ap"][b - 1]),
+                    f"meilleure époque {b} : {fr(log['ap'][b - 1], 4)}", (b, log["ap"][b - 1]),
                     xytext=(b, 0.434 if above else 0.318), textcoords="data",
                     color=INK, fontsize=8, ha="center",
                     arrowprops={"arrowstyle": "-", "color": colour, "linewidth": 1},
@@ -239,7 +257,7 @@ def bars_figure(rows: list[dict]) -> None:
         for i, row in enumerate(rows):
             value = float(row[key])
             ax.bar(i, value, width=0.62, color=COLOURS[row["model"]])
-            ax.text(i, value + 0.012, f"{value:.4f}", ha="center", fontsize=9, color=INK)
+            ax.text(i, value + 0.012, fr(value, 4), ha="center", fontsize=9, color=INK)
         ax.set_xticks(range(len(rows)), [LABELS[r["model"]].replace(" (", "\n(") for r in rows])
         ax.tick_params(axis="x", labelsize=8, colors=INK)
         ax.set_ylim(0, 0.7)
@@ -433,6 +451,8 @@ def examples_figure(scored: dict) -> None:
     conv = scored["models"]["convlstm"][0]
     predict = model_predict(conv, "convlstm", device)
     fire_channel = scored["models"]["unet"][1].fire_channel
+    saved = torch.load(CHECKPOINTS["convlstm"], map_location="cpu", weights_only=True)
+    temperature, bias = float(saved["temperature"]), float(saved["bias"])  # fitted on val 2020
     chosen = pick_examples(scored)
     panels = []
     for reason, i, stem in chosen:
@@ -441,8 +461,8 @@ def examples_figure(scored: dict) -> None:
         prev = x5[-1, fire_channel] > 0
         true_next = (target > 0) & valid
         logits = predict(torch.from_numpy(x5)[None])[0].astype(np.float64)
-        prob = np.where(valid, 1 / (1 + np.exp(-logits)), np.nan)
-        rows, cols = np.where(prev | true_next | (np.nan_to_num(prob) > 0.99))
+        prob = np.where(valid, apply_affine(logits, temperature, bias), np.nan)
+        rows, cols = np.where(prev | true_next | (np.nan_to_num(prob) > 0.1))
         pad = 12
         sl = (
             slice(max(rows.min() - pad, 0), min(rows.max() + pad + 1, prob.shape[0])),
@@ -470,9 +490,11 @@ def examples_figure(scored: dict) -> None:
         ):
             ax.imshow(image, cmap=fire_cmap, vmin=0, vmax=1, interpolation="nearest")
             ax.set_title(title, fontsize=8.5, color=INK, loc="left")
-        im = axes[2].imshow(prob[sl], cmap="viridis", vmin=0, vmax=1, interpolation="nearest")
+        im = axes[2].imshow(
+            prob[sl], cmap="viridis", norm=LogNorm(vmin=1e-3, vmax=1), interpolation="nearest"
+        )
         axes[2].contour(true_next[sl], levels=[0.5], colors="#d73027", linewidths=0.9)
-        axes[2].set_title(f"ConvLSTM, probabilité en t+1 (AP {ap:.2f})", fontsize=8.5,
+        axes[2].set_title(f"ConvLSTM, probabilité en t+1 (AP {fr(ap, 2)})", fontsize=8.5,
                           color=INK, loc="left")  # fmt: skip
         axes[0].set_ylabel(f"{stem}\n{reason}", fontsize=8, color=INK_SECONDARY)
         for ax in axes:
@@ -482,8 +504,9 @@ def examples_figure(scored: dict) -> None:
     fig.colorbar(im, cax=cax).ax.tick_params(labelsize=7)
     fig.text(
         0.01, 0.003,
-        "Un pixel = 375 m. Contour rouge : feu réel de t+1. Les probabilités sont brutes (non "
-        "calibrées, perte pondérée) : le seuil de F1 est 0,99.",
+        "Un pixel = 375 m. Contour rouge : feu réel de t+1. Probabilités calibrées (température "
+        f"{fr(temperature, 2)}, biais {fr(bias, 2)}, ajustés sur la validation 2020), "
+        "échelle de couleur logarithmique de 0,001 à 1.",
         fontsize=8, color=INK_SECONDARY,
     )  # fmt: skip
     fig.subplots_adjust(left=0.07, right=0.95, top=0.96, bottom=0.04)
