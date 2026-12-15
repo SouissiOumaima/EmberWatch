@@ -14,7 +14,7 @@ Deux jeux de données sont utilisés. NDWS, petit et rapide, sert à valider le 
 | Licence | CC BY 4.0 | CC BY 4.0 |
 | Taille du téléchargement | 3,96 Go | 48,4 Go (une archive zip) |
 | Contenu | 18 545 échantillons (train 14 979, eval 1 877, test 1 689) | 607 feux, 13 607 images journalières |
-| Zone et période | États-Unis continentaux, 2012–2020 | États-Unis, 2018–2021 |
+| Zone et période | États-Unis continentaux, 2012–2020 | ouest des États-Unis, 2018–2021 |
 | Résolution | 1 km, tuiles de 64 × 64 km | 375 m, images complètes par feu et par jour |
 | Variables | 11 variables explicatives (relief, vent, températures, humidité, précipitations, indice de sécheresse, NDVI, composante d'énergie libérée, population) et le masque de feu du jour t | 23 bandes par jour (météo, relief, végétation MODIS/VIIRS, occupation du sol, prévisions, détections de feu actif) |
 | Cible | masque de feu au jour t + 1 | masque de feu au jour t + 1 |
@@ -141,7 +141,7 @@ Une régularisation plus forte supprime le surapprentissage, et un modèle quatr
 
 Test 2021, images complètes (254,8 millions de pixels, 0,29 % de feu), 7 canaux « végétation », une graine (`wildfirespreadts_fold1_results.csv`) :
 
-| Modèle | AP validation 2020 | AP test | Précision | Rappel | F1 | Seuil | Meilleure époque | AP / persistance | Rapport du papier |
+| Modèle | AP validation 2020 (images complètes) | AP test | Précision | Rappel | F1 | Seuil | Meilleure époque | AP / persistance | Rapport du papier |
 |---|---|---|---|---|---|---|---|---|---|
 | Persistance | 0,1959 | 0,2872 | 0,534 | 0,535 | 0,535 | 0,5 | – | 1,00 | 1,00 |
 | Régression logistique | 0,2805 | 0,4033 | 0,507 | 0,569 | 0,536 | 0,032 | – | 1,40 | 1,45 |
@@ -150,11 +150,15 @@ Test 2021, images complètes (254,8 millions de pixels, 0,29 % de feu), 7 canaux
 
 Le rapport du papier pour UTAE est de 1,93 ; UTAE n'est pas entraîné ici. L'arrêt anticipé a arrêté l'U-Net à l'époque 31 et le ConvLSTM à l'époque 24.
 
+La colonne « AP validation 2020 » est calculée sur les images complètes de 2020, celles qui servent à choisir le seuil. La figure des courbes d'entraînement montre en revanche l'AP sur les recadrages de 2020, qui sert à l'arrêt anticipé (0,4204 pour le ConvLSTM et 0,4098 pour le U-Net) : les deux valeurs diffèrent légèrement (0,4187 et 0,4082 sur les images complètes).
+
 ![AP et F1 des quatre modèles sur le test 2021](figures/fold1_test_ap_f1.png)
 
-![Perte et AP de validation par époque (U-Net et ConvLSTM)](figures/fold1_training_curves.png)
+![Perte d'entraînement et AP de validation sur les recadrages 2020, par époque (U-Net et ConvLSTM)](figures/fold1_training_curves.png)
 
-![Feu au jour t, feu réel au jour t + 1 et probabilité du ConvLSTM sur quatre feux de test](figures/fold1_examples.png)
+![Feu au jour t, feu réel au jour t + 1 et probabilité calibrée du ConvLSTM (échelle logarithmique) sur quatre feux de test](figures/fold1_examples.png)
+
+La troisième figure montre quatre fenêtres de test choisies par règle : l'exemple de l'export I6, puis les fenêtres aux 90e, 50e et 10e centiles de l'AP du ConvLSTM parmi celles qui ont au moins 200 pixels en feu le jour cible. Les probabilités sont calibrées (section 6), donc la première ligne correspond à l'export I6.
 
 ### Persistance : contrôle du pipeline
 

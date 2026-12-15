@@ -1,9 +1,11 @@
 # Étude de cas Tunisie : incendies de juillet 2023 (nord-ouest)
 
 Étude **qualitative** de la propagation de deux feux de forêt documentés, à partir des détections
-VIIRS 375 m de la NASA FIRMS, et analyse de ce qui sépare ces feux des données américaines
+VIIRS 375 m de la NASA FIRMS, et analyse de ce qui sépare ces feux des données de l'ouest des États-Unis
 (WildfireSpreadTS) sur lesquelles nos modèles sont entraînés. Aucun score du modèle n'est
-rapporté : les entrées météo nécessaires n'existent pas pour la Tunisie dans notre pipeline (section 3).
+rapporté : les produits VIIRS de réflectance et de végétation (VNP09GA, VNP13A1), qui alimentent les
+7 canaux « végétation » utilisés par nos modèles du pli 1, n'ont pas été téléchargés (compte NASA Earthdata
+nécessaire, non créé ; section 3).
 
 ## 1. Les feux étudiés
 
@@ -90,12 +92,14 @@ sont dans `foyers.csv`, pas dans ce tableau.
 
 ## 3. Ce que nos modèles pourraient utiliser en Tunisie
 
-Nos modèles (ConvLSTM sur 5 jours, U-Net, régression logistique) utilisent **22 des 23 canaux** de
-WildfireSpreadTS (Gerard et al., NeurIPS 2023, ouest des États-Unis, 2018 à 2021, pixels de 375 m) : le canal
-d'indice 17, la pluie prévue, est écarté parce que son régime change au cours de la période (la définition passe de
-« somme » à « dernière valeur » le 8 novembre 2019, puis les valeurs retombent presque à zéro le 23 mars 2021). Le groupe
-« végétation » compte **7 canaux** en entrée : M11, I2, I1, NDVI, EVI2, un masque de végétation manquante et
-le masque de feu actif.
+Les modèles du pli 1 (ConvLSTM sur 5 jours, U-Net, régression logistique) utilisent uniquement le groupe
+« végétation » de WildfireSpreadTS (Gerard et al., NeurIPS 2023, ouest des États-Unis, 2018 à 2021, pixels de
+375 m) : **7 canaux** en entrée, M11, I2, I1, NDVI, EVI2, un masque de végétation manquante et le masque de feu
+actif. Aucun canal GRIDMET n'y figure. Le pipeline de données conserve par ailleurs 22 des 23 canaux de
+WildfireSpreadTS : le canal d'indice 17, la pluie prévue, est écarté parce que son régime change au cours de la
+période (la définition passe de « somme » à « dernière valeur » le 8 novembre 2019, puis les valeurs retombent
+presque à zéro le 23 mars 2021). Les 22 canaux ne servent qu'à des jeux de variables plus riches, qui n'ont pas été
+entraînés pour le pli 1.
 
 | Canaux WildfireSpreadTS | Source d'origine | Tunisie |
 |---|---|---|
@@ -108,11 +112,13 @@ le masque de feu actif.
 | ERC (energy release component) | GRIDMET, modèles de combustible américains | **Sans équivalent direct.** Indice de substitution possible : FWI calculé à partir d'ERA5, qui n'a pas la même échelle |
 | PDSI | GRIDMET | **Remplaçable** par un indice de sécheresse global (par exemple PDSI de TerraClimate, ou SPEI/ERA5-Land) |
 
-Conséquence : la configuration « végétation seule » (les 7 canaux ci-dessus) est la
-seule exécutable sans les canaux GRIDMET, et elle ne l'est pas non plus ici tant que les produits VIIRS ne sont pas
-téléchargés. **Nous n'avons donc fait tourner aucun modèle sur la Tunisie et n'annonçons aucun AP ni F1.**
-Étape suivante réaliste : récupérer VNP09GA et VNP13A1, tester la configuration végétation seule, puis
-ajouter ERA5 en ré-entraînant ou en recalibrant les statistiques de normalisation.
+Conséquence : les modèles du pli 1 n'ont besoin que des 7 canaux « végétation », tous issus de VIIRS : le masque
+de feu actif est disponible (FIRMS), mais les réflectances et les indices de végétation (VNP09GA, VNP13A1) ne sont
+pas téléchargés, faute de compte NASA Earthdata. **Nous n'avons donc fait tourner aucun modèle sur la Tunisie et
+n'annonçons aucun AP ni F1.** La météo (GRIDMET, remplaçable par ERA5) n'importe que pour des jeux de variables plus
+riches que le groupe « végétation ». Étape suivante réaliste : récupérer VNP09GA et VNP13A1, tester la
+configuration végétation seule, puis ajouter ERA5 pour un jeu de variables plus riche, en ré-entraînant ou en
+recalibrant les statistiques de normalisation.
 
 ## 4. Écart de domaine
 
@@ -125,7 +131,7 @@ déborde sur la côte ou un lac, la carte WorldCover est à 10 m.*
 
 - **Végétation.** Aux détections, WorldCover donne 75 % d'arbres à Melloula et 62 % d'arbres plus 23 % d'arbustes
   à El Krib (la fenêtre d'El Krib est à 65 % de cultures). Il s'agit de pinèdes et de maquis méditerranéens ; la
-  base américaine est dominée par conifères, prairies et chaparral. La Californie de WildfireSpreadTS est
+  base de l'ouest des États-Unis est dominée par conifères, prairies et chaparral. La Californie de WildfireSpreadTS est
   l'analogue le plus proche (été chaud et sec) : c'est une hypothèse, que nous n'avons pas testée.
 - **Climat.** Une canicule à 49 °C est un cas extrême ; il se peut que les températures et humidités de ces jours
   sortent de la plage vue à l'entraînement. À vérifier une fois les entrées ERA5 construites.
@@ -133,7 +139,7 @@ déborde sur la côte ou un lac, la carte WorldCover est à 10 m.*
   El Krib (411 m et 4° pour la zone). Nous n'avons pas calculé les statistiques équivalentes pour WildfireSpreadTS : pas de comparaison chiffrée.
 - **Taille et durée des feux.** Ces feux durent un à trois jours de détection, alors que nos modèles reçoivent
   cinq jours d'historique : l'essentiel de l'entrée serait vide. Les fenêtres de 128 × 128 pixels de l'entraînement
-  couvrent 48 km de côté, bien plus que l'emprise de ces feux (au plus 7,3 km sur 4,0 km pour le foyer principal de Melloula).
+  couvrent 48 km de côté, bien plus que l'emprise de ces feux (au plus 7,6 km sur 4,5 km pour le foyer principal de Melloula, toutes dates confondues).
 - **Observation.** Deux satellites seulement ont été téléchargés (Suomi NPP, NOAA-20). Les détections dépendent de
   l'heure de passage, de la fumée et des nuages : l'absence de détection le 21 ou le 23 juillet ne prouve pas l'absence de feu.
 
