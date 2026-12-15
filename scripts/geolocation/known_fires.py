@@ -27,9 +27,9 @@ from pathlib import Path
 
 from pyproj import Geod
 
-from emberwatch.common.contracts import Box, CameraMeta
+from emberwatch.common.contracts import CameraMeta
 from emberwatch.common.geo import haversine_m
-from emberwatch.geolocation import pixel_to_bearing
+from emberwatch.geolocation import pixel_to_bearing, rescale_box
 from emberwatch.geolocation.dem import default_dem
 from emberwatch.geolocation.locate import CAMERAS_JSON, locate_with_dem
 
@@ -81,25 +81,8 @@ COLUMNS = [
 ]  # fmt: skip
 
 
-def to_camera_pixels(box: tuple[float, ...], size: tuple[int, int], camera: CameraMeta) -> Box:
-    """Express a box drawn on a frame of another size in the pixels of `camera.image_*`.
-
-    The horizontal field of view is the same for every frame size of a camera, so the frame is
-    scaled uniformly about its centre.
-    """
-    scale = camera.image_width / size[0]
-    cx, cy = size[0] / 2, size[1] / 2
-    x1, y1, x2, y2 = box
-    return Box(
-        x1=camera.image_width / 2 + (x1 - cx) * scale,
-        y1=camera.image_height / 2 + (y1 - cy) * scale,
-        x2=camera.image_width / 2 + (x2 - cx) * scale,
-        y2=camera.image_height / 2 + (y2 - cy) * scale,
-    )
-
-
 def evaluate(fire: KnownFire, camera: CameraMeta, dem) -> dict:
-    box = to_camera_pixels(fire.box, fire.frame_size, camera)
+    box = rescale_box(fire.box, fire.frame_size, camera)
     true_azimuth, _, distance = GEOD.inv(camera.lon, camera.lat, fire.lon, fire.lat)
     row = {
         "fire": fire.sequence_id.split("_")[1],

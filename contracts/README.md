@@ -64,10 +64,16 @@ DEM, no DEM tile) or the heading of the camera is unknown, it returns the camera
 `method` `CAMERA_POSITION` and `uncertainty_m` of 10 km, doubled when `camera.orientation_uncertain`
 is true.
 
-- The box must be in `camera.image_width` x `camera.image_height` pixels. Callers must rescale
-  boxes taken from frames of another size (see `quality.image_sizes` in `cameras.json`; for
-  example `pi-w-mobo-c` 2020 frames are 2048 x 1536). The horizontal field of view is the same for
-  all sizes, so scale both axes by `image_width / frame_width` about the centre of the frame.
+- The box must be in `camera.image_width` x `camera.image_height` pixels. Callers must pass the
+  box through `emberwatch.geolocation.rescale_box(box, frame_size, camera, crop_offset)` before
+  `locate()`, with `frame_size` the (width, height) of the original frame before any crop and
+  `crop_offset` the (left, top) pixels removed by preprocessing, in original pixels (FIgLib
+  frames lose 352 sky rows: 1856 x 1392 -> 1856 x 1040, so `crop_offset=(0, 352)`). The crop
+  offset is added back first, then one uniform scale `camera.image_width / frame_width` is
+  applied about the image centre (sizes are in `quality.image_sizes` of `cameras.json`; for
+  example `pi-w-mobo-c` 2020 frames are 2048 x 1536). The horizontal field of view is the same
+  for all sizes and pixels are square, so the axes are never scaled separately: that would
+  distort the elevation.
 - `uncertainty_m` is the spread of five rays (the central ray, the left and right edges of the
   box, and the central elevation +/- 0.5 degree), measured from the central hit, with a 30 m floor.
   For flagged cameras the left and right rays are widened by `bearing_uncertainty_deg` of
