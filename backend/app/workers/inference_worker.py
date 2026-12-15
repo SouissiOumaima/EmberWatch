@@ -25,9 +25,9 @@ false alarms of this report are not directly comparable with those of `metrics.j
 Boxes are given to `locate()` in the pixels of `cameras.json`. Our frames are stored
 resized, so the original size of each sequence comes from `--frame-sizes` (see
 `scripts/temporal_detection/figlib_frame_sizes.py`); an old 4:3 frame is then scaled
-uniformly about its centre onto the camera image. A sequence missing there is assumed to be
-recorded at the camera size (with a warning): its bearing is right but the elevation, hence
-the DEM distance, can be off for old 4:3 sequences.
+uniformly about its centre onto the camera image (`emberwatch.geolocation.rescale_box`). A
+sequence missing there is assumed to be recorded at the camera size (with a warning): its
+bearing is right but the elevation, hence the DEM distance, can be off for old 4:3 sequences.
 
 `POST /alerts` comes with the M4 taxonomy branch (`feature/m4-taxonomy`): against an API
 without it the first alert gets 404/405 and is reported as `failed` with that reason.
@@ -56,7 +56,7 @@ import numpy as np
 import pandas as pd
 
 from emberwatch.common.contracts import Alert, Box, CameraMeta
-from emberwatch.geolocation import locate, pixel_to_bearing, pixel_to_elevation
+from emberwatch.geolocation import locate, pixel_to_bearing, pixel_to_elevation, rescale_box
 from emberwatch.temporal_detection.data.figlib import load_frame
 from emberwatch.temporal_detection.data.sequences import frame_table
 from emberwatch.temporal_detection.frame_sizes import FRAME_SIZES_CSV, load_frame_sizes
@@ -117,11 +117,12 @@ def build_alert(
 ) -> Alert:
     """Alert for the frame that raised it: top tile as box, angles and location if known.
 
-    `frame_size` is the (width, height) of the original frames of the sequence; the box is
-    computed in that frame, then put in the pixels of the camera image (cameras.json).
-    Without it the frame is assumed to have the camera size.
+    `frame_size` is the (width, height) of the original frames of the sequence. The resize
+    of the preprocessing is undone axis by axis back to that frame (`tile_box`), then
+    `rescale_box` (I2) puts the box in the pixels of the camera image (cameras.json), with one
+    uniform scale. Without `frame_size` the frame is assumed to have the camera size.
     """
-    from emberwatch.temporal_detection.online import frame_box_to_camera, tile_box
+    from emberwatch.temporal_detection.online import tile_box
 
     order = np.argsort(-result.tile_scores)
     top = int(order[0])
@@ -132,7 +133,8 @@ def build_alert(
         camera_size = frame_size or (DEFAULT_IMAGE_SIZE[1], DEFAULT_IMAGE_SIZE[0])
     original = frame_size or camera_size
     box = tile_box(corners[top], tile_size, (original[1], original[0]))
-    box = frame_box_to_camera(box, original, camera_size)
+    if camera is not None:
+        box = [round(v, 1) for v in rescale_box(box, original, camera).to_list()]
     fields: dict = {}
     if camera is not None:
         x, y = Box.from_list(box).bottom_center

@@ -3,7 +3,7 @@
 The frames used for training and replay are already resized (1040 x 1856), so they no longer
 tell whether a sequence was recorded at 3072 x 2048 (3:2) or 2048 x 1536 (4:3). `locate()`
 needs boxes in the pixels of `cameras.json`, and an old 4:3 frame does not map onto a 3:2
-camera image by stretching each axis (see `online.frame_box_to_camera`). This module keeps
+camera image by stretching each axis (see `emberwatch.geolocation.rescale_box`). This module keeps
 the original size per sequence in a small CSV, filled by
 `scripts/temporal_detection/figlib_frame_sizes.py` from one frame header per sequence.
 """

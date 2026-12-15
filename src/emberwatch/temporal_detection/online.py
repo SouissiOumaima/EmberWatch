@@ -60,30 +60,6 @@ def tile_box(
     ]
 
 
-def frame_box_to_camera(
-    box: list[float], frame_size: tuple[int, int], camera_size: tuple[int, int]
-) -> list[float]:
-    """Box in original frame pixels -> box in camera image pixels (cameras.json).
-
-    Sizes are (width, height). The horizontal field of view of a camera is the same for every
-    frame size it recorded, so the frame is scaled uniformly about its centre (the rule of
-    `to_camera_pixels` in scripts/geolocation/known_fires.py). An old 2048 x 1536 frame thus
-    reaches above and below a 3072 x 2048 camera image: stretching each axis separately would
-    keep the bearing but shift the elevation of rows far from the centre.
-    """
-    (frame_w, frame_h), (camera_w, camera_h) = frame_size, camera_size
-    if (frame_w, frame_h) == (camera_w, camera_h):
-        return [float(v) for v in box]
-    scale = camera_w / frame_w
-    x1, y1, x2, y2 = box
-    return [
-        round(max(camera_w / 2 + (x1 - frame_w / 2) * scale, 0.0), 1),
-        round(max(camera_h / 2 + (y1 - frame_h / 2) * scale, 0.0), 1),
-        round(camera_w / 2 + (x2 - frame_w / 2) * scale, 1),
-        round(camera_h / 2 + (y2 - frame_h / 2) * scale, 1),
-    ]
-
-
 @dataclass
 class _CameraState:
     rule: KOfNAlertRule
