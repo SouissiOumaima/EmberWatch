@@ -15,6 +15,15 @@ alerts; the report keeps the offsets from the first visible smoke.
 
 At the end a report (JSON) gives per sequence the first alert (minutes after the first
 visible smoke, or a false alarm before it) and the latency per frame (mean, p50, p95, max).
+An alert the API refuses (422) or cannot receive (down after the retries) is noted in the
+report as `rejected` or `failed` and the replay goes on with the other cameras.
+
+The k-of-n rule runs here as it would live: continuously, never restarted. `evaluate.py`
+restarts it at ignition to score detections and false alarms separately, so the delays and
+false alarms of this report are not directly comparable with those of `metrics.json`.
+
+`POST /alerts` comes with the M4 taxonomy branch (`feature/m4-taxonomy`): against an API
+without it the first alert gets 404/405 and is reported as `failed` with that reason.
 
 Example (10 test cameras, one recorded minute per second):
     python -m backend.app.workers.inference_worker \\
@@ -27,6 +36,7 @@ Example (10 test cameras, one recorded minute per second):
 from __future__ import annotations
 
 import argparse
+import http.client
 import json
 import sys
 import time
@@ -46,6 +56,11 @@ from emberwatch.temporal_detection.data.sequences import frame_table
 REPO_ROOT = Path(__file__).resolve().parents[3]
 CAMERAS_JSON = REPO_ROOT / "src/emberwatch/geolocation/cameras.json"
 MAX_ALERT_TILES = 5
+# (height, width) of 102 of the 123 cameras of cameras.json, used for a camera missing there
+DEFAULT_IMAGE_SIZE = (2048, 3072)
+# Network errors worth a retry: refused or reset connection, timeout, broken response.
+# The body is the same at each try and the route is idempotent on alert_id.
+RETRYABLE_ERRORS = (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException)
 
 
 def load_cameras(path: str | Path = CAMERAS_JSON) -> dict[str, CameraMeta]:
@@ -97,7 +112,7 @@ def build_alert(
     order = np.argsort(-result.tile_scores)
     top = int(order[0])
     tiles = [int(i) for i in order[:MAX_ALERT_TILES] if result.tile_scores[i] >= threshold] or [top]
-    size = (camera.image_height, camera.image_width) if camera else (1536, 2048)
+    size = (camera.image_height, camera.image_width) if camera else DEFAULT_IMAGE_SIZE
     box = tile_box(corners[top], tile_size, size)
     fields: dict = {}
     if camera is not None:
@@ -146,7 +161,11 @@ class AlertPublisher:
         self.retries, self.timeout_s, self.backoff_s = retries, timeout_s, backoff_s
 
     def publish(self, alert: Alert) -> str:
-        """Return created, duplicate, conflict or dry-run; raise on 422 or when the API is down."""
+        """Return created, duplicate, conflict or dry-run.
+
+        Raise ValueError on 422 (the alert breaks the contract), RuntimeError when the route
+        is missing (404/405), and the last network error when the API stays unreachable.
+        """
         body = alert.model_dump_json().encode("utf-8")
         if self.dry_run is not None:
             with self.dry_run.open("a", encoding="utf-8") as out:
@@ -164,9 +183,14 @@ class AlertPublisher:
                     return "conflict"
                 if error.code == 422:  # the alert breaks the contract: fix the worker
                     raise ValueError(f"alert rejected (422): {error.read().decode()}") from None
+                if error.code in (404, 405):
+                    raise RuntimeError(
+                        f"{self.url} answered {error.code}: this API has no POST /alerts "
+                        "(it comes with feature/m4-taxonomy)"
+                    ) from None
                 if error.code < 500 or attempt == self.retries:
                     raise
-            except urllib.error.URLError:
+            except RETRYABLE_ERRORS:  # timeout or lost connection: the alert may be saved
                 if attempt == self.retries:
                     raise
             time.sleep(self.backoff_s * attempt)  # same body: the retry is safe
@@ -178,6 +202,25 @@ def _threshold_from_metrics(path: Path, use_m3: bool) -> float:
     return float(metrics["m3" if use_m3 else "baseline"]["tuned_threshold"])
 
 
+def evidence_name(path: str | Path, roots: list[Path]) -> str:
+    """Frame path relative to the frames root that contains it (file name if none does)."""
+    path = Path(path)
+    for root in roots:
+        if path.is_relative_to(root):
+            return path.relative_to(root).as_posix()
+    return path.name
+
+
+def _publish(publisher: AlertPublisher, alert: Alert) -> tuple[str, str | None]:
+    """Status of the alert and the reason of a failure; never stops the replay."""
+    try:
+        return publisher.publish(alert), None
+    except ValueError as error:  # 422: the API refused the alert
+        return "rejected", str(error)
+    except (RuntimeError, OSError, http.client.HTTPException) as error:
+        return "failed", f"{type(error).__name__}: {error}"
+
+
 def run(
     detector,
     frames: pd.DataFrame,
@@ -185,9 +228,22 @@ def run(
     cameras: dict[str, CameraMeta],
     speed: float = 60.0,
     loader=load_frame,
-    frames_root: Path | None = None,
+    frames_root: Path | list[Path] | None = None,
 ) -> dict:
     """Replay `frames` (from `frame_table`) through `detector`; return the report."""
+    if frames_root is None:
+        roots = []
+    elif isinstance(frames_root, (str, Path)):
+        roots = [Path(frames_root)]
+    else:
+        roots = [Path(r) for r in frames_root]
+    missing = sorted(set(frames["camera_id"]) - set(cameras))
+    for camera_id in missing:
+        print(
+            f"WARNING: camera {camera_id} is not in cameras.json: its alert boxes assume "
+            f"{DEFAULT_IMAGE_SIZE[1]}x{DEFAULT_IMAGE_SIZE[0]} and have no bearing or location",
+            flush=True,
+        )
     schedule = replay_schedule(frames)
     history: dict[str, list[str]] = {}
     report: dict[str, dict] = {}
@@ -203,8 +259,7 @@ def run(
         image = loader(frame.path)
         result = detector.update(frame.camera_id, image, frame.timestamp.to_pydatetime())
         latencies.append(result.latency_ms)
-        path = Path(frame.path)
-        name = path.relative_to(frames_root).as_posix() if frames_root else path.name
+        name = evidence_name(frame.path, roots)
         seen = history.setdefault(frame.sequence_id, [])
         seen.append(name)
         entry = report.setdefault(
@@ -224,10 +279,16 @@ def run(
                 detector.model_version,
                 detector.threshold,
             )
-            status = publisher.publish(alert)
-            entry["alerts"].append(
-                {"offset_s": int(frame.offset_s), "alert_id": str(alert.alert_id), "status": status}
-            )
+            status, reason = _publish(publisher, alert)
+            published = {
+                "offset_s": int(frame.offset_s),
+                "alert_id": str(alert.alert_id),
+                "status": status,
+            }
+            if reason:
+                published["reason"] = reason
+                print(f"WARNING: alert {alert.alert_id} {status}: {reason}", flush=True)
+            entry["alerts"].append(published)
             kind = "false alarm" if frame.offset_s < 0 else "detection"
             print(
                 f"ALERT {frame.camera_id} ({kind}, {frame.offset_s / 60:+.0f} min after smoke): "
@@ -254,6 +315,10 @@ def run(
             "max": round(float(values.max()), 1),
         },
         "frames_late_over_1s": late_frames,
+        "cameras_missing_from_cameras_json": missing,
+        "alerts_not_published": sum(
+            a["status"] in ("rejected", "failed") for e in report.values() for a in e["alerts"]
+        ),
         "sequences": report,
     }
 
@@ -303,9 +368,13 @@ def main(argv: list[str] | None = None) -> int:
         args.encoder, args.m3, threshold=threshold, k=args.k, n=args.n, device=args.device
     )
     publisher = AlertPublisher(api_url=args.api_url, dry_run=args.dry_run)
-    root = args.frames_root[0] if len(args.frames_root) == 1 else None
     report = run(
-        detector, frames, publisher, load_cameras(args.cameras_json), args.speed, frames_root=root
+        detector,
+        frames,
+        publisher,
+        load_cameras(args.cameras_json),
+        args.speed,
+        frames_root=args.frames_root,
     )
     args.report.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps({k: v for k, v in report.items() if k != "sequences"}, indent=1))
