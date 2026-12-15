@@ -20,6 +20,8 @@ train:
   max_eval_samples: null
   num_workers: 0        # 2-4 on a GPU machine
   device: auto          # auto | cpu | cuda
+  amp: false            # mixed precision (autocast + GradScaler), GPU only
+  accumulation_steps: 1 # effective batch = batch_size x accumulation_steps
   checkpoint_dir: models/forecasting
   checkpoint_name: unet_ndws.pt
   seed: 0
