@@ -46,6 +46,7 @@ from emberwatch.forecasting.inference import resolve_device, save_checkpoint
 from emberwatch.forecasting.losses import masked_bce_with_logits
 from emberwatch.forecasting.models.convlstm import build_convlstm
 from emberwatch.forecasting.models.unet import build_unet
+from emberwatch.forecasting.optimisation import GradientStepper
 from emberwatch.forecasting.train import (
     _Tracker,
     apply_overrides,
@@ -277,8 +278,14 @@ def train_model(config: dict[str, Any], log: Callable[[str], None] = print) -> d
     optimizer = torch.optim.AdamW(
         model.parameters(), lr=float(cfg["lr"]), weight_decay=float(cfg.get("weight_decay", 0.01))
     )
-    use_amp = bool(cfg.get("amp", False)) and device.type == "cuda"
-    scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
+    stepper = GradientStepper(
+        model,
+        optimizer,
+        device,
+        amp=bool(cfg.get("amp", False)),
+        accumulation_steps=int(cfg.get("accumulation_steps", 1)),
+        grad_clip=cfg.get("grad_clip", 1.0),
+    )
     pos_weight = float(cfg.get("pos_weight", 1.0))
     patience = int(cfg.get("early_stopping_patience", 10))
     max_steps = cfg.get("max_steps")
@@ -304,19 +311,15 @@ def train_model(config: dict[str, Any], log: Callable[[str], None] = print) -> d
             total, batches = 0.0, 0
             for x, y, valid in loader:
                 x, y, valid = x.to(device), y.to(device), valid.to(device)
-                optimizer.zero_grad(set_to_none=True)
-                with torch.autocast(device.type, enabled=use_amp):
+                with stepper.autocast():
                     logits = model(x[:, -1] if architecture == "unet" else x)
                     loss = masked_bce_with_logits(logits, y, valid, pos_weight)
-                scaler.scale(loss).backward()
-                scaler.unscale_(optimizer)
-                torch.nn.utils.clip_grad_norm_(model.parameters(), float(cfg.get("grad_clip", 1.0)))
-                scaler.step(optimizer)
-                scaler.update()
+                stepper.backward(loss)
                 total += loss.item()
                 batches += 1
                 if max_steps is not None and batches >= int(max_steps):
                     break
+            stepper.step()
             train_loss = total / max(batches, 1)
             ap = score_dataset(predict, splits["val_crops"], workers).average_precision()
             tracker.metrics({"train_loss": train_loss, "val_ap_crops": ap}, step=epoch)

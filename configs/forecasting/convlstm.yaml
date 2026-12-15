@@ -35,7 +35,8 @@ train:
   early_stopping_patience: 10   # on the AP of the 2020 crops
   max_steps: null               # per epoch; a small value for tests
   num_workers: 2                # Windows: start with 2, each worker reopens the files
-  amp: true                     # GPU only
+  amp: true                     # mixed precision (autocast + GradScaler), GPU only
+  accumulation_steps: 1         # effective batch = batch_size x accumulation_steps
   device: auto                  # auto | cpu | cuda
   checkpoint_dir: models/forecasting
   seed: 0

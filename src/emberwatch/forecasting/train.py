@@ -37,6 +37,7 @@ from emberwatch.forecasting.evaluate import average_precision, evaluate_checkpoi
 from emberwatch.forecasting.inference import predict_tiles, resolve_device, save_checkpoint
 from emberwatch.forecasting.losses import masked_bce_with_logits
 from emberwatch.forecasting.models.unet import build_unet
+from emberwatch.forecasting.optimisation import GradientStepper
 
 # CPU smoke test: a few hundred samples and two epochs.
 QUICK_OVERRIDES = {
@@ -172,6 +173,14 @@ def train(config: dict[str, Any], log: Callable[[str], None] = print) -> Path:
     optimizer = torch.optim.AdamW(
         model.parameters(), lr=float(cfg["lr"]), weight_decay=float(cfg.get("weight_decay", 0))
     )
+    stepper = GradientStepper(
+        model,
+        optimizer,
+        device,
+        amp=bool(cfg.get("amp", False)),
+        accumulation_steps=int(cfg.get("accumulation_steps", 1)),
+        grad_clip=cfg.get("grad_clip"),
+    )
     pos_weight = float(cfg.get("pos_weight", 1.0))
     patience = int(cfg.get("early_stopping_patience", 5))
     checkpoint = Path(cfg.get("checkpoint_dir", "models/forecasting")) / cfg.get(
@@ -191,12 +200,12 @@ def train(config: dict[str, Any], log: Callable[[str], None] = print) -> Path:
             total, batches = 0.0, 0
             for x, y, valid in loader:
                 x, y, valid = x.to(device), y.to(device), valid.to(device)
-                optimizer.zero_grad(set_to_none=True)
-                loss = masked_bce_with_logits(model(x), y, valid, pos_weight)
-                loss.backward()
-                optimizer.step()
+                with stepper.autocast():
+                    loss = masked_bce_with_logits(model(x), y, valid, pos_weight)
+                stepper.backward(loss)
                 total += loss.item()
                 batches += 1
+            stepper.step()
             train_loss = total / max(batches, 1)
             ap = eval_ap(model, eval_set, device, border)
             tracker.metrics({"train_loss": train_loss, "eval_ap": ap}, step=epoch)
