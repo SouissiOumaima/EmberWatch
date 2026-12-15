@@ -22,6 +22,13 @@ The k-of-n rule runs here as it would live: continuously, never restarted. `eval
 restarts it at ignition to score detections and false alarms separately, so the delays and
 false alarms of this report are not directly comparable with those of `metrics.json`.
 
+Boxes are given to `locate()` in the pixels of `cameras.json`. Our frames are stored
+resized, so the original size of each sequence comes from `--frame-sizes` (see
+`scripts/temporal_detection/figlib_frame_sizes.py`); an old 4:3 frame is then scaled
+uniformly about its centre onto the camera image. A sequence missing there is assumed to be
+recorded at the camera size (with a warning): its bearing is right but the elevation, hence
+the DEM distance, can be off for old 4:3 sequences.
+
 `POST /alerts` comes with the M4 taxonomy branch (`feature/m4-taxonomy`): against an API
 without it the first alert gets 404/405 and is reported as `failed` with that reason.
 
@@ -52,6 +59,7 @@ from emberwatch.common.contracts import Alert, Box, CameraMeta
 from emberwatch.geolocation import locate, pixel_to_bearing, pixel_to_elevation
 from emberwatch.temporal_detection.data.figlib import load_frame
 from emberwatch.temporal_detection.data.sequences import frame_table
+from emberwatch.temporal_detection.frame_sizes import FRAME_SIZES_CSV, load_frame_sizes
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 CAMERAS_JSON = REPO_ROOT / "src/emberwatch/geolocation/cameras.json"
@@ -105,15 +113,26 @@ def build_alert(
     model_version: str,
     threshold: float,
     now: datetime | None = None,
+    frame_size: tuple[int, int] | None = None,
 ) -> Alert:
-    """Alert for the frame that raised it: top tile as box, angles and location if known."""
-    from emberwatch.temporal_detection.online import tile_box
+    """Alert for the frame that raised it: top tile as box, angles and location if known.
+
+    `frame_size` is the (width, height) of the original frames of the sequence; the box is
+    computed in that frame, then put in the pixels of the camera image (cameras.json).
+    Without it the frame is assumed to have the camera size.
+    """
+    from emberwatch.temporal_detection.online import frame_box_to_camera, tile_box
 
     order = np.argsort(-result.tile_scores)
     top = int(order[0])
     tiles = [int(i) for i in order[:MAX_ALERT_TILES] if result.tile_scores[i] >= threshold] or [top]
-    size = (camera.image_height, camera.image_width) if camera else DEFAULT_IMAGE_SIZE
-    box = tile_box(corners[top], tile_size, size)
+    if camera is not None:
+        camera_size = (camera.image_width, camera.image_height)
+    else:
+        camera_size = frame_size or (DEFAULT_IMAGE_SIZE[1], DEFAULT_IMAGE_SIZE[0])
+    original = frame_size or camera_size
+    box = tile_box(corners[top], tile_size, (original[1], original[0]))
+    box = frame_box_to_camera(box, original, camera_size)
     fields: dict = {}
     if camera is not None:
         x, y = Box.from_list(box).bottom_center
@@ -229,8 +248,13 @@ def run(
     speed: float = 60.0,
     loader=load_frame,
     frames_root: Path | list[Path] | None = None,
+    frame_sizes: dict[str, tuple[int, int]] | None = None,
 ) -> dict:
-    """Replay `frames` (from `frame_table`) through `detector`; return the report."""
+    """Replay `frames` (from `frame_table`) through `detector`; return the report.
+
+    `frame_sizes` maps a sequence id to the (width, height) of its original frames.
+    """
+    frame_sizes = frame_sizes or {}
     if frames_root is None:
         roots = []
     elif isinstance(frames_root, (str, Path)):
@@ -242,6 +266,14 @@ def run(
         print(
             f"WARNING: camera {camera_id} is not in cameras.json: its alert boxes assume "
             f"{DEFAULT_IMAGE_SIZE[1]}x{DEFAULT_IMAGE_SIZE[0]} and have no bearing or location",
+            flush=True,
+        )
+    no_size = sorted(set(frames["sequence_id"]) - set(frame_sizes))
+    if no_size:
+        print(
+            f"WARNING: {len(no_size)} sequence(s) without an original frame size (run "
+            "scripts/temporal_detection/figlib_frame_sizes.py): their frames are assumed to "
+            f"have the camera size, e.g. {no_size[0]}",
             flush=True,
         )
     schedule = replay_schedule(frames)
@@ -278,6 +310,7 @@ def run(
                 seen[-detector.n_frames :],
                 detector.model_version,
                 detector.threshold,
+                frame_size=frame_sizes.get(frame.sequence_id),
             )
             status, reason = _publish(publisher, alert)
             published = {
@@ -316,6 +349,7 @@ def run(
         },
         "frames_late_over_1s": late_frames,
         "cameras_missing_from_cameras_json": missing,
+        "sequences_without_frame_size": no_size,
         "alerts_not_published": sum(
             a["status"] in ("rejected", "failed") for e in report.values() for a in e["alerts"]
         ),
@@ -342,6 +376,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--api-url", help="Backend URL, e.g. http://localhost:8000.")
     parser.add_argument("--dry-run", type=Path, help="Write alerts as JSON lines here instead.")
     parser.add_argument("--cameras-json", type=Path, default=CAMERAS_JSON)
+    parser.add_argument(
+        "--frame-sizes",
+        type=Path,
+        default=FRAME_SIZES_CSV,
+        help="Original frame size per sequence (figlib_frame_sizes.py).",
+    )
     parser.add_argument("--report", type=Path, default=Path("replay_report.json"))
     parser.add_argument("--device", help="cpu or cuda (default: cuda if available).")
     args = parser.parse_args(argv)
@@ -375,6 +415,7 @@ def main(argv: list[str] | None = None) -> int:
         load_cameras(args.cameras_json),
         args.speed,
         frames_root=args.frames_root,
+        frame_sizes=load_frame_sizes(args.frame_sizes),
     )
     args.report.write_text(json.dumps(report, indent=2), encoding="utf-8")
     print(json.dumps({k: v for k, v in report.items() if k != "sequences"}, indent=1))

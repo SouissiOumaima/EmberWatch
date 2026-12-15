@@ -30,5 +30,7 @@ ENV EMBERWATCH_DEM_DIR=/app/data/raw/dem
 
 COPY backend/ backend/
 COPY contracts/ contracts/
+# figlib_frame_sizes.csv: original frame size per sequence, read by the worker
+COPY configs/ configs/
 
 ENTRYPOINT ["python", "-m", "backend.app.workers.inference_worker"]
