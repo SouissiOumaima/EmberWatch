@@ -24,7 +24,12 @@ from emberwatch.forecasting.data.datacube import (  # noqa: E402
 )
 from emberwatch.forecasting.inference import save_checkpoint  # noqa: E402
 from emberwatch.forecasting.train_wildfirespreadts import build_model  # noqa: E402
-from scripts.forecasting.export_forecast import export_forecast, read_fire_grid  # noqa: E402
+from scripts.forecasting.export_forecast import (  # noqa: E402
+    export_forecast,
+    load_checkpoint,
+    predict_probability,
+    read_fire_grid,
+)
 
 N_BANDS = len(WSTS_CHANNELS)
 HEIGHT, WIDTH = 13, 20  # not multiples of 8: the model input is padded and must be cropped back
@@ -76,14 +81,26 @@ def fire(tmp_path) -> Path:
     return path
 
 
-def _checkpoint(tmp_path: Path, architecture: str = "convlstm", input_days: int = 3) -> Path:
+def _checkpoint(
+    tmp_path: Path,
+    architecture: str = "convlstm",
+    input_days: int = 3,
+    temperature: float | None = None,
+    bias: float = 0.0,
+) -> Path:
     torch.manual_seed(0)
     config = _config(architecture, input_days)
     layout = wsts_layout("vegetation", [17])
     model = build_model(config, len(layout.names))
     stats = WstsStats([0.0] * N_BANDS, [1.0] * N_BANDS, [2018], 0)
+    extra = {} if temperature is None else {"temperature": temperature, "bias": bias}
     return save_checkpoint(
-        tmp_path / f"{architecture}_test.pt", model, config, epoch=1, stats=asdict(stats)
+        tmp_path / f"{architecture}_test.pt",
+        model,
+        config,
+        epoch=1,
+        stats=asdict(stats),
+        **extra,
     )
 
 
@@ -233,3 +250,32 @@ def test_fire_grid_reads_the_georeference(fire):
     assert grid.crs.to_epsg() == 32610
     assert grid.resolution_m == CELL
     assert grid.dates[0] == date(2021, 8, 1) and len(grid.dates) == len(DAYS)
+
+
+def test_checkpoint_with_a_temperature_exports_a_calibrated_record(tmp_path, fire):
+    jsonschema = pytest.importorskip("jsonschema")
+    checkpoint = _checkpoint(tmp_path, temperature=2.5)
+    _, record_path = export_forecast(checkpoint, fire, date(2021, 8, 6), tmp_path / "out")
+    record = json.loads(record_path.read_text(encoding="utf-8"))
+    assert record["calibrated"] is True
+    jsonschema.Draft202012Validator(json.loads(SCHEMA.read_text(encoding="utf-8"))).validate(record)
+    Forecast.model_validate(record)
+
+
+def test_temperature_and_bias_are_applied_to_the_logits(tmp_path, fire):
+    checkpoint = _checkpoint(tmp_path, temperature=3.0, bias=-2.0)
+    device = torch.device("cpu")
+    model, config, stats, calibration = load_checkpoint(checkpoint, device)
+    assert calibration == (3.0, -2.0)
+    grid = read_fire_grid(fire)
+    args = (model, config, stats, fire, grid, date(2021, 8, 6), 3, device)
+    raw = predict_probability(*args).astype(np.float64)
+    calibrated = predict_probability(*args, calibration=calibration).astype(np.float64)
+    logits = np.log(raw / (1 - raw))
+    np.testing.assert_allclose(calibrated, 1 / (1 + np.exp(-(logits / 3.0 - 2.0))), atol=1e-5)
+    assert not np.allclose(calibrated, raw)
+
+
+def test_checkpoint_without_temperature_stays_uncalibrated(tmp_path):
+    _, _, _, calibration = load_checkpoint(_checkpoint(tmp_path), torch.device("cpu"))
+    assert calibration is None
