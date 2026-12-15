@@ -7,7 +7,9 @@ For every new frame of a camera, `StreamingDetector.update`:
 2. scores the frame with M3 on the embeddings of the last T frames of that camera (first
    frame repeated at the start of a stream, as in training), given the real time between
    frames; without an M3 checkpoint it uses the baseline score (top tile);
-3. runs the k-of-n alert rule of that camera (`KOfNAlertRule`, latched until n negatives).
+3. runs the alert rule of that camera: the k-of-n rule (`KOfNAlertRule`, latched until n
+   negatives) or, with `rule_config`, the calibrated rule with hysteresis of WP 1.7
+   (`alert_rule.AlertRuleConfig`, its probabilities mapped back to raw scores).
 
 Each frame is embedded once: the stack of the last T embeddings is kept per camera.
 `tile_box` maps a tile back to a box in original image pixels for the alert.
@@ -24,6 +26,7 @@ from pathlib import Path
 import numpy as np
 
 from emberwatch.common.persistence import KOfNAlertRule
+from emberwatch.temporal_detection.alert_rule import AlertRuleConfig, HysteresisAlertRule
 from emberwatch.temporal_detection.data.figlib import CROP_TOP, RESIZE, tile_frame
 
 
@@ -62,7 +65,7 @@ def tile_box(
 
 @dataclass
 class _CameraState:
-    rule: KOfNAlertRule
+    rule: KOfNAlertRule | HysteresisAlertRule
     stack: deque = field(default_factory=deque)  # (seconds, N x D embedding tensor)
 
 
@@ -77,6 +80,7 @@ class StreamingDetector:
         k: int = 2,
         n: int = 3,
         device: str | None = None,
+        rule_config: AlertRuleConfig | None = None,
     ) -> None:
         import torch
 
@@ -112,6 +116,10 @@ class StreamingDetector:
             self.head.to(self.device).eval()
             self.n_frames = int(s["n_frames"])
             self.model_version = f"m3-{s['temporal']}-{s['spatial']}-t{self.n_frames}@0.1"
+        self.rule_config = rule_config
+        if rule_config is not None:  # calibrated rule: its raw "on" threshold drives the tiles
+            rule = rule_config.build()
+            threshold, k, n = rule.on_threshold, rule.k, rule.n
         self.threshold, self.k, self.n = threshold, k, n
         self.corners: list[tuple[int, int]] = []
         self._cameras: dict[str, _CameraState] = {}
@@ -126,7 +134,12 @@ class StreamingDetector:
         start = time.perf_counter()
         state = self._cameras.get(camera_id)
         if state is None:
-            state = _CameraState(KOfNAlertRule(self.k, self.n, self.threshold))
+            rule = (
+                self.rule_config.build()
+                if self.rule_config is not None
+                else KOfNAlertRule(self.k, self.n, self.threshold)
+            )
+            state = _CameraState(rule)
             self._cameras[camera_id] = state
 
         tiles, self.corners = tile_frame(frame, self.tile_size, self.overlap)

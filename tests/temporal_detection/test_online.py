@@ -119,3 +119,18 @@ def test_worker_replays_and_writes_valid_alerts(checkpoints, tmp_path):
         assert alert["evidence_frames"][-1].startswith(alert["sequence_id"] + "/")
     entry = report["sequences"]["20190610_FIRE_bh-w-mobo-c"]
     assert entry["false_alarms"] == 1 and entry["time_to_detection_min"] is None
+
+
+def test_calibrated_rule_replaces_the_k_of_n_rule(checkpoints):
+    from emberwatch.temporal_detection.alert_rule import AlertRuleConfig, HysteresisAlertRule
+
+    enc, m3 = checkpoints
+    # identity calibration, on 0.0: every frame is positive; 1 of 1 fires on the first frame
+    config = AlertRuleConfig(k=1, n=1, on_probability=1e-9, off_probability=None)
+    detector = StreamingDetector(enc, m3, device="cpu", rule_config=config)
+    assert (detector.k, detector.n) == (1, 1)
+    assert detector.threshold == pytest.approx(config.build().on_threshold)
+    results = [detector.update("cam", _frame(i), T0 + timedelta(minutes=i)) for i in range(3)]
+    assert [r.alert for r in results] == [True, False, False]  # then latched
+    assert isinstance(detector._cameras["cam"].rule, HysteresisAlertRule)
+    assert inference_worker._rule_label(detector).startswith("1 of 1, calibrated on")

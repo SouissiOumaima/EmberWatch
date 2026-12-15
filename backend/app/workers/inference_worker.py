@@ -218,6 +218,23 @@ class AlertPublisher:
         raise RuntimeError("unreachable")
 
 
+def load_rule_config(path: Path, model: str, operating_point: str):
+    """Calibrated rule (WP 1.7): an `AlertRuleConfig` JSON, or `alert_rules.json` + names."""
+    from emberwatch.temporal_detection.alert_rule import AlertRuleConfig
+
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if "k" in data:  # a single rule
+        return AlertRuleConfig(**data)
+    try:
+        rule = data[model]["operating_points"][operating_point]["rule"]
+    except KeyError:
+        points = {m: list(v["operating_points"]) for m, v in data.items()}
+        raise SystemExit(
+            f"no rule {model!r} / {operating_point!r} in {path}; available: {points}"
+        ) from None
+    return AlertRuleConfig(**rule)
+
+
 def _threshold_from_metrics(path: Path, use_m3: bool) -> float:
     metrics = json.loads(path.read_text(encoding="utf-8"))
     return float(metrics["m3" if use_m3 else "baseline"]["tuned_threshold"])
@@ -240,6 +257,17 @@ def _publish(publisher: AlertPublisher, alert: Alert) -> tuple[str, str | None]:
         return "rejected", str(error)
     except (RuntimeError, OSError, http.client.HTTPException) as error:
         return "failed", f"{type(error).__name__}: {error}"
+
+
+def _rule_label(detector) -> str:
+    config = getattr(detector, "rule_config", None)
+    if config is None:
+        return f"{detector.k} of {detector.n}"
+    off = config.off_probability if config.off_probability is not None else config.on_probability
+    return (
+        f"{config.k} of {config.n}, calibrated on {config.on_probability} / off {off} "
+        f"(raw on {detector.threshold:.4f})"
+    )
 
 
 def run(
@@ -339,7 +367,7 @@ def run(
     return {
         "model": detector.model_version,
         "threshold": detector.threshold,
-        "rule": f"{detector.k} of {detector.n}",
+        "rule": _rule_label(detector),
         "speed": speed,
         "frames": len(latencies),
         "seconds": round(time.monotonic() - start, 1),
@@ -374,6 +402,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--threshold", type=float, help="Overrides the tuned threshold.")
     parser.add_argument("--k", type=int, default=2)
     parser.add_argument("--n", type=int, default=3)
+    parser.add_argument(
+        "--alert-rule",
+        type=Path,
+        help="Calibrated rule of WP 1.7 (alert_rules.json, or one AlertRuleConfig JSON); "
+        "replaces --threshold, --k and --n.",
+    )
+    parser.add_argument(
+        "--rule-model",
+        help="Model key in alert_rules.json (default: m3_t5 with --m3, else baseline).",
+    )
+    parser.add_argument("--operating-point", default="best_f1", help="e.g. fa_le_5_per_day.")
     parser.add_argument("--speed", type=float, default=60.0, help="0: as fast as possible.")
     parser.add_argument("--api-url", help="Backend URL, e.g. http://localhost:8000.")
     parser.add_argument("--dry-run", type=Path, help="Write alerts as JSON lines here instead.")
@@ -388,6 +427,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--device", help="cpu or cuda (default: cuda if available).")
     args = parser.parse_args(argv)
 
+    rule_config = None
+    if args.alert_rule:
+        model = args.rule_model or ("m3_t5" if args.m3 else "baseline")
+        rule_config = load_rule_config(args.alert_rule, model, args.operating_point)
     if args.threshold is not None:
         threshold = args.threshold
     elif args.metrics:
@@ -400,14 +443,21 @@ def main(argv: list[str] | None = None) -> int:
     if frames.empty:
         print("No frame to replay: check --frames-root and --sequences.", file=sys.stderr)
         return 1
-    print(
-        f"Replaying {len(chosen)} cameras, {len(frames)} frames, threshold {threshold}", flush=True
+    rule_text = (
+        f"calibrated rule {args.operating_point}" if rule_config else f"threshold {threshold}"
     )
+    print(f"Replaying {len(chosen)} cameras, {len(frames)} frames, {rule_text}", flush=True)
 
     from emberwatch.temporal_detection.online import StreamingDetector
 
     detector = StreamingDetector(
-        args.encoder, args.m3, threshold=threshold, k=args.k, n=args.n, device=args.device
+        args.encoder,
+        args.m3,
+        threshold=threshold,
+        k=args.k,
+        n=args.n,
+        device=args.device,
+        rule_config=rule_config,
     )
     publisher = AlertPublisher(api_url=args.api_url, dry_run=args.dry_run)
     report = run(
