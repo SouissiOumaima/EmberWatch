@@ -23,9 +23,27 @@ import pandas as pd
 import rasterio
 from matplotlib.colors import LightSource
 from matplotlib.lines import Line2D
+from matplotlib.ticker import ScalarFormatter
 from pyproj import Transformer
 from scipy.ndimage import binary_dilation
 from sklearn.cluster import DBSCAN
+
+
+class CommaFormatter(ScalarFormatter):
+    """Tick labels with a decimal comma, as in the written report."""
+
+    def __init__(self) -> None:
+        super().__init__(useOffset=False)
+
+    def __call__(self, x, pos=None):
+        return super().__call__(x, pos).replace(".", ",")
+
+
+def comma_ticks(*axes) -> None:
+    for ax in axes:
+        ax.xaxis.set_major_formatter(CommaFormatter())
+        ax.yaxis.set_major_formatter(CommaFormatter())
+
 
 CELL_M = 375.0
 CLUSTER_EPS_M = 1500.0  # detections closer than this belong to the same cluster
@@ -216,6 +234,7 @@ def daily_figure(df, shade, extent, title, out: Path):
         f"{title} : détections VIIRS 375 m par jour (UTC), foyer principal + autres foyers",
         fontsize=11,
     )
+    comma_ticks(*axes.ravel())
     fig.supxlabel("longitude (°E)", fontsize=8, y=0.075)
     fig.supylabel("latitude (°N)", fontsize=8)
     fig.legend(handles=legend_handles(), loc="lower center", ncol=3, fontsize=8)
@@ -240,6 +259,7 @@ def cumulative_figure(df, shade, extent, title, out: Path):
     ]
     handles.append(Line2D([], [], marker="^", ls="", color="#555555", label="autres foyers"))
     ax.legend(handles=handles, fontsize=7, title="date (UTC)", title_fontsize=8, loc="best")
+    comma_ticks(ax)
     ax.set_xlabel("longitude (°E)")
     ax.set_ylabel("latitude (°N)")
     ax.set_title(f"{title} : progression sur relief ombré (Copernicus DEM 30 m)", fontsize=10)
@@ -316,6 +336,7 @@ def context_figure(info: dict[str, dict], out: Path):
         row[2].set_xticks(x, [WORLDCOVER[k][0] for k in codes], fontsize=7, rotation=30)
         row[2].set_ylabel("fraction")
         row[2].set_title("ESA WorldCover 2021", fontsize=9)
+    comma_ticks(*axes.ravel())
     fig.text(
         0.5,
         0.005,
