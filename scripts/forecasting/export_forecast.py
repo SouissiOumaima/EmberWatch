@@ -10,8 +10,10 @@ probabilities to EPSG:4326 and writes, under `--out`:
 The GeoTIFF is north-up, uncompressed and striped, with the NaN nodata value tagged GDAL_NODATA,
 the layout read by backend/app/forecasts/raster.py. The input encoding, statistics and padding
 are those of the training run, read from the checkpoint. `issued_for` must be a day of the file:
-the inputs are the days before it. The probabilities are the raw sigmoid outputs, so the record
-says `calibrated: false`.
+the inputs are the days before it. If the checkpoint holds a `temperature` and a `bias` (see
+calibrate_wildfirespreadts.py), the probability is sigmoid(logit / temperature + bias) and the
+record says `calibrated: true`; otherwise the probabilities are the raw sigmoid outputs and
+the record says `calibrated: false`.
 
 Usage:
     python scripts/forecasting/export_forecast.py \
@@ -39,6 +41,7 @@ from rasterio.transform import Affine
 from rasterio.warp import Resampling, calculate_default_transform, reproject
 
 from emberwatch.common.contracts import Forecast
+from emberwatch.forecasting.calibration import apply_affine
 from emberwatch.forecasting.data.datacube import (
     WildfireSpreadTSDataset,
     WstsStats,
@@ -86,7 +89,7 @@ def read_fire_grid(path: str | Path) -> FireGrid:
 
 
 def load_checkpoint(path: str | Path, device: torch.device):
-    """Model in eval mode, the configuration and the channel statistics of the training run."""
+    """Model in eval mode, configuration, channel statistics, (temperature, bias) or None."""
     checkpoint = torch.load(path, map_location=device, weights_only=True)
     config = checkpoint["config"]
     stats = WstsStats(**checkpoint["stats"])
@@ -95,7 +98,11 @@ def load_checkpoint(path: str | Path, device: torch.device):
     model = build_model(config, len(layout.names)).to(device)
     model.load_state_dict(checkpoint["model_state"])
     model.eval()
-    return model, config, stats
+    temperature = checkpoint.get("temperature")
+    calibration = None
+    if temperature is not None:
+        calibration = (float(temperature), float(checkpoint.get("bias", 0.0)))
+    return model, config, stats, calibration
 
 
 def predict_probability(
@@ -107,8 +114,12 @@ def predict_probability(
     issued_for: date,
     input_days: int,
     device: torch.device,
+    calibration: tuple[float, float] | None = None,
 ) -> np.ndarray:
-    """Fire probability (H x W, float32) of `issued_for` on the grid of the fire file."""
+    """Fire probability (H x W, float32) of `issued_for` on the grid of the fire file.
+
+    `calibration` = (temperature, bias) gives calibrated probabilities.
+    """
     if issued_for not in grid.dates:
         raise ValueError(
             f"{issued_for} is not a day of {fire_path} ({grid.dates[0]} to {grid.dates[-1]})"
@@ -135,7 +146,7 @@ def predict_probability(
     architecture = config["model"]["architecture"]
     predict = model_predict(model, architecture, device)
     logits = predict(torch.from_numpy(x)[None])[0]
-    probability = 1.0 / (1.0 + np.exp(-logits.astype(np.float64)))
+    probability = apply_affine(logits, *(calibration or (1.0, 0.0)))
     rows, cols = np.where(valid.any(axis=1))[0], np.where(valid.any(axis=0))[0]
     cropped = probability[rows[0] : rows[-1] + 1, cols[0] : cols[-1] + 1]
     return np.clip(cropped, 0.0, 1.0).astype(np.float32)
@@ -197,6 +208,7 @@ def build_record(
     raster: str,
     model_name: str,
     model_version: str,
+    calibrated: bool = False,
 ) -> dict[str, Any]:
     """Forecast record of contracts/forecast.schema.json (checked by the `Forecast` model)."""
     model = f"{model_name}@{model_version}"
@@ -209,7 +221,7 @@ def build_record(
         raster=raster,
         crs=OUTPUT_CRS,
         resolution_m=grid.resolution_m,
-        calibrated=False,
+        calibrated=calibrated,
         model=model,
     )
     return forecast.model_dump(mode="json")
@@ -226,7 +238,7 @@ def export_forecast(
 ) -> tuple[Path, Path]:
     """Write the GeoTIFF and the JSON record; returns their paths."""
     torch_device = resolve_device(device)
-    model, config, stats = load_checkpoint(checkpoint, torch_device)
+    model, config, stats, calibration = load_checkpoint(checkpoint, torch_device)
     trained_days = int(config["data"]["wildfirespreadts"]["input_days"])
     input_days = trained_days if input_days is None else input_days
     if input_days != trained_days:
@@ -234,7 +246,7 @@ def export_forecast(
 
     grid = read_fire_grid(fire_path)
     probability = predict_probability(
-        model, config, stats, fire_path, grid, issued_for, input_days, torch_device
+        model, config, stats, fire_path, grid, issued_for, input_days, torch_device, calibration
     )
     values, transform = reproject_to_wgs84(probability, grid.transform, grid.crs)
 
@@ -253,7 +265,9 @@ def export_forecast(
             "model": f"{model_name}@{model_version}",
         },
     )
-    record = build_record(grid, issued_for, input_days, raster, model_name, model_version)
+    record = build_record(
+        grid, issued_for, input_days, raster, model_name, model_version, calibration is not None
+    )
     json_path = Path(out_dir) / RASTER_DIR / f"{stem}_forecast.json"
     json_path.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
     return tif, json_path
