@@ -298,8 +298,9 @@ does not follow the format → `503` with the reason in `detail`.
 ## Forecast rasters (I6)
 
 The probability GeoTIFF named by `Forecast.raster` (relative to `DATA_DIR`) is read with Pillow.
-Its layout is not fixed by the contract yet; assumed: one float band of probabilities in
-[0, 1], north-up, EPSG:4326, nodata as the GDAL_NODATA tag or NaN. Another CRS → `422`.
+Its layout is the one of member 3's export (`scripts/forecasting/export_forecast.py`): one
+float32 band of probabilities in [0, 1], north-up, uncompressed, EPSG:4326, NaN where there is
+no value (a GDAL_NODATA tag is also accepted). Another CRS → `422`.
 
 Examples with a synthetic 16 × 20 raster:
 
