@@ -242,3 +242,20 @@ def test_replay_goes_on_after_a_rejected_alert(capsys):
     assert report["alerts_not_published"] == 1
     assert report["cameras_missing_from_cameras_json"] == ["cam-a", "cam-b"]
     assert "not in cameras.json" in capsys.readouterr().out
+
+
+def test_rule_config_from_alert_rules_json(tmp_path):
+    from backend.app.workers.inference_worker import load_rule_config
+
+    rule = {"k": 2, "n": 4, "on_probability": 0.75, "off_probability": 0.55, "rearm": None,
+            "calibration_a": 0.87, "calibration_b": 0.38}  # fmt: skip
+    report = {"baseline": {"operating_points": {"best_f1": {"rule": rule}}}}
+    path = tmp_path / "alert_rules.json"
+    path.write_text(json.dumps(report))
+    config = load_rule_config(path, "baseline", "best_f1")
+    assert (config.k, config.n, config.off_probability) == (2, 4, 0.55)
+    single = tmp_path / "rule.json"
+    config.to_json(single)
+    assert load_rule_config(single, "ignored", "ignored") == config
+    with pytest.raises(SystemExit, match="available"):
+        load_rule_config(path, "m3_t5", "best_f1")
