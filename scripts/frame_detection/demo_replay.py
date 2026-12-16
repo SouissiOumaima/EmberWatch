@@ -152,6 +152,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     from emberwatch.geolocation.locate import locate
     from emberwatch.temporal_detection.data.figlib import index_sequences, load_splits
+    from emberwatch.temporal_detection.frame_sizes import load_frame_sizes
 
     selection = json.loads(args.selection.read_text(encoding="utf-8"))
     k, n, tau = selection["k"], selection["n"], selection["threshold"]
@@ -162,6 +163,8 @@ def main(argv: list[str] | None = None) -> int:
             return 2
     index = index_sequences(args.root)
     cameras = load_cameras()
+    # original (width, height) per sequence: old 4:3 frames are not stretched onto 3:2 cameras
+    frame_sizes = load_frame_sizes()
 
     if args.cached is not None:
         detect = cached_detector(args.cached)
@@ -219,6 +222,7 @@ def main(argv: list[str] | None = None) -> int:
                     seen[-args.evidence :],
                     cameras.get(str(step.frame["camera_id"])),
                     locate=locate,
+                    frame_size=frame_sizes.get(seq),
                 )
                 asyncio.run_coroutine_threadsafe(publish_alert(alert), loop).result(timeout=10)
                 published_at = time.time()
