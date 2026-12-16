@@ -1,0 +1,275 @@
+# M3 : détection temporelle de la fumée, règle d'alerte et mise en service
+
+Brouillon du chapitre du membre 1 : modèle de référence image seule, modèle spatio-temporel M3, règle
+d'alerte calibrée (lot 1.7), caméras jamais vues (lot 1.8), worker de rejeu (lot 1.6) et export ONNX
+(lot 1.9). Les données et le découpage sont décrits dans `m1_figlib.md`. Les prédictions de référence sont
+les fichiers I4 du 2026-12-10 (empreintes SHA-256 dans la section 9).
+
+## 1. Protocole d'évaluation
+
+**Image.** AUC de la courbe ROC sur les images (fumée = décalage ≥ 0).
+
+**Séquence** (`emberwatch.temporal_detection.evaluate`). Une alerte est levée quand au moins `k` des `n`
+dernières images ont un score au-dessus du seuil (règle « k sur n », `KOfNAlertRule`) ; une fois levée, elle
+reste active jusqu'à `n` images négatives d'affilée. Pour noter détections et fausses alarmes séparément, la
+règle tourne **deux fois par séquence** : sur la partie avant ignition et, en repartant de zéro, sur la partie
+après.
+
+- une alerte avant ignition est une **fausse alarme** ; le taux est rapporté en **fausses alarmes par
+  jour-caméra** (temps observé avant ignition) ;
+- la séquence est **détectée** si une alerte est levée après ignition ; le **délai** est le temps entre la
+  première image avec fumée et cette alerte ;
+- **précision de séquence** : séquences détectées / (détectées + séquences avec au moins une fausse alarme) ;
+  **F1 de séquence** à partir de cette précision et du taux de détection.
+
+**Choix du seuil.** Le seuil maximise le F1 de séquence sur la **validation** (grille de 0,05 à 0,95, étendue
+à 0,97, 0,98 et 0,99), puis il est appliqué tel quel au test. Les modèles sont aussi choisis sur la
+validation.
+
+## 2. Modèle de référence image seule
+
+ResNet-34 pré-entraîné sur ImageNet (`timm`), appliqué à chacune des 45 tuiles d'une image. FIgLib ne donne
+qu'une étiquette par image : le modèle apprend par **apprentissage multi-instances**, le score de l'image étant
+le score de sa **meilleure tuile**. AdamW (taux 1e-4), 5 époques de 8 000 images, lots de 4 images, GPU T4,
+78 minutes ; meilleure époque : 4 (AUC de validation 0,820). Poids : jeu Kaggle `ljhadil/emberwatch-baseline-v1`.
+
+| Split | AUC image | Détectées | Délai moyen | Fausses alarmes / jour-caméra | F1 séquence |
+|---|---|---|---|---|---|
+| val (seuil 0,70) | 0,820 | 85,1 % | 9,8 min | 8,0 | 0,869 |
+| test (seuil 0,70) | 0,858 | 90,5 % (67/74) | 8,1 min | 7,8 | 0,893 |
+
+## 3. Modèle spatio-temporel M3
+
+**Cache d'embeddings.** L'encodeur du modèle de référence est passé une fois sur les 45 tuiles des 37 845 images :
+37 845 × 45 × 512 valeurs en float16 (1,74 Go, 19,6 minutes sur T4, jeu Kaggle `ljhadil/emberwatch-embeddings-v1`).
+Contrôle : l'AUC recalculée à partir du cache retrouve celle du modèle (val 0,820, test 0,858). M3 s'entraîne
+ensuite en quelques minutes par configuration.
+
+**Architecture** (inspirée de SmokeyNet). Les embeddings des `T` dernières images d'une caméra sont projetés en
+256 dimensions ; le temps écoulé depuis l'image précédente est ajouté (log(1 + minutes)), car des images manquent
+et certaines caméras ont un autre rythme. Un **LSTM par tuile** suit l'évolution de chaque tuile dans le temps
+(la fumée monte et s'étale, les nuages et les reflets changent autrement), puis un **transformeur à 2 couches
+sur les 45 tuiles**, avec un jeton « image », combine l'information spatiale. Perte : BCE sur l'image + 0,5 × BCE
+sur la meilleure tuile ; dropout d'entrée 0,2 et bruit 0,1 ; AdamW 3e-4, one-cycle, 15 époques.
+
+| Configuration | AUC val / test | Détectées val / test | F1 séq. val / test | Délai val / test (min) | Fausses alarmes/jour val / test | Meilleure époque |
+|---|---|---|---|---|---|---|
+| référence (image seule) | 0,820 / 0,858 | 85,1 / 90,5 % | 0,869 / 0,893 | 9,8 / 8,1 | 8,0 / 7,8 | – |
+| 1 image, spatial seul | 0,826 / 0,859 | 86,5 / 91,9 % | 0,853 / 0,866 | 8,0 / 6,9 | 9,5 / 12,2 | 1 |
+| 2 images, LSTM | 0,833 / 0,857 | 90,5 / 94,6 % | 0,876 / 0,875 | 7,6 / 7,4 | 9,0 / 12,8 | 4 |
+| 3 images, LSTM | 0,836 / 0,859 | 91,9 / 94,6 % | 0,866 / 0,864 | 7,1 / 7,0 | 11,5 / 15,5 | 7 |
+| **5 images, LSTM (retenu)** | **0,841 / 0,874** | 86,5 / 90,5 % | 0,871 / 0,876 | 9,0 / 8,1 | 7,5 / 8,3 | 1 |
+
+La configuration à 5 images est retenue sur l'AUC de validation (seuil optimal 0,95).
+
+**Lecture.**
+
+- Plus d'images donnent une meilleure AUC de validation (0,820 → 0,841) : l'information temporelle existe.
+- Au niveau des séquences, M3 n'est pas un gain net : selon la configuration, il détecte un peu plus de feux,
+  environ 2 minutes plus tôt, mais avec autant ou plus de fausses alarmes. Un ou deux feux sur 74 d'écart sont
+  dans le bruit.
+- **Surapprentissage marqué** : la perte d'entraînement descend à 0,12–0,30 alors que l'AUC de validation
+  plafonne entre les époques 1 et 7. Cause probable : les embeddings d'entraînement viennent d'un encodeur
+  entraîné sur ces mêmes images (AUC du cache 0,901 en train contre 0,820 en validation), donc M3 apprend sur
+  des entrées plus faciles que celles du test. Une option qui entraîne l'encodeur sur une moitié des feux et M3
+  sur l'autre (`--train-half`) est dans le code mais n'a pas été lancée.
+- Le seuil optimal de M3 est 0,95 pour toutes les configurations : ses scores sont trop sûrs d'eux (section 5).
+
+## 4. Comparaison avec le détecteur image M2 (M4, membre 2)
+
+Calculée par le membre 2 avec notre `evaluate.py`, sans modification, sur les 74 séquences de test ; les seuils
+choisis sur la validation sont retrouvés à l'identique.
+
+| Modèle | Seuil | Détectées | F1 séquence | Fausses alarmes / jour-caméra | Délai moyen |
+|---|---|---|---|---|---|
+| ResNet-34 image seule | 0,70 | 67 | 0,893 | 7,8 | 8,12 min |
+| M3, 5 images | 0,95 | 67 | 0,876 | 8,3 | 8,14 min |
+| M2 YOLO + SAHI, image seule (D-Fire) | 0,40 | 63 | 0,846 | 7,8 | 9,54 min |
+
+Le modèle image seule devance légèrement M3 sur le test, ce qui est cohérent avec le surapprentissage de M3.
+M2 est derrière les deux : il est entraîné sur D-Fire, pas sur FIgLib.
+
+## 5. Règle d'alerte calibrée avec hystérésis (lot 1.7)
+
+Code : `emberwatch.temporal_detection.alert_rule` et `python -m emberwatch.temporal_detection.calibrate_alert_rule`.
+
+**Calibration.** Une régression de Platt (`p = sigmoïde(a · logit(score) + b)`) est ajustée sur les images de
+validation. Elle ne change pas l'ordre des scores (même AUC), donc à elle seule aucune alerte ; elle donne un
+seuil qui se lit comme une probabilité et se compare d'un modèle à l'autre.
+
+| Modèle | a, b | ECE val brut → calibré | ECE test brut → calibré | Brier test brut → calibré |
+|---|---|---|---|---|
+| référence | 0,869 ; 0,376 | 0,074 → 0,016 | 0,053 → 0,040 | 0,148 → 0,147 |
+| M3, 5 images | 0,454 ; −0,191 | 0,109 → 0,038 | 0,090 → 0,045 | 0,151 → 0,140 |
+
+La pente de 0,45 pour M3 confirme que ses scores étaient environ deux fois trop sûrs d'eux.
+
+**Hystérésis.** L'alerte se lève quand `k` des `n` derniers scores dépassent le seuil haut, et ne se réarme
+qu'après `n` scores sous un **seuil bas**. Avec seuil bas = seuil haut, c'est exactement l'ancienne règle
+(vérifié sur des séquences aléatoires) ; un seuil bas plus faible évite qu'un score qui oscille autour du seuil
+relance une alerte à chaque passage.
+
+**Choix sur la validation.** 840 règles sont évaluées (`k` sur `n` parmi 1/1, 2/3, 2/4, 3/4, 3/5 ; seuil haut de
+0,05 à 0,995 ; seuil bas égal ou plus bas de 0,1, 0,2 ou 0,3). Trois points de fonctionnement sont choisis **sur
+la validation seule** : meilleur F1, et le plus de feux détectés avec au plus 2 ou 5 fausses alarmes par
+jour-caméra. Ils sont appliqués une fois au test, avec un intervalle à 95 % obtenu en rééchantillonnant les
+séquences (2 000 tirages).
+
+| Modèle | Point de fonctionnement | Règle (seuils calibrés haut / bas) | Détectées | Fausses alarmes / jour-caméra [IC 95 %] | Délai moyen | F1 |
+|---|---|---|---|---|---|---|
+| référence | ancien (2 sur 3, 0,70 brut) | – | 90,5 % | 7,8 | 8,1 min | 0,893 |
+| référence | meilleur F1 | 2 sur 4, 0,75 / 0,55 | 90,5 % | 5,5 [2,3 – 9,6] | 8,1 min | 0,893 |
+| référence | ≤ 2 par jour sur val | 2 sur 4, 0,95 | 67,6 % | 1,1 [0 – 2,9] | 10,8 min | 0,794 |
+| référence | ≤ 5 par jour sur val | 2 sur 4, 0,65 / 0,35 | 93,2 % | 9,4 [5,6 – 14,0] | 7,6 min | 0,868 |
+| M3 | ancien (2 sur 3, 0,95 brut) | – | 90,5 % | 8,3 | 8,1 min | 0,876 |
+| M3 | meilleur F1 | 3 sur 4, 0,525 / 0,325 | 93,2 % | 12,2 [8,3 – 16,6] | 7,0 min | 0,836 |
+| M3 | ≤ 2 par jour sur val | 1 sur 1, 0,925 / 0,825 | 73,0 % | 1,7 [0 – 3,9] | 11,2 min | 0,824 |
+| M3 | ≤ 5 par jour sur val | 2 sur 4, 0,75 / 0,55 | 91,9 % | 7,2 [4,0 – 11,2] | 8,1 min | 0,877 |
+
+![Feux détectés selon les fausses alarmes par jour-caméra (validation et test)](figures/m3_tradeoff_detection.png)
+
+![Feux détectés dans les 10 minutes selon les fausses alarmes par jour-caméra](figures/m3_tradeoff_within_10min.png)
+
+*Lignes : meilleure règle de la grille à chaque niveau de fausses alarmes. Points : règles choisies sur la
+validation pour les budgets de 2 et 5 fausses alarmes par jour-caméra.*
+
+**Lecture.**
+
+- **L'hystérésis est le seul changement qui gagne sur le test sans rien coûter** : pour le modèle de référence,
+  2 sur 4 avec un seuil de réarmement plus bas garde la détection, le délai et le F1, et fait passer les fausses
+  alarmes de 7,8 à 5,5 par jour-caméra (de 14 à 10 alarmes).
+- **Les budgets fixés sur la validation ne se retrouvent qu'à un facteur 2 près sur le test.** La validation et
+  le test ne contiennent que 2,0 et 1,8 jours-caméra avant ignition, soit une dizaine d'alarmes à 5 par jour :
+  un taux de fausses alarmes y est très imprécis (intervalles du tableau).
+- Vers 1 à 2 fausses alarmes par jour-caméra, deux tiers à trois quarts des feux sont détectés, en 11 minutes
+  environ. Les courbes du modèle de référence et de M3 se superposent dans ce bruit.
+- **En fonctionnement continu** (une seule règle sur toute la séquence, comme en service), une fausse alarme
+  encore active au moment de l'ignition masque la détection : le test passe de 90,5 à 85,1 % de feux détectés
+  (référence, meilleur F1) et de 93,2 à 73,0 % (M3, meilleur F1, qui lève plus d'alarmes). Une partie de ces
+  alarmes pourrait être la fumée précoce trouvée par le membre 2 avant l'heure d'ignition FIgLib.
+
+## 6. Caméras jamais vues (lot 1.8)
+
+Code : `python -m emberwatch.temporal_detection.evaluate_unseen`. Les 74 séquences de test sont séparées en points
+de vue vus en entraînement ou validation (42 séquences, 27 points de vue), points de vue jamais vus (32 séquences,
+13 points de vue) et, plus strict, tours sans aucune caméra hors du test (5 séquences, 3 points de vue :
+`ch-s`, `syp-n`, `syp-w`). L'intervalle de la différence est obtenu en rééchantillonnant des **points de vue
+entiers** (les séquences d'une même caméra se ressemblent : `rm-e` fournit à lui seul 11 des 32 séquences) ; il
+n'est pas calculé pour les tours jamais vues (3 points de vue).
+
+| Modèle, règle | Vus | Jamais vus | Tours jamais vues | Détectées, jamais vus − vus [IC 95 %] |
+|---|---|---|---|---|
+| référence, 2 sur 3 à 0,70 | 85,7 %, 10,7 FA/jour, 9,0 min, AUC 0,827 | 96,9 %, 3,9 FA/jour, 7,1 min, AUC 0,893 | 5/5, 0 FA | +11 points [+1,6 ; +22,7] |
+| référence, règle 1.7 meilleur F1 | 85,7 %, 6,8 FA/jour, 9,0 min | 96,9 %, 3,9 FA/jour, 7,0 min | 5/5, 0 FA | +11 points [+1,6 ; +22,7] |
+| M3, 2 sur 3 à 0,95 | 85,7 %, 10,7 FA/jour, 8,9 min, AUC 0,841 | 96,9 %, 5,2 FA/jour, 7,3 min, AUC 0,915 | 5/5, 0 FA | +11 points [+1,6 ; +22,7] |
+| M3, règle 1.7 ≤ 5 par jour | 88,1 %, 8,8 FA/jour, 8,8 min | 96,9 %, 5,2 FA/jour, 7,2 min | 5/5, 0 FA | +9 points [0 ; +19,1] |
+
+Sans `rm-e`, les 21 séquences restantes de points de vue jamais vus sont toutes détectées par les deux modèles.
+
+**Lecture.**
+
+- **Aucune dégradation sur les caméras jamais vues** : elles font aussi bien ou mieux que les caméras vues, pour
+  les deux modèles et toutes les règles.
+- L'écart tient au contenu des séquences plutôt qu'à la caméra : les ratés et fausses alarmes du groupe « vus »
+  viennent surtout des brûlages dirigés d'octobre 2023 (`bm-s`, `mg-s`, `bi-s`, `bh-s`) et de ChurchFire `ws-w`,
+  une des séquences où le membre 2 a vu de la fumée avant l'heure d'ignition.
+- **Limite** : les points de vue jamais vus sont surtout d'autres directions de tours déjà vues ; seules 3 tours
+  sont vraiment nouvelles (5 séquences), trop peu pour conclure seules. FIgLib ne permet pas de tester une autre
+  région ni un autre réseau de caméras.
+
+## 7. Worker de rejeu (lot 1.6)
+
+`backend/app/workers/inference_worker.py`, avec `emberwatch.temporal_detection.online.StreamingDetector`. Chaque
+séquence FIgLib joue le rôle d'une caméra : ses images arrivent dans l'ordre, espacées de leur temps réel divisé
+par `--speed`. Pour chaque image, le worker :
+
+1. découpe l'image en 45 tuiles et calcule une seule fois leurs embeddings (la pile des `T` derniers est gardée
+   par caméra) ;
+2. calcule le score avec M3 (ou le modèle de référence) et applique la règle de la caméra : 2 sur 3, ou la règle
+   calibrée du lot 1.7 (`--alert-rule`, `--operating-point`) ;
+3. à l'alerte, construit l'`Alert` (contrat I3) : boîte de la meilleure tuile ramenée dans les pixels de la
+   caméra (resize défait axe par axe vers la taille d'origine de la séquence, puis `rescale_box` du M5), cap et
+   élévation, position par `locate()` (I2) ;
+4. l'envoie par `POST /alerts` : 201 créée, 200 même alerte déjà reçue (nouvel essai sans doublon), 409 même
+   identifiant avec un autre contenu, 422 alerte invalide (jamais réessayée) ; délai dépassé, connexion coupée et
+   erreurs 5xx sont réessayés avec le même corps. Une alerte refusée ou non transmise est notée dans le rapport et
+   le rejeu continue.
+
+Le worker tourne dans son propre processus (service `worker` de docker-compose, profil `demo`), qui attend que
+l'API soit en bonne santé.
+
+Avec `--onnx`, l'encodeur et la tête tournent dans ONNX Runtime (graphes du lot 1.9, `--int8` pour les versions
+INT8) ; les scores sont identiques à ceux de PyTorch (écart inférieur à 10⁻⁴, testé).
+
+**Correction d'un défaut.** Jusqu'au 15 décembre, le worker calculait les pas de temps donnés à M3 à partir
+d'horodatages Unix en float32, qui ne sont exacts qu'à 128 s près vers 1,6·10⁹ s : deux pas d'une minute
+arrivaient comme 128 s puis 0 s. L'entraînement et l'évaluation (sections 3 à 6) n'étaient pas touchés, car ils
+calculent les écarts en float64. Le rejeu M3 ci-dessous est celui fait après la correction ; avant, `hp-n` était
+détecté à +4 min au lieu de +3 min, le reste était identique.
+
+**Rejeu sur 3 caméras du test** (PC de Hadil, CPU, 243 images, sans API, même soirée) :
+
+| Caméra | M3, 2 sur 3 à 0,95 (PyTorch) | Référence, règle 1.7 meilleur F1 (PyTorch) | Référence, règle 1.7 meilleur F1 (ONNX FP32) |
+|---|---|---|---|
+| `hp-n` | détecté à +3 min | détecté à +3 min | détecté à +3 min |
+| `syp-n` | détecté à +7 min | détecté à +6 min | détecté à +6 min |
+| `hp-w` | fausse alarme à −15 min, puis détecté à +10 min | fausse alarme à −14 min, puis détecté à +10 min | fausse alarme à −14 min, puis détecté à +10 min |
+| Latence par image (moyenne / p95) | 0,96 s / 1,00 s | 1,01 s / 1,05 s | **0,58 s / 0,62 s** |
+
+La version ONNX donne exactement les mêmes alertes, 1,7 fois plus vite. À une image par minute et par caméra, un
+seul processus CPU suit environ 60 caméras en temps réel avec PyTorch, et une centaine avec ONNX. La charge de la
+machine varie d'une exécution à l'autre : les latences sont des ordres de grandeur.
+
+## 8. Export ONNX et INT8 (lot 1.9)
+
+Code : `python -m emberwatch.temporal_detection.export_onnx`. Deux graphes, comme dans le worker : l'encodeur
+(45 tuiles en uint8 → embeddings et scores de tuile, normalisation incluse) et la tête M3 (pile de 5 images et
+pas de temps → scores). INT8 : encodeur quantifié en statique (QDQ, poids par canal, activations calibrées au
+99,999ᵉ centile sur 64 images, une image à la fois pour tenir en mémoire), tête M3 en dynamique. La quantification
+dynamique des convolutions a été écartée : 9 fois plus lente que le FP32 sur CPU.
+
+PC de Hadil, CPU, une exécution (encodeur + M3, par image) :
+
+| Version | Latence par image | Fichiers | AUC, 100 images de test | Même décision que PyTorch à 0,95 | Plus grand écart de score |
+|---|---|---|---|---|---|
+| PyTorch FP32 | 1 030 ms | 88 Mo | 0,789 | – | – |
+| ONNX FP32 | 770 ms (× 1,3) | 88 Mo | 0,789 | 100 % | 0,000 |
+| ONNX INT8 | 379 ms (× 2,7) | 22 Mo | 0,814 | 98 % | 0,595 |
+
+- ONNX FP32 est exact et plus rapide : c'est la version par défaut proposée.
+- INT8 est 2,7 fois plus rapide et 4 fois plus léger. Il garde le classement (AUC non dégradée, sur seulement
+  100 images) mais déplace fortement quelques scores : 2 décisions sur 100 changent au seuil de 0,95. L'écart vient
+  de l'encodeur (garder M3 en FP32 donne les mêmes chiffres). Le calibrage au centile fait mieux que le min-max
+  (97 % d'accord, AUC 0,782).
+- Limites : images de calibration tirées des séquences présentes localement (tous splits confondus ; seules les
+  plages de valeurs sont apprises, pas les étiquettes) ; vérification sur 100 images seulement ; pas de vérification
+  de l'INT8 sur des séquences entières avec la règle d'alerte.
+
+## 9. Limites
+
+- **Surapprentissage de M3** (section 3) : la piste de l'encodeur entraîné sur une moitié des feux n'a pas été
+  lancée ; M3 ne fait pas mieux que le modèle image seule sur le test.
+- **Fausses alarmes mesurées sur peu de temps** : 2,0 et 1,8 jours-caméra avant ignition en validation et en test.
+- **Heure d'ignition** : de la fumée visible avant l'heure FIgLib dans 7 séquences (galerie M4) ; les métriques
+  n'ont pas encore été recalculées sans ces séquences.
+- **Une seule graine** pour chaque entraînement.
+- **Géolocalisation dans le worker** : sans les dalles du MNT montées dans le conteneur, toutes les alertes
+  donnent la position de la caméra (voir M5).
+
+Prédictions I4 de référence (2026-12-10) :
+
+| Fichier | `model_version` | SHA-256 |
+|---|---|---|
+| baseline_predictions_val.csv | baseline-resnet34@0.1 | d4329a7b45d60d3cd6f89734f92c463f33f8d70c907a2dbfb63ee8d4bc29eee6 |
+| baseline_predictions_test.csv | baseline-resnet34@0.1 | ba1b1981bfd2bb0ff0fcebe58e998ce3cf31ebef1b02ed9ee757fd0983f60f4e |
+| m3_t5_predictions_val.csv | m3-lstm-transformer-t5@0.1 | 6371034e091c4453ecdcd771c2e69cfbd724d01a6207f6b5919a33dd79fdf3d1 |
+| m3_t5_predictions_test.csv | m3-lstm-transformer-t5@0.1 | 98532003b310e3434de0c8405d8b3778148c9e49e9ad4545997cea60341d43c7 |
+
+## Références
+
+- Dewangan, A. et al. (2022). FIgLib & SmokeyNet: Dataset and Deep Learning Model for Real-Time Wildland Fire
+  Smoke Detection. *Remote Sensing*, 14(4), 1007. <https://doi.org/10.3390/rs14041007>
+- He, K. et al. (2016). Deep Residual Learning for Image Recognition. *CVPR*.
+- Platt, J. (1999). Probabilistic outputs for support vector machines and comparisons to regularized likelihood
+  methods. *Advances in Large Margin Classifiers*.
+- ONNX Runtime, quantification : <https://onnxruntime.ai/docs/performance/model-optimizations/quantization.html>
