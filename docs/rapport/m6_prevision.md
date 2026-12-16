@@ -14,7 +14,7 @@ Deux jeux de données sont utilisés. NDWS, petit et rapide, sert à valider le 
 | Licence | CC BY 4.0 | CC BY 4.0 |
 | Taille du téléchargement | 3,96 Go | 48,4 Go (une archive zip) |
 | Contenu | 18 545 échantillons (train 14 979, eval 1 877, test 1 689) | 607 feux, 13 607 images journalières |
-| Zone et période | États-Unis continentaux, 2012–2020 | États-Unis, 2018–2021 |
+| Zone et période | États-Unis continentaux, 2012–2020 | ouest des États-Unis, 2018–2021 |
 | Résolution | 1 km, tuiles de 64 × 64 km | 375 m, images complètes par feu et par jour |
 | Variables | 11 variables explicatives (relief, vent, températures, humidité, précipitations, indice de sécheresse, NDVI, composante d'énergie libérée, population) et le masque de feu du jour t | 23 bandes par jour (météo, relief, végétation MODIS/VIIRS, occupation du sol, prévisions, détections de feu actif) |
 | Cible | masque de feu au jour t + 1 | masque de feu au jour t + 1 |
@@ -141,7 +141,7 @@ Une régularisation plus forte supprime le surapprentissage, et un modèle quatr
 
 Test 2021, images complètes (254,8 millions de pixels, 0,29 % de feu), 7 canaux « végétation », une graine (`wildfirespreadts_fold1_results.csv`) :
 
-| Modèle | AP validation 2020 | AP test | Précision | Rappel | F1 | Seuil | Meilleure époque | AP / persistance | Rapport du papier |
+| Modèle | AP validation 2020 (images complètes) | AP test | Précision | Rappel | F1 | Seuil | Meilleure époque | AP / persistance | Rapport du papier |
 |---|---|---|---|---|---|---|---|---|---|
 | Persistance | 0,1959 | 0,2872 | 0,534 | 0,535 | 0,535 | 0,5 | – | 1,00 | 1,00 |
 | Régression logistique | 0,2805 | 0,4033 | 0,507 | 0,569 | 0,536 | 0,032 | – | 1,40 | 1,45 |
@@ -150,11 +150,15 @@ Test 2021, images complètes (254,8 millions de pixels, 0,29 % de feu), 7 canaux
 
 Le rapport du papier pour UTAE est de 1,93 ; UTAE n'est pas entraîné ici. L'arrêt anticipé a arrêté l'U-Net à l'époque 31 et le ConvLSTM à l'époque 24.
 
+La colonne « AP validation 2020 » est calculée sur les images complètes de 2020, celles qui servent à choisir le seuil. La figure des courbes d'entraînement montre en revanche l'AP sur les recadrages de 2020, qui sert à l'arrêt anticipé (0,4204 pour le ConvLSTM et 0,4098 pour le U-Net) : les deux valeurs diffèrent légèrement (0,4187 et 0,4082 sur les images complètes).
+
 ![AP et F1 des quatre modèles sur le test 2021](figures/fold1_test_ap_f1.png)
 
-![Perte et AP de validation par époque (U-Net et ConvLSTM)](figures/fold1_training_curves.png)
+![Perte d'entraînement et AP de validation sur les recadrages 2020, par époque (U-Net et ConvLSTM)](figures/fold1_training_curves.png)
 
-![Feu au jour t, feu réel au jour t + 1 et probabilité du ConvLSTM sur quatre feux de test](figures/fold1_examples.png)
+![Feu au jour t, feu réel au jour t + 1 et probabilité calibrée du ConvLSTM (échelle logarithmique) sur quatre feux de test](figures/fold1_examples.png)
+
+La troisième figure montre quatre fenêtres de test choisies par règle : l'exemple de l'export I6, puis les fenêtres aux 90e, 50e et 10e centiles de l'AP du ConvLSTM parmi celles qui ont au moins 200 pixels en feu le jour cible. Les probabilités sont calibrées (section 6), donc la première ligne correspond à l'export I6.
 
 ### Persistance : contrôle du pipeline
 
@@ -251,3 +255,43 @@ La prévision est exportée pour l'application (interface I6) sous deux formes, 
 - **Écart de protocole avec le papier.** Entraînement sur crops centrés sur le feu et test sur images complètes entières ; modèles plus petits ; pas d'augmentation géométrique.
 - **Intervalle de confiance partiel.** Le rééchantillonnage des feux ne couvre pas la variabilité d'entraînement.
 - **Contrôle du pipeline limité à deux années.** La persistance n'est comparée au papier que sur 2020 et 2021, les seules années converties en images complètes.
+
+---
+
+## 9. Reproduire le pli 1
+
+Les commandes se lancent depuis la racine du dépôt, après préparation des données (§1 et §2). Les quatre modèles du tableau du §5 utilisent le fichier `configs/forecasting/convlstm.yaml`, y compris le U-Net : seuls l'architecture, le nombre de jours d'entrée et la taille de batch changent.
+
+**Persistance et régression logistique** (jeu « végétation », configuration par défaut) :
+
+```
+python -m emberwatch.forecasting.train_wildfirespreadts --config configs/forecasting/convlstm.yaml --mode baselines
+```
+
+Résultat : `reports/forecasting/wildfirespreadts_fold1_baselines.csv`.
+
+**ConvLSTM, T = 5 jours** (batch 16 avec 2 pas d'accumulation, soit un batch effectif de 32 ; 1,6 Go au lieu de 3,2 Go sur un GPU de 4 Go) :
+
+```
+python -m emberwatch.forecasting.train_wildfirespreadts --config configs/forecasting/convlstm.yaml --mode train --set train.device=cuda --set train.amp=true --set train.num_workers=4 --set data.wildfirespreadts.feature_set=vegetation --set model.architecture=convlstm --set data.wildfirespreadts.input_days=5 --set train.batch_size=16 --set train.accumulation_steps=2
+```
+
+**U-Net, dernier jour** (T = 1, batch 32, sans accumulation) :
+
+```
+python -m emberwatch.forecasting.train_wildfirespreadts --config configs/forecasting/convlstm.yaml --mode train --set train.device=cuda --set train.amp=true --set train.num_workers=4 --set data.wildfirespreadts.feature_set=vegetation --set model.architecture=unet --set data.wildfirespreadts.input_days=1 --set train.batch_size=32 --set train.accumulation_steps=1
+```
+
+Un entraînement écrit son tableau dans `reports/forecasting/wildfirespreadts_fold1_train.csv` (le même nom pour les deux) et son point de contrôle dans `models/forecasting/wildfirespreadts_<architecture>_T<T>_vegetation.pt`. Il faut donc renommer le CSV avant de lancer le second modèle, en `wildfirespreadts_fold1_convlstm_T5_veg.csv` puis `wildfirespreadts_fold1_unet_T1_veg.csv`, noms lus par le script de rapport. Les paramètres d'entraînement par défaut sont ceux du fichier de configuration (60 époques au plus, arrêt anticipé avec une patience de 10 sur l'AP des crops 2020, AdamW, taux d'apprentissage 1e-3).
+
+**Poids de la classe feu.** Les deux réseaux du pli 1 utilisent `pos_weight` = 236, valeur de `convlstm.yaml` ; elle est enregistrée dans chaque point de contrôle (`config.train.pos_weight`) et dans les runs MLflow. Le fichier `configs/forecasting/unet.yaml` (`pos_weight` = 3) ne sert qu'à l'entraînement du U-Net sur NDWS (`python -m emberwatch.forecasting.train --config configs/forecasting/unet.yaml`) et n'intervient pas dans le pli 1.
+
+**Tableau, figures et calibration** (à partir des deux points de contrôle) :
+
+```
+python scripts/forecasting/wsts_fold1_report.py
+python scripts/forecasting/calibrate_wildfirespreadts.py
+```
+
+Le premier écrit `wildfirespreadts_fold1_results.csv` et les figures du §5, le second ajuste la température et le biais du §6 et les enregistre dans les points de contrôle.
+

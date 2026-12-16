@@ -1,6 +1,6 @@
 # M5 : géolocalisation de la fumée (pixel vers position WGS84)
 
-Brouillon de la section M5 du rapport. Interface I2 : `emberwatch.geolocation.locate(box, camera) -> Location`.
+Interface I2 : `emberwatch.geolocation.locate(box, camera) -> Location`.
 Sauf mention contraire, les chiffres viennent de `reports/geolocation/known_fires.csv`
 (produit par `scripts/geolocation/known_fires.py`) et de `src/emberwatch/geolocation/cameras.json`.
 
@@ -54,9 +54,10 @@ propagée dans l'incertitude.
 là où se trouve le feu. Le centre de la boîte, qui vise le panache en l'air, est conservé uniquement pour
 la comparaison (`anchor="centre"`).
 
-**MNT.** Copernicus GLO-30, 30 m, modèle de surface (arbres et bâtiments inclus). Six dalles de 1° en cache,
-interpolation bilinéaire. Le script `download_dem.py` récupère les dalles couvrant les caméras plus 60 km :
-24 dalles, dont 22 sur disque (652 Mo) et 2 dalles de mer ouverte lues comme 0 m.
+**MNT.** Copernicus GLO-30, 30 m, modèle de surface (arbres et bâtiments inclus). Le lecteur garde au plus six
+dalles de 1° en mémoire à la fois (cache en mémoire, les plus anciennes sont libérées), avec une interpolation bilinéaire.
+Sur disque, le script `download_dem.py` récupère toutes les dalles couvrant les caméras plus 60 km :
+24 dalles au total, dont 22 sur disque (652 Mo) et 2 dalles de mer ouverte lues comme 0 m.
 
 **Lancer de rayon.** Le rayon part de la caméra à `height_m` et est échantillonné tous les 25 m jusqu'à
 40 km. La hauteur du rayon à la distance `d` est :
@@ -92,6 +93,15 @@ la zone de la caméra ».
 prise sur une image d'une autre taille est mise à l'échelle uniformément autour du centre de l'image (le
 champ horizontal est supposé identique pour toutes les tailles). Cette hypothèse n'est pas validée
 indépendamment.
+
+**Images redimensionnées sans garder les proportions.** Si le prétraitement a redimensionné les images de façon
+non uniforme (par exemple 3072 × 2048 vers 1856 × 1392, puis suppression des lignes de ciel du haut), l'appelant
+doit d'abord annuler ce redimensionnement axe par axe, en retrouvant la taille d'origine et en restituant les
+lignes supprimées, avant d'appeler `rescale_box` avec la taille d'origine et sans `crop_offset`. C'est la règle
+de la note du contrat I2 (`contracts/README.md`). Pour `hp-n` (original 3072 × 2048), le bord bas `y2` de la
+boîte vaut 1447,7 pixels une fois le redimensionnement annulé, et 1500,7 si l'on passe directement l'image
+déformée : environ 1,8° d'élévation d'erreur. Le champ horizontal étant le même pour toutes les tailles et les
+pixels étant carrés, les deux axes ne doivent jamais être mis à l'échelle séparément.
 
 ## 7. Résultats sur incendies connus
 
@@ -136,13 +146,13 @@ Test fait avec `scripts/geolocation/known_fires_sensitivity.py` (CPU, mêmes bo�
 bas-centre) : le bord inférieur est déplacé de −2, −1, +1 et +2 pixels (positif = plus bas dans l'image), puis la
 boîte entière de ±2 pixels en horizontal, dans les pixels de l'image d'origine. Un pixel vaut 0,037° au centre
 d'une image 3072 × 2048 (focale de 1536 px) ; pour `pi-w`, dont l'image fait 2048 × 1536, un pixel vaut 0,056°.
-Détail : `reports/geolocation/known_fires_sensitivity.csv`.
+Détail (élévation du rayon et distance d'impact pour chaque position) : `reports/geolocation/known_fires_sensitivity.csv`.
 
 | Séquence | Élévation du rayon (°) | Distance d'impact (km) | Erreur, 7 positions : min – max (km) | Méthode |
 |---|---|---|---|---|
 | Valley `lp-n` | +0,609 | 36,3 | 26,2 – 26,9 | DEM_RAY partout |
 | Valley `pi-w` | +1,146 | pas d'impact | 11,3 – 11,3 | CAMERA_POSITION partout |
-| Valley `sm-e` | +0,827 | 35,2 | 11,0 – 24,0 | **CAMERA_POSITION à −2 et −1 px**, DEM_RAY sinon |
+| Valley `sm-e` | +0,827 | 35,1 | 11,0 – 24,0 | **CAMERA_POSITION à −2 et −1 px**, DEM_RAY sinon |
 | Nixon `hp-n` | −3,906 | 10,8 | 3,0 – 3,3 | DEM_RAY partout |
 | Cahuilla `hp-n` | −2,045 | 18,9 | **0,5 – 3,1** (0,5 km à −2 et −1 px, 2,8 km à 0) | DEM_RAY partout |
 
