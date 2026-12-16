@@ -255,3 +255,43 @@ La prévision est exportée pour l'application (interface I6) sous deux formes, 
 - **Écart de protocole avec le papier.** Entraînement sur crops centrés sur le feu et test sur images complètes entières ; modèles plus petits ; pas d'augmentation géométrique.
 - **Intervalle de confiance partiel.** Le rééchantillonnage des feux ne couvre pas la variabilité d'entraînement.
 - **Contrôle du pipeline limité à deux années.** La persistance n'est comparée au papier que sur 2020 et 2021, les seules années converties en images complètes.
+
+---
+
+## 9. Reproduire le pli 1
+
+Les commandes se lancent depuis la racine du dépôt, après préparation des données (§1 et §2). Les quatre modèles du tableau du §5 utilisent le fichier `configs/forecasting/convlstm.yaml`, y compris le U-Net : seuls l'architecture, le nombre de jours d'entrée et la taille de batch changent.
+
+**Persistance et régression logistique** (jeu « végétation », configuration par défaut) :
+
+```
+python -m emberwatch.forecasting.train_wildfirespreadts --config configs/forecasting/convlstm.yaml --mode baselines
+```
+
+Résultat : `reports/forecasting/wildfirespreadts_fold1_baselines.csv`.
+
+**ConvLSTM, T = 5 jours** (batch 16 avec 2 pas d'accumulation, soit un batch effectif de 32 ; 1,6 Go au lieu de 3,2 Go sur un GPU de 4 Go) :
+
+```
+python -m emberwatch.forecasting.train_wildfirespreadts --config configs/forecasting/convlstm.yaml --mode train --set train.device=cuda --set train.amp=true --set train.num_workers=4 --set data.wildfirespreadts.feature_set=vegetation --set model.architecture=convlstm --set data.wildfirespreadts.input_days=5 --set train.batch_size=16 --set train.accumulation_steps=2
+```
+
+**U-Net, dernier jour** (T = 1, batch 32, sans accumulation) :
+
+```
+python -m emberwatch.forecasting.train_wildfirespreadts --config configs/forecasting/convlstm.yaml --mode train --set train.device=cuda --set train.amp=true --set train.num_workers=4 --set data.wildfirespreadts.feature_set=vegetation --set model.architecture=unet --set data.wildfirespreadts.input_days=1 --set train.batch_size=32 --set train.accumulation_steps=1
+```
+
+Un entraînement écrit son tableau dans `reports/forecasting/wildfirespreadts_fold1_train.csv` (le même nom pour les deux) et son point de contrôle dans `models/forecasting/wildfirespreadts_<architecture>_T<T>_vegetation.pt`. Il faut donc renommer le CSV avant de lancer le second modèle, en `wildfirespreadts_fold1_convlstm_T5_veg.csv` puis `wildfirespreadts_fold1_unet_T1_veg.csv`, noms lus par le script de rapport. Les paramètres d'entraînement par défaut sont ceux du fichier de configuration (60 époques au plus, arrêt anticipé avec une patience de 10 sur l'AP des crops 2020, AdamW, taux d'apprentissage 1e-3).
+
+**Poids de la classe feu.** Les deux réseaux du pli 1 utilisent `pos_weight` = 236, valeur de `convlstm.yaml` ; elle est enregistrée dans chaque point de contrôle (`config.train.pos_weight`) et dans les runs MLflow. Le fichier `configs/forecasting/unet.yaml` (`pos_weight` = 3) ne sert qu'à l'entraînement du U-Net sur NDWS (`python -m emberwatch.forecasting.train --config configs/forecasting/unet.yaml`) et n'intervient pas dans le pli 1.
+
+**Tableau, figures et calibration** (à partir des deux points de contrôle) :
+
+```
+python scripts/forecasting/wsts_fold1_report.py
+python scripts/forecasting/calibrate_wildfirespreadts.py
+```
+
+Le premier écrit `wildfirespreadts_fold1_results.csv` et les figures du §5, le second ajuste la température et le biais du §6 et les enregistre dans les points de contrôle.
+
