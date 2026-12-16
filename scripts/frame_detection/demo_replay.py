@@ -202,6 +202,9 @@ def main(argv: list[str] | None = None) -> int:
         run = {"sequence_id": seq, "alert_offset_s": None, "frames": 0, "detect_s": []}
         left = None
         for step in replay_timed(replay, frames, detect, rule, run["detect_s"]):
+            # wall clock at the end of this frame's processing (detection + rule): the start of
+            # the alert latency, compared with the dashboard's display time by the e2e test
+            processed_at = time.time()
             started = time.perf_counter()
             seen.append(f"{seq}/{Path(step.frame['path']).name}")
             run["frames"] += 1
@@ -218,10 +221,15 @@ def main(argv: list[str] | None = None) -> int:
                     locate=locate,
                 )
                 asyncio.run_coroutine_threadsafe(publish_alert(alert), loop).result(timeout=10)
+                published_at = time.time()
                 run["alert_offset_s"] = offset
                 run["alert_id"] = str(alert.alert_id)
+                run["processed_at_ms"] = round(processed_at * 1000)
+                run["published_at_ms"] = round(published_at * 1000)
                 print(
                     f"  -> alert {alert.alert_id} published, {offset / 60:.1f} min after ignition"
+                    f" (frame processed at {run['processed_at_ms']} ms,"
+                    f" published at {run['published_at_ms']} ms, Unix time)"
                 )
                 left = args.after_alert
             elif left is not None:
@@ -243,6 +251,8 @@ def main(argv: list[str] | None = None) -> int:
             if r["detect_s"]
             else None,
             "alert_id": r.get("alert_id"),
+            "processed_at_ms": r.get("processed_at_ms"),
+            "published_at_ms": r.get("published_at_ms"),
         }
         for r in runs
     ]
