@@ -34,3 +34,29 @@ def test_fewer_false_positives_at_equal_recall_meet_the_target():
     assert cand_fa < base_fa
     assert report["fa_reduction_on_test"] == pytest.approx(1 - cand_fa / base_fa)
     assert report["target_met"] == (report["fa_reduction_on_test"] >= 0.30)
+
+
+def _script():
+    import importlib.util
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    spec = importlib.util.spec_from_file_location(
+        "eval_hn_figlib", root / "scripts" / "frame_detection" / "eval_hn_figlib.py"
+    )
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    return script
+
+
+def test_checkpoint_choice_uses_val_only_and_prefers_fewer_false_alarms():
+    script = _script()
+    base_val = scored(0, 0.6)
+    cands = {"noisy": scored(0, 0.6), "quiet": scored(0, 0.1)}
+    report = script.select_on_val(base_val, cands, 2, 5, 0.45)
+    assert report["chosen"] == "quiet"
+    assert set(report["val"]) == {"noisy", "quiet"}
+    for row in report["val"].values():
+        assert row["recall"] >= report["target_val_recall"]
+    quiet = report["val"]["quiet"]["false_alarms_per_camera_day"]
+    assert quiet <= report["val"]["noisy"]["false_alarms_per_camera_day"]
