@@ -307,6 +307,39 @@ la revue de Wiem.
 - **Garde-fou disque :** `../_wiem_tools/watch_train_ia.ps1` arrête l'entraînement sous 1 Go
   libre [`watch_train_ia.log`].
 
+### 4. Fin du fine-tuning
+
+- **Fini :** 20 époques, terminé le 10 décembre à 21:08, `exit 0`, 293,9 min au total, soit
+  14,7 min par époque (plus que les ~10 min estimées) [`../_wiem_tools/train_ia.log`].
+- **`best.pt` = époque 1.** Validation finale de `best.pt` sur D-Fire val (3 099 images) :
+  précision 0,825, rappel 0,774, mAP@0,5 0,827, mAP@0,5:0,95 0,516, soit les valeurs de l'époque 1
+  [`runs/frame_detection/yolov8s_smoke_hn_ia/results.csv`]. Les 19 époques suivantes n'améliorent
+  pas D-Fire. Référence M2 (époque 61) : 0,832 / 0,526.
+
+### 5. Évaluation sur FIgLib (16-17 décembre) : objectif −30 % non atteint
+
+**Tuiles filtrées par un agent IA, sans revue humaine.**
+
+- **Protocole du lot 2.4 :** YOLO + SAHI (tuiles de 640, recouvrement 0,2, conf 0,05) avec
+  `best.pt` (SHA-256 `d8dbd461…`), règle 2 sur 5. Inférence sur val, puis sur test, dans
+  `data/interim/frame_detection/hn_ia/` (environ 20 min par split).
+- **Seuil choisi sur val seulement, avant le test** (`eval_hn_figlib.py --select-on-val`, un seul
+  candidat, `ep1` = `best.pt`) : 0,1327, le seuil le plus haut qui atteint le rappel image de la
+  référence sur val (0,706). Sur val, à ce rappel : 25,4 fausses alarmes par caméra-jour, contre
+  22,9 pour la référence [`data/interim/frame_detection/hn_ia_val_choice.json`].
+- **Test FIgLib, seuils figés** [`data/interim/frame_detection/hn_ia/eval_hn.json`] :
+
+| Modèle | Seuil | FA / caméra-jour | Rappel image | Précision image | Séquences détectées | Délai médian |
+|---|---|---|---|---|---|---|
+| Référence M2 (`yolov8s_smoke-2`) | 0,1534 | 23,9 | 0,761 | 0,751 | 97,3 % | 4,0 min |
+| Fine-tuné, négatifs difficiles (`yolov8s_smoke_hn_ia`, époque 1) | 0,1327 | 24,4 | 0,768 | 0,723 | 95,9 % | 3,0 min |
+
+- **Réduction : −2,3 %**, c'est-à-dire 2,3 % de fausses alarmes **en plus**. L'objectif du cahier
+  (−30 %, soit 16,7 ou moins) n'est **pas atteint** (`target_met: false`).
+- **Limites :** tuiles triées par un agent IA, sans revue humaine ; un seul essai et une seule
+  graine ; `best.pt` est choisi sur D-Fire val (époque 1), et `last.pt` (époque 20) n'a pas été
+  évalué sur FIgLib.
+
 ## Simulation des merges (tâche 2, 10 décembre, 16:30 à 17:05)
 
 Worktree temporaire `../EmberWatch-mergesim` depuis `origin/develop` (`0de7fd5`), branche locale
