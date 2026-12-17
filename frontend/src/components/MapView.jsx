@@ -10,6 +10,7 @@ import {
 } from 'react-leaflet';
 import CameraLayer from './CameraLayer.jsx';
 import ForecastLayer from './ForecastLayer.jsx';
+import { viewPoints } from '../utils/mapView.js';
 
 const DEFAULT_CENTER = [36.8, 10.18];
 
@@ -32,10 +33,7 @@ function FitToPoints({ points }) {
 
 export default function MapView({ alerts, cameras, forecasts, grids }) {
   const located = alerts.filter((a) => a.location);
-  const points = [
-    ...located.map((a) => [a.location.lat, a.location.lon]),
-    ...cameras.map((c) => [c.lat, c.lon]),
-  ];
+  const points = viewPoints(located, cameras);
 
   return (
     <MapContainer center={DEFAULT_CENTER} zoom={11} className="map">

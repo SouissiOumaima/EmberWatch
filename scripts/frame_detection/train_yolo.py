@@ -7,6 +7,12 @@ Runs go to `<project>/<name>` (runs/ and *.pt are ignored by Git).
 
 Example (one-epoch timing run):
     python scripts/frame_detection/train_yolo.py --epochs 1 --name timing_1ep
+
+Fine-tuning from the M2 weights (lot 2.8) needs `--optimizer SGD`: with the Ultralytics default
+`auto`, lr0 is ignored and the learning rate is chosen from the number of iterations.
+    python scripts/frame_detection/train_yolo.py \\
+        --model runs/frame_detection/yolov8s_smoke-2/weights/best.pt \\
+        --optimizer SGD --lr0 0.001 --epochs 20 --batch 8 --workers 2 --save-period 1
 """
 
 from __future__ import annotations
@@ -41,7 +47,23 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser.add_argument("--project", type=Path, default=Path("runs/frame_detection"))
     parser.add_argument("--name", default="yolov8s_smoke")
     parser.add_argument("--exist-ok", action="store_true", help="Reuse an existing run folder.")
-    return parser.parse_args(argv)
+    parser.add_argument(
+        "--optimizer",
+        default="auto",
+        choices=["auto", "SGD", "AdamW"],
+        help="auto (Ultralytics default) ignores --lr0.",
+    )
+    parser.add_argument("--lr0", type=float, default=None, help="Initial learning rate.")
+    parser.add_argument(
+        "--save-period",
+        type=int,
+        default=-1,
+        help="Also save the weights every N epochs (-1: only last.pt and best.pt).",
+    )
+    args = parser.parse_args(argv)
+    if args.lr0 is not None and args.optimizer == "auto":
+        parser.error("--lr0 is ignored by --optimizer auto: choose SGD or AdamW")
+    return args
 
 
 def train_kwargs(args: argparse.Namespace) -> dict:
@@ -60,7 +82,24 @@ def train_kwargs(args: argparse.Namespace) -> dict:
         "project": str(args.project.resolve()),
         "name": args.name,
         "exist_ok": args.exist_ok,
+        "optimizer": args.optimizer,
+        "save_period": args.save_period,
+        **({"lr0": args.lr0} if args.lr0 is not None else {}),
     }
+
+
+def epochs_run(trainer, requested: int) -> int:
+    """Epochs actually trained: fewer than requested after an early stop (`patience`)."""
+    epoch = getattr(trainer, "epoch", None)
+    return epoch + 1 if isinstance(epoch, int) and epoch >= 0 else requested
+
+
+def timing_line(elapsed_s: float, epochs: int) -> str:
+    """Total time and time per trained epoch (validation and final evaluation included)."""
+    return (
+        f"total time: {elapsed_s / 60:.1f} min, {epochs} epochs trained, "
+        f"{elapsed_s / max(epochs, 1) / 60:.1f} min per epoch"
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -84,7 +123,7 @@ def main(argv: list[str] | None = None) -> int:
     save_dir = Path(model.trainer.save_dir)
     print(f"run folder: {save_dir}")
     print(f"best weights: {save_dir / 'weights' / 'best.pt'}")
-    print(f"total time: {elapsed / 60:.1f} min, {elapsed / args.epochs / 60:.1f} min per epoch")
+    print(timing_line(elapsed, epochs_run(model.trainer, args.epochs)))
     return 0
 
 

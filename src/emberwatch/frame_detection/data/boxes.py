@@ -14,17 +14,19 @@ VAL_FRACTION_MODULO = 10  # about 1 train image out of 10 goes to validation
 
 
 def yolo_to_box(line: str, width: int, height: int) -> tuple[int, Box]:
-    """Parse a YOLO label line `cls cx cy w h` (normalised) into a class id and a pixel box."""
+    """Parse a YOLO label line `cls cx cy w h` (normalised) into a class id and a pixel box.
+
+    The box is clipped to the image (borders can land a hair outside through float rounding,
+    and some D-Fire labels overflow). A box with nothing left inside the image raises a
+    ValueError naming the line, rather than an unclear validation error of `Box`.
+    """
     cls, cx, cy, w, h = line.split()
     cx, cy, w, h = float(cx) * width, float(cy) * height, float(w) * width, float(h) * height
-    # Boxes touching the border can land a hair below 0 through float rounding.
-    box = Box(
-        x1=max(cx - w / 2, 0.0),
-        y1=max(cy - h / 2, 0.0),
-        x2=min(cx + w / 2, width),
-        y2=min(cy + h / 2, height),
-    )
-    return int(cls), box
+    x1, x2 = min(max(cx - w / 2, 0.0), width), min(max(cx + w / 2, 0.0), width)
+    y1, y2 = min(max(cy - h / 2, 0.0), height), min(max(cy + h / 2, 0.0), height)
+    if x2 <= x1 or y2 <= y1:
+        raise ValueError(f"YOLO box outside the {width}x{height} image: {line.strip()!r}")
+    return int(cls), Box(x1=x1, y1=y1, x2=x2, y2=y2)
 
 
 def box_to_yolo(cls: int, box: Box, width: int, height: int) -> str:
