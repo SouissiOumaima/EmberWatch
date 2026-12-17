@@ -24,7 +24,7 @@ const VIEW_RADIUS_M = 8000; // length of the drawn field of view (display only)
 const RAY_LENGTH_M = 15000; // length of the camera -> smoke line when the distance is unknown
 
 // Light and dark grey canvases (same spirit as CARTO Positron, which now needs an API key).
-const BASEMAPS = {
+export const BASEMAPS = {
   light: {
     url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
     attribution: 'Fond &copy; Esri, HERE, Garmin, &copy; OpenStreetMap',
