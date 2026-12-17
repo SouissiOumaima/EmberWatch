@@ -12,7 +12,7 @@ coche les résultats attendus.
 | Élément | Où | Vérification |
 |---|---|---|
 | Docker Desktop démarré | PC de Hadil | `docker info` sans erreur |
-| Au moins 15 Go libres sur le disque de Docker | | Un disque plein fait tomber le moteur Docker en erreur 500 (cas du PC de Wiem, voir `docs/journal_nuit.md`) |
+| Au moins 15 Go libres sur le disque de Docker | | Un disque plein fait tomber le moteur Docker en erreur 500 (cas du PC de Wiem ; notes personnelles, hors dépôt) |
 | Ports libres : 5432, 8000, 5173 | | `netstat -ano \| findstr ":5432 :8000 :5173"` ne doit rien renvoyer. Un PostgreSQL Windows sur 5432 doit être arrêté pendant la session |
 | Images FIgLib test prétraitées | `data/interim/figlib_1040x1856/<séquence>/` | `python scripts/temporal_detection/download_figlib.py --only <séquences> --preprocess` si elles manquent |
 | Poids et seuil de M3 | `models/baseline_best.pt`, `models/m3_t5_best.pt`, `models/m3_t5_metrics.json` | Les 3 fichiers sont présents (montés dans le conteneur du worker) |
@@ -23,8 +23,7 @@ coche les résultats attendus.
 
 Ordre (chaque étape vérifiée par `python -m ruff check .` et `python -m pytest tests -q`) :
 
-1. `feature/frame-detection-data` (PR #17, merge en squash ; retirer les lignes `Co-Authored-By`
-   du message proposé par GitHub)
+1. `feature/frame-detection-data` (PR #17)
 2. `fix/alerts-models`, sans quoi le stockage PostGIS (`ALERTS_BACKEND=postgres`) ne démarre
    pas : `backend/app/alerts/models.py` a été écrasé sur `develop`
 3. `fix/m2-review-nits`
@@ -33,7 +32,7 @@ Ordre (chaque étape vérifiée par `python -m ruff check .` et `python -m pytes
    (sans elle, le worker reçoit `405` et s'arrête). Demande l'accord d'Oumaima (modifie
    `contracts/`).
 6. PR #20 (worker de Hadil), avec la correction du point bloquant de la relecture :
-   un `TimeoutError` doit être réessayé comme une `URLError` (`docs/review_pr20.md`).
+   un `TimeoutError` doit être réessayé comme une `URLError` (notes personnelles, hors dépôt).
 7. Branche d'Oumaima pour `locate()` et les prévisions, si elle est prête.
 
 Si les PR ne sont pas mergées à temps, faire une branche d'intégration **locale, jamais
@@ -51,8 +50,8 @@ git merge --no-ff origin/pr-20
 python -m pytest tests -q
 ```
 
-Les conflits attendus et leur résolution sont notés dans `docs/journal_nuit.md` (section
-« Simulation des merges »).
+Les conflits attendus et leur résolution sont notés dans les notes personnelles, hors dépôt
+(section « Simulation des merges »).
 
 ## 2. Choisir le stockage des alertes
 
@@ -161,11 +160,11 @@ page ; la liste des alertes est rechargée.
 
 | Symptôme | Cause probable | Que faire |
 |---|---|---|
-| `docker info` : erreur 500 | Moteur Docker arrêté, souvent disque plein | Libérer de la place, quitter Docker Desktop, `wsl --shutdown`, relancer (détails dans `docs/journal_nuit.md`, section Docker) |
+| `docker info` : erreur 500 | Moteur Docker arrêté, souvent disque plein | Libérer de la place, quitter Docker Desktop, `wsl --shutdown`, relancer (détails : notes personnelles, hors dépôt) |
 | `db` ne démarre pas : port 5432 occupé | PostgreSQL installé sous Windows | L'arrêter (`Stop-Service postgresql-x64-17` en administrateur) ou changer le port publié dans l'override |
 | Le backend redémarre en boucle avec `ALERTS_BACKEND=postgres` | `fix/alerts-models` absente | La merger (étape 1.2) ou revenir au stockage en mémoire |
 | Le worker s'arrête sur `405 Method Not Allowed` | `POST /alerts` absente | Merger `feature/m4-taxonomy` |
-| Le worker s'arrête sur `TimeoutError` | Correctif de la PR #20 absent | Appliquer la correction de `docs/review_pr20.md`, ou relancer le worker (le même `alert_id` renvoie `200`, sans doublon) |
+| Le worker s'arrête sur `TimeoutError` | Correctif de la PR #20 absent | Appliquer la correction de la relecture de la PR #20 (notes personnelles, hors dépôt), ou relancer le worker (le même `alert_id` renvoie `200`, sans doublon) |
 | `422` sur `POST /alerts` | Alerte non conforme à `alert.schema.json` | Lire le détail de la réponse ; c'est un bogue du worker, il n'est pas réessayé |
 | L'alerte n'apparaît pas dans le tableau de bord | WebSocket coupé, ou tableau de bord en mode démo | Indicateur **Live** ? Sinon recharger ; vérifier que l'image a été construite avec `VITE_USE_MOCKS=false` (défaut du Dockerfile) |
 | Aucune alerte après toute la séquence | Seuil M3 non atteint sur ces séquences | Choisir d'autres séquences (`--sequences` du worker) ou une séquence de `docs/demo.md` |

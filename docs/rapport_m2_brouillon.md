@@ -286,11 +286,11 @@ Le découpage retient 348 tuiles, regroupées en 147 groupes et issues de 67 cam
 data/interim/frame_detection/hard_negatives/revue_tuiles.csv, hors dépôt]. La revue humaine de
 ces tuiles n'a pas été faite : elles ont été triées par un agent IA, avec une règle
 conservatrice (au moindre doute de fumée, la tuile est retirée), qui en garde 264 et en retire 84
-[data/interim/frame_detection/hard_negatives/tri_ia.csv, hors dépôt ; docs/journal_nuit.md].
+[data/interim/frame_detection/hard_negatives/tri_ia.csv, hors dépôt ; notes personnelles, hors dépôt].
 
 **Réentraînement.** Le détecteur a été affiné à partir du point de contrôle de M2, sur D-Fire
 train et les 264 tuiles gardées, sans boîte (20 époques, SGD, taux d'apprentissage 0,001, lot de
-8) [docs/journal_nuit.md]. Le point de contrôle retenu sur la validation de D-Fire est celui de
+8) [notes personnelles, hors dépôt]. Le point de contrôle retenu sur la validation de D-Fire est celui de
 l'époque 1 : mAP@0,5 de 0,827 et mAP@0,5:0,95 de 0,516, contre 0,832 et 0,526 pour M2
 [runs/frame_detection/yolov8s_smoke_hn_ia/results.csv]. Les 19 époques suivantes n'améliorent pas
 D-Fire.
@@ -338,8 +338,8 @@ traiter les messages comme des mises à jour par identifiant [docs/api.md].
 Deux stockages partagent la même interface : un stockage en mémoire pour le développement et un
 stockage PostGIS qui conserve un journal des décisions. Une régression du fichier des modèles de
 base de données a été corrigée (PR #21, fusionnée dans `develop`), ce qui ajoute aussi le code de
-motif de rejet au journal [docs/etat_equipe.md]. Le moteur Docker Desktop du poste du membre 2
-étant en erreur [docs/journal_nuit.md], les deux tests PostGIS sur une base réelle
+motif de rejet au journal [notes personnelles, hors dépôt]. Le moteur Docker Desktop du poste du membre 2
+étant en erreur [notes personnelles, hors dépôt], les deux tests PostGIS sur une base réelle
 [tests/test_alerts_create_postgres.py] ont été exécutés par le membre 1 sur son poste : ils
 réussissent tous les deux [résultat transmis par le membre 1, sans journal dans le dépôt].
 
@@ -368,7 +368,7 @@ Trois services complètent l'API, hors du contrat I3 et sans modifier le fichier
   200 avec l'alerte existante pour un nouvel essai identique (ni doublon ni nouvelle diffusion),
   409 pour un même identifiant au contenu différent, et 422 pour un corps invalide. L'alerte est
   diffusée par WebSocket à la création seulement. La route appelle la fonction `publish_alert`,
-  utilisée aussi par la démonstration [docs/pr_taxonomy.md].
+  utilisée aussi par la démonstration [notes personnelles, hors dépôt].
   La même branche remplace la liste provisoire des motifs de rejet par la taxonomie M4.
 
 Sur la branche finale `feature/m4-taxonomy-v2`, les fichiers de l'API et de ces services
@@ -406,7 +406,7 @@ lorsque le backend est arrêté puis relancé, et, pour la démonstration, l'arr
 de l'alerte produite par le rejeu d'une séquence. Les quatre premiers ont révélé deux défauts, corrigés : la carte se
 cadrait à la fois sur les alertes et sur les 123 caméras, et, après une reconnexion, le message
 d'erreur de la coupure restait affiché et la liste des alertes n'était pas rechargée
-[docs/journal_nuit.md].
+[notes personnelles, hors dépôt].
 
 Les captures d'écran produites par ces tests (hors dépôt, `data/interim/screenshots/`) peuvent
 illustrer cette section : alerte avec preuves et incertitude (`01`, `02`), position grossière
@@ -456,7 +456,7 @@ dans `develop` :
 
 - **Worker (membre 1).** Le worker de rejeu est fusionné dans `develop` (PR #20, puis PR #29
   pour la règle d'alerte calibrée et l'exécution ONNX). Il réessaie désormais les réponses trop
-  lentes (`TimeoutError`), point bloquant relevé à la relecture [docs/review_pr20.md,
+  lentes (`TimeoutError`), point bloquant relevé à la relecture [notes personnelles, hors dépôt ;
   backend/app/workers/inference_worker.py]. Il crée les alertes par `POST /alerts`, qui arrive
   avec la branche `feature/m4-taxonomy-v2` (section 4). La session d'intégration est décrite pas
   à pas [docs/integration.md], et le lancement du worker à côté du rejeu M2 dans
