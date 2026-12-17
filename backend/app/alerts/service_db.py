@@ -121,3 +121,42 @@ class PostgresAlertService:
             )
             session.commit()
         return self.get(alert_id)
+
+    def _decision_rows(self, alert_id: UUID | None = None):
+        stmt = select(DecisionRow, AlertRow.camera_id).join(
+            AlertRow, AlertRow.alert_id == DecisionRow.alert_id
+        )
+        if alert_id is not None:
+            stmt = stmt.where(DecisionRow.alert_id == alert_id)
+        with self._sessionmaker() as session:
+            return list(session.execute(stmt.order_by(DecisionRow.decided_at)))
+
+    @staticmethod
+    def _decision_fields(row: DecisionRow) -> dict:
+        return {
+            "decision": row.decision,
+            "reason_code": row.reason_code,
+            "reason": row.reason,
+            "operator": row.operator,
+        }
+
+    def history(self, alert_id: UUID) -> list[dict] | None:
+        """Audit trail of one alert from the decision table (reception time is not stored)."""
+        if self.get(alert_id) is None:
+            return None
+        events = [{"kind": "received", "at": None}]
+        for row, _camera in self._decision_rows(alert_id):
+            events.append({"kind": "decision", "at": row.decided_at, **self._decision_fields(row)})
+        return events
+
+    def decision_log(self) -> list[dict]:
+        return [
+            {
+                "alert_id": row.alert_id,
+                "camera_id": camera,
+                "received_at": None,
+                "decided_at": row.decided_at,
+                **self._decision_fields(row),
+            }
+            for row, camera in self._decision_rows()
+        ]
