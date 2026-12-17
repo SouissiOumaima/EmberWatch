@@ -343,11 +343,10 @@ motif de rejet au journal [docs/etat_equipe.md]. Le moteur Docker Desktop du pos
 [tests/test_alerts_create_postgres.py] ont été exécutés par le membre 1 sur son poste : ils
 réussissent tous les deux [résultat transmis par le membre 1, sans journal dans le dépôt].
 
-État des fusions au 17 décembre : la préparation de D-Fire (PR #17) et la correction des modèles
-de base de données (PR #21) sont dans `develop`. Les corrections de relecture, la persistance et
-l'analyse M4, puis la taxonomie avec `POST /alerts` attendent leur PR, sur les branches
-`fix/m2-review-nits-v2`, `feature/frame-detection-persistence-v2` et `feature/m4-taxonomy-v2`,
-reconstruites sur `develop` du 17 décembre.
+État des fusions au 17 décembre : la préparation de D-Fire (PR #17), la correction des modèles
+de base de données (PR #21), les corrections de relecture (PR #33) et la persistance avec
+l'analyse M4 (PR #34) sont dans `develop`. La taxonomie dans le contrat et `POST /alerts`
+(PR #35, branche `feature/m4-taxonomy-v2`) attendent l'accord de l'équipe sur `contracts/`.
 
 Trois services complètent l'API, hors du contrat I3 et sans modifier le fichier partagé
 `backend/app/main.py` [docs/api.md] :
@@ -426,6 +425,11 @@ fonctionnement et ne remplacent pas les métriques sur l'ensemble du test. Un te
 vérifie ce parcours de bout en bout (captures `08` à `10`). Il a révélé un défaut, corrigé : une
 position grossière de ± 10 km n'était pas entièrement visible sur la carte.
 
+Une vidéo de 3 min 17 s est enregistrée par un test Playwright : rejeu, alerte reçue en direct,
+preuves et incertitude, rejet avec un motif M4, reconnexion après un redémarrage du backend,
+puis une seconde alerte, sur la séquence 4:3 [frontend/e2e/demo_video.spec.js ; vidéo hors dépôt].
+Elle a été enregistrée sans MNT : les alertes y montrent la position de la caméra, ± 10 km.
+
 **Position des boîtes pour les séquences en 4:3.** Les images de FIgLib sont stockées
 redimensionnées, sans garder leurs proportions. Pour une séquence enregistrée en 4:3, comme
 `20180728_FIRE_rm-w-mobo-c` (2 048 × 1 536, alors que la caméra est aujourd'hui en 3 072 × 2 048)
@@ -454,9 +458,9 @@ dans `develop` :
   pour la règle d'alerte calibrée et l'exécution ONNX). Il réessaie désormais les réponses trop
   lentes (`TimeoutError`), point bloquant relevé à la relecture [docs/review_pr20.md,
   backend/app/workers/inference_worker.py]. Il crée les alertes par `POST /alerts`, qui arrive
-  avec la branche `feature/m4-taxonomy-v2` (section 4). Mes trois branches ont été reconstruites
-  sur ce `develop`, sans conflit, et les tests de la dernière passent (section 4). La session
-  d'intégration est décrite pas à pas [docs/integration.md].
+  avec la branche `feature/m4-taxonomy-v2` (section 4). La session d'intégration est décrite pas
+  à pas [docs/integration.md], et le lancement du worker à côté du rejeu M2 dans
+  [docs/demo.md].
 - **`locate()` (membre 3).** La version finale intersecte le rayon de visée avec le modèle
   numérique de terrain (méthode `DEM_RAY`) et revient à la position de la caméra
   (`CAMERA_POSITION`) quand ce n'est pas possible [src/emberwatch/geolocation/locate.py]. Le
@@ -465,6 +469,19 @@ dans `develop` :
 - **Caméras (I5).** Le fichier existe et est servi par l'API.
 - **Prévisions (I6).** Le format du GeoTIFF est fixé par l'export du membre 3 et correspond au
   lecteur du backend [docs/rapport/m6_prevision.md, section 7].
+- **Essai d'intégration (17 décembre).** Sur `feature/m4-taxonomy-v2` fusionnée en local avec
+  `develop`, le backend et le tableau de bord ont tourné avec le code des deux autres membres :
+  - une alerte construite par la fonction `build_alert` du worker du membre 1, sur une image
+    FIgLib réelle (`20170708_Whittier_syp-n-mobo-c`), puis envoyée par son `AlertPublisher`, a
+    reçu 201, et le nouvel essai identique 200, sans doublon ; elle est apparue en direct sur la
+    carte, avec sa position et son cercle d'incertitude ;
+  - un GeoTIFF écrit par la fonction d'export du membre 3 (`write_probability_geotiff`) a été lu
+    par le backend et affiché comme couche de prévision.
+
+  Les scores des tuiles et les probabilités de prévision étaient **synthétiques** : les poids
+  des modèles du membre 1 et les exports réels du membre 3 ne sont pas sur le poste du membre 2.
+  L'essai valide donc les interfaces I3 et I6 de bout en bout, pas les modèles. Sans MNT, la
+  position est celle de la caméra, ± 10 km [essai local, journal hors dépôt].
 - **Prédictions M3 (I4).** Le membre 1 a transmis le 10 décembre ses prédictions de validation
   et de test (référence ResNet-34 et M3, SHA-256 vérifiées, toutes les images couvertes) ; la
   comparaison des quatre détecteurs avec son protocole figure en section 3.3 ter
