@@ -53,6 +53,11 @@ class AlertService:
         self._alerts[alert.alert_id] = alert
         return alert
 
+    def clear(self) -> None:
+        """Forget every alert and decision (in-memory store only; used by the demo replay)."""
+        self._alerts.clear()
+        self.decisions.clear()
+
     def list(self, status: AlertStatus | None = None, camera_id: str | None = None) -> list[Alert]:
         alerts = [
             a

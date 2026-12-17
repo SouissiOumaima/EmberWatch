@@ -9,6 +9,7 @@ import {
 } from '../api/client.js';
 import AlertPanel from '../components/AlertPanel.jsx';
 import CameraWall from '../components/CameraWall.jsx';
+import ConnectionStatus from '../components/ConnectionStatus.jsx';
 import ForecastPanel from '../components/ForecastPanel.jsx';
 import MapView from '../components/MapView.jsx';
 
@@ -23,18 +24,35 @@ export default function Dashboard() {
   const [forecasts, setForecasts] = useState([]);
   const [grids, setGrids] = useState({});
   const [error, setError] = useState(null);
+  const [connection, setConnection] = useState({ status: 'connecting', attempt: 0 });
 
   useEffect(() => {
     getAlerts().then(setAlerts).catch((e) => setError(e.message));
     getCameras().then(setCameras).catch((e) => setError(e.message));
-    getForecasts().then(setForecasts).catch((e) => setError(e.message));
-    getForecastGrids().then(setGrids).catch((e) => setError(e.message));
-    return subscribeAlerts((alert) => setAlerts((list) => upsert(list, alert)));
+    getForecasts()
+      .then((list) => {
+        setForecasts(list);
+        return getForecastGrids(list);
+      })
+      .then(setGrids)
+      .catch((e) => setError(e.message));
+    return subscribeAlerts(
+      (alert) => setAlerts((list) => upsert(list, alert)),
+      (state) => {
+        setConnection({ ...state, since: Date.now() });
+        // Back online (first connection or after a drop): the error of the outage is stale, and
+        // alerts decided or created meanwhile are only in the backend, so reload the list.
+        if (state.status === 'open') {
+          setError(null);
+          getAlerts().then(setAlerts).catch((e) => setError(e.message));
+        }
+      },
+    );
   }, []);
 
-  const onDecision = async (alertId, decision, reason) => {
+  const onDecision = async (alertId, decision, details) => {
     try {
-      const updated = await decideAlert(alertId, decision, reason);
+      const updated = await decideAlert(alertId, decision, details);
       setAlerts((list) => upsert(list, updated));
     } catch (e) {
       setError(e.message);
@@ -47,6 +65,7 @@ export default function Dashboard() {
         <MapView alerts={alerts} cameras={cameras} forecasts={forecasts} grids={grids} />
       </section>
       <section className="panel alerts-panel">
+        <ConnectionStatus state={connection} />
         {error && <p className="muted">Error: {error}</p>}
         <AlertPanel alerts={alerts} onDecision={onDecision} />
       </section>
