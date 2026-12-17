@@ -23,14 +23,17 @@ const METRES_PER_DEGREE = 111320;
 const VIEW_RADIUS_M = 8000; // length of the drawn field of view (display only)
 const RAY_LENGTH_M = 15000; // length of the camera -> smoke line when the distance is unknown
 
+// Light and dark grey canvases (same spirit as CARTO Positron, which now needs an API key).
 const BASEMAPS = {
   light: {
-    url: 'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',
-    attribution: '&copy; OpenStreetMap, &copy; CARTO',
+    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+    attribution: 'Fond &copy; Esri, HERE, Garmin, &copy; OpenStreetMap',
+    maxNativeZoom: 16,
   },
   dark: {
-    url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-    attribution: '&copy; OpenStreetMap, &copy; CARTO',
+    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+    attribution: 'Fond &copy; Esri, HERE, Garmin, &copy; OpenStreetMap',
+    maxNativeZoom: 16,
   },
   satellite: {
     url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
@@ -130,6 +133,7 @@ export default function LiveMap({
   const cameraById = useMemo(() => Object.fromEntries(cameras.map((c) => [c.camera_id, c])), [cameras]);
   const withGrid = forecasts.filter((f) => grids[f.forecast_id]);
   const base = theme === 'dark' ? BASEMAPS.dark : BASEMAPS.light;
+  const cameraColor = theme === 'dark' ? '#4caf7d' : '#1f5f3f';
 
   return (
     <>
@@ -137,10 +141,20 @@ export default function LiveMap({
         <FitToPoints points={points} />
         <LayersControl position="topright">
           <LayersControl.BaseLayer checked name="Plan (clair)">
-            <TileLayer key={theme} url={base.url} attribution={base.attribution} />
+            <TileLayer
+              key={theme}
+              url={base.url}
+              attribution={base.attribution}
+              maxNativeZoom={base.maxNativeZoom}
+              maxZoom={18}
+            />
           </LayersControl.BaseLayer>
           <LayersControl.BaseLayer name="Satellite">
-            <TileLayer url={BASEMAPS.satellite.url} attribution={BASEMAPS.satellite.attribution} />
+            <TileLayer
+              url={BASEMAPS.satellite.url}
+              attribution={BASEMAPS.satellite.attribution}
+              maxZoom={18}
+            />
           </LayersControl.BaseLayer>
           <LayersControl.Overlay checked name="Prévision de propagation">
             <LayerGroup>
@@ -167,13 +181,13 @@ export default function LiveMap({
                 <LayerGroup key={camera.camera_id}>
                   <Polygon
                     positions={fieldOfView(camera)}
-                    pathOptions={{ color: '#1f5f3f', weight: 1, fillOpacity: 0.05, opacity: 0.5 }}
+                    pathOptions={{ color: cameraColor, weight: 1, fillOpacity: 0.06, opacity: 0.6 }}
                     interactive={false}
                   />
                   <CircleMarker
                     center={[camera.lat, camera.lon]}
                     radius={5}
-                    pathOptions={{ color: '#fff', weight: 2, fillColor: '#1f5f3f', fillOpacity: 1 }}
+                    pathOptions={{ color: '#fff', weight: 2, fillColor: cameraColor, fillOpacity: 1 }}
                   >
                     <Tooltip>
                       Caméra {camera.camera_id} · cap {camera.heading_deg}° · champ {camera.hfov_deg}°
@@ -230,7 +244,7 @@ export default function LiveMap({
         <div className="map-legend">
           <div className="legend-row" style={{ marginBottom: 4 }}>
             <span className="legend-swatch" style={{ background: '#c40012', borderRadius: '50%' }} /> Alerte en attente
-            <span className="legend-swatch" style={{ background: '#1f5f3f', borderRadius: '50%', marginLeft: 8 }} /> Caméra
+            <span className="legend-swatch" style={{ background: cameraColor, borderRadius: '50%', marginLeft: 8 }} /> Caméra
           </div>
           {withGrid.length > 0 ? (
             <>

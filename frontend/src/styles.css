@@ -1129,3 +1129,36 @@ kbd {
   width: 100%;
   display: block;
 }
+
+/* ---------- dark theme details ---------- */
+
+:root[data-theme='dark'] .brand,
+:root[data-theme='dark'] .nav-link {
+  color: var(--text);
+}
+
+:root[data-theme='dark'] .nav-link.active {
+  color: var(--green-strong);
+}
+
+.leaflet-bar a,
+.leaflet-control-layers {
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border);
+}
+
+.leaflet-control-layers-expanded {
+  font-family: var(--font);
+  color: var(--text);
+}
+
+.leaflet-container {
+  font-family: var(--font);
+  background: var(--surface-2);
+}
+
+:root[data-theme='dark'] .leaflet-control-attribution {
+  background: rgba(26, 31, 28, 0.85);
+  color: var(--muted);
+}
