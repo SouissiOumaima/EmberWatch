@@ -80,19 +80,52 @@ python scripts/frame_detection/demo_replay.py --wait
 
 1. Attendre « Press Enter to start the replay. » dans le terminal 2 (chargement du modèle :
    quelques secondes).
-2. Ouvrir http://localhost:5173 : l'indicateur affiche **Live** et la liste des alertes est vide.
+2. Ouvrir http://localhost:5173 (page d'accueil), cliquer sur « Accéder à la plateforme » et se
+   connecter avec un compte de démonstration (ci-dessous). Le tableau de bord indique **En direct**
+   et la file d'alertes est vide.
 3. Appuyer sur Entrée dans le terminal 2. Chaque séquence démarre 10 minutes avant l'ignition, à
    une image par seconde (une minute de caméra par seconde). Le terminal affiche, pour chaque
    image, son heure par rapport à l'ignition, son score et le nombre d'images positives sur les
    5 dernières.
-4. Au déclenchement (« ALERT »), l'alerte apparaît dans le tableau de bord : caméra, confiance,
-   4 images de preuve (les plus anciennes d'abord), cercle d'incertitude sur la carte.
+4. Au déclenchement (« ALERT »), l'alerte apparaît dans le tableau de bord sans recharger la page :
+   carte dans la file d'alertes, point qui pulse et cercle d'incertitude sur la carte, notification
+   du navigateur et son discret (désactivable). « Voir le détail » ouvre le résumé, le time-lapse
+   des 4 images de preuve avec la boîte de détection, et les boutons de décision.
 5. Après 3 images de plus, la séquence suivante démarre (pause de 5 s). Durée par séquence :
    15 à 17 s.
-6. À la fin, les serveurs restent ouverts : montrer la confirmation d'une alerte, puis le rejet
-   d'une autre, qui exige un motif de la taxonomie M4. Arrêter avec Ctrl+C.
+6. À la fin, les serveurs restent ouverts : montrer la confirmation d'une alerte (touche `C`), puis
+   le rejet d'une autre (touche `R`), qui exige un motif de la taxonomie M4, et son historique.
+   Arrêter avec Ctrl+C.
 
 Durée mesurée du rejeu complet des 3 séquences, chargement du modèle compris : 1 min 43 s.
+
+## Comptes de démonstration et pages de la plateforme
+
+La plateforme (en français) demande une connexion. Deux comptes de démonstration sont définis dans
+`backend/app/alerts/platform.py` (et dans le mode sans serveur du tableau de bord) :
+
+| Rôle | Identifiant | Mot de passe | Accès |
+|---|---|---|---|
+| Opérateur | `operateur` | `emberwatch-operateur` | Tableau de bord, alertes, caméras, Tunisie ; confirmer ou rejeter |
+| Admin | `admin` | `emberwatch-admin` | En plus : analyse, utilisateurs, ajout et modification de caméras |
+
+Ce sont des comptes de **démonstration**, pas une authentification de production : les jetons sont
+gardés en mémoire par l'API et perdus à son redémarrage (il suffit de se reconnecter). Les routes
+I3 (`/alerts`, `/ws/alerts`) restent ouvertes, comme avant, pour le worker.
+
+| Page | Adresse |
+|---|---|
+| Accueil public | `/` |
+| Connexion | `/connexion` |
+| Tableau de bord | `/plateforme` |
+| Alertes (historique, filtres, export CSV) | `/plateforme/alertes` |
+| Détail d'une alerte · rapport imprimable | `/plateforme/alertes/<id>` · `/plateforme/alertes/<id>/rapport` |
+| Caméras | `/plateforme/cameras` |
+| Tunisie | `/plateforme/tunisie` |
+| Analyse (admin) · Utilisateurs (admin) | `/plateforme/analyse` · `/plateforme/utilisateurs` |
+
+Raccourcis clavier (aide : touche `?`) : `C` confirmer, `R` rejeter, flèches haut et bas pour la
+file d'alertes, flèches gauche et droite pour les images de preuve, Entrée pour ouvrir le détail.
 
 ## Options utiles
 
@@ -161,7 +194,7 @@ La vidéo est écrite dans `data/interim/video/demo_emberwatch.webm` (hors Git).
 ## Vérification automatique
 
 Le test Playwright [frontend/e2e/demo.spec.js](../frontend/e2e/demo.spec.js) lance le rejeu en
-mode `--cached`, ouvre le tableau de bord, attend l'état **Live**, puis démarre le rejeu : l'alerte
+mode `--cached`, se connecte, attend l'état **En direct**, puis démarre le rejeu : l'alerte
 ne peut donc arriver que par WebSocket. Il vérifie la carte de l'alerte (caméra, statut, 4 images
 de preuve chargées, position grossière) et le délai de 1,0 min.
 
@@ -178,7 +211,7 @@ Captures (hors Git) dans `data/interim/screenshots/` : `08_demo_avant_alerte.png
 - **« address already in use »** : un autre backend tourne sur le port 8000. L'arrêter, ou
   lancer avec `--port 8010 --evidence-port 8011` et adapter `VITE_API_URL` et
   `VITE_EVIDENCE_BASE_URL`.
-- **L'indicateur reste sur « Reconnecting »** : le script n'est pas lancé, ou le frontend vise un
+- **L'indicateur reste sur « Reconnexion »** : le script n'est pas lancé, ou le frontend vise un
   autre port que celui de l'API (vérifier `VITE_API_URL`).
 - **Images de preuve affichées comme simples noms** : `VITE_EVIDENCE_BASE_URL` n'était pas
   défini au lancement de `npm run dev` (les variables `VITE_` sont lues au démarrage).
