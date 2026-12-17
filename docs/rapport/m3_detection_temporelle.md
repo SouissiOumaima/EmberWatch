@@ -250,8 +250,8 @@ PC de Hadil, CPU, une exécution (encodeur + M3, par image) :
 - **Surapprentissage de M3** (section 3) : la piste de l'encodeur entraîné sur une moitié des feux n'a pas été
   lancée ; M3 ne fait pas mieux que le modèle image seule sur le test.
 - **Fausses alarmes mesurées sur peu de temps** : 2,0 et 1,8 jours-caméra avant ignition en validation et en test.
-- **Heure d'ignition** : de la fumée visible avant l'heure FIgLib dans 7 séquences (galerie M4) ; les métriques
-  n'ont pas encore été recalculées sans ces séquences.
+- **Heure d'ignition** : de la fumée visible avant l'heure FIgLib dans 7 séquences (galerie M4, section 10) ;
+  l'effet sur nos chiffres est mesuré ci-dessous.
 - **Une seule graine** pour chaque entraînement.
 - **Géolocalisation dans le worker** : sans les dalles du MNT montées dans le conteneur, toutes les alertes
   donnent la position de la caméra (voir M5).
@@ -264,6 +264,41 @@ Prédictions I4 de référence (2026-12-10) :
 | baseline_predictions_test.csv | baseline-resnet34@0.1 | ba1b1981bfd2bb0ff0fcebe58e998ce3cf31ebef1b02ed9ee757fd0983f60f4e |
 | m3_t5_predictions_val.csv | m3-lstm-transformer-t5@0.1 | 6371034e091c4453ecdcd771c2e69cfbd724d01a6207f6b5919a33dd79fdf3d1 |
 | m3_t5_predictions_test.csv | m3-lstm-transformer-t5@0.1 | 98532003b310e3434de0c8405d8b3778148c9e49e9ad4545997cea60341d43c7 |
+
+## 10. Fumée visible avant l'heure d'ignition FIgLib
+
+En validant à la main la galerie des fausses alarmes de M2, le membre 2 a trouvé 12 groupes de détections qui
+sont de la vraie fumée, visible avant l'heure d'ignition de FIgLib, dans 7 séquences : une en test
+(`20240907_ChurchFire_ws-w`, fumée 24 à 32 min avant) et six en validation (`20210107_Miguelfire_om-w` et
+`20230406-FireInMexico-om-s`, 2 min avant ; `20240718_EggStructureFire_bm-s`, 24 min ; `20240728_Border65Fire_om-e`,
+30 min ; `20240728_Border65Fire_pi-s` et `20260519_TusilFire_mlo-s`, 40 min, dès la première image). Toute alerte
+dans ces minutes compte comme une fausse alarme, pour tous les modèles. Limite de cette validation : une seule
+annotatrice, qui voyait la proposition de l'IA.
+
+Nous avons refait l'évaluation (règle 2 sur 3, seuil choisi à nouveau sur la validation) de deux façons :
+**séquences retirées**, et **ignition avancée** à la première fumée vue par le membre 2 (les images de cet
+intervalle deviennent positives).
+
+| Modèle | Variante | Seuil choisi | Fausses alarmes val (nombre, par jour) | Fausses alarmes test (nombre, par jour) | Détectées test | F1 test |
+|---|---|---|---|---|---|---|
+| référence | étiquettes FIgLib | 0,70 | 16 ; 8,0 | 14 ; 7,8 | 90,5 % | 0,893 |
+| référence | 7 séquences retirées | 0,70 | 9 ; 4,9 | 12 ; 6,8 | 90,4 % | 0,898 |
+| référence | ignition avancée | 0,70 | 10 ; 5,2 | 12 ; 6,7 | 90,5 % | 0,899 |
+| M3 | étiquettes FIgLib | 0,95 | 15 ; 7,5 | 15 ; 8,3 | 90,5 % | 0,876 |
+| M3 | 7 séquences retirées | 0,95 | 10 ; 5,4 | 14 ; 7,9 | 90,4 % | 0,880 |
+| M3 | ignition avancée | 0,95 | 10 ; 5,2 | 14 ; 7,9 | 90,5 % | 0,882 |
+
+**Lecture.**
+
+- **Un tiers à presque la moitié des fausses alarmes de validation sont de la vraie fumée précoce** (de 16 à 9 ou
+  10 pour le modèle de référence, de 15 à 10 pour M3) : les taux de fausses alarmes de ce chapitre sont donc
+  pessimistes.
+- **Les seuils choisis ne changent pas** (0,70 et 0,95) : les conclusions des sections 2 à 6 tiennent, et le
+  classement des modèles aussi (le modèle de référence reste légèrement devant M3).
+- Sur le test, une seule séquence est concernée : 1 à 2 fausses alarmes de moins, environ 1 par jour-caméra,
+  et la détection ne change pas.
+- Les budgets de fausses alarmes du lot 1.7 ont été fixés sur une validation qui comptait ces alarmes : ils sont
+  un peu trop stricts.
 
 ## Références
 

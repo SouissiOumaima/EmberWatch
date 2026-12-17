@@ -96,8 +96,9 @@ sur plusieurs jours, est `docs/figlib_splits_report.md`.
   7 jours d'écart, peuvent partager une caméra (par exemple `20200727_Border11Fire` et `20200806_BorderFire`,
   deux incidents CAL FIRE à 10 jours d'écart) : ils sont traités comme deux feux.
 - **Heure d'ignition.** L'étiquette repose sur la première image où HPWREN a vu la fumée. Le membre 2 a trouvé
-  de la vraie fumée avant cette heure dans 12 groupes de fausses alarmes de 7 séquences (galerie M4) : une
-  partie des « fausses alarmes » sont peut-être des détections précoces ou des étiquettes en retard.
+  de la vraie fumée avant cette heure dans 12 groupes de détections de 7 séquences (1 en test, 6 en validation,
+  jusqu'à 40 min avant) : l'heure d'ignition FIgLib est parfois tardive. Effet sur les métriques : chapitre M3,
+  section 10.
 - **Peu de temps sans feu.** Avant ignition, la validation et le test ne contiennent que 2,0 et 1,8
   jours-caméra d'images : les taux de fausses alarmes par jour sont donc mesurés sur une dizaine d'événements
   (voir M3, section 6).
