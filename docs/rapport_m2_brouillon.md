@@ -395,10 +395,10 @@ une carte [frontend/]. Les fonctions ajoutées dans la dernière phase sont les 
   backend, la couche de prévision restant désactivée lorsqu'aucun raster n'est disponible
   [frontend/src/api/client.js].
 
-Le tableau de bord est couvert par 19 tests unitaires (Vitest) et par 6 tests de bout en bout
+Le tableau de bord est couvert par 28 tests unitaires (Vitest) et par 6 tests de bout en bout
 exécutés dans un navigateur réel (Playwright, Chrome sans interface) contre le backend en mémoire
 [frontend/e2e/dashboard.spec.js, frontend/e2e/demo.spec.js, frontend/e2e/latency.spec.js ;
-`npx vitest run` et `npx playwright test`, 17 décembre]. Ces derniers vérifient l'affichage d'une alerte avec ses
+`npx vitest run` et `npx playwright test`, 18 décembre]. Ces derniers vérifient l'affichage d'une alerte avec ses
 preuves et son incertitude, l'affichage grossier de la sortie actuelle de `locate()` pour une
 caméra réelle (± 20 km), l'obligation de choisir un motif de rejet et sa transmission au
 backend, et le passage de l'indicateur de « Live » à « Reconnecting » puis à nouveau à « Live »
@@ -443,9 +443,10 @@ test, elle plaçait le bas de la boîte 15,8 pixels trop haut, ce qui biaise l'�
 **Latence d'affichage.** Un test de bout en bout mesure, pour chacune des trois alertes de la
 démonstration, le temps entre la fin du traitement de l'image qui déclenche l'alerte (YOLO + SAHI
 sur GPU, puis règle 2 sur 5) et l'affichage de la carte d'alerte dans le navigateur, sur
-l'horloge de la même machine. La latence la plus longue est de 25 ms, pour une exigence de 10 s
+l'horloge de la même machine. La latence la plus longue est de 60 ms avec l'interface en français
+(46 à 60 ms ; 25 ms avec la première interface, le 17 décembre), pour une exigence de 10 s
 [data/interim/frame_detection/latency_e2e.json, hors dépôt ; frontend/e2e/latency.spec.js,
-17 décembre]. Le temps de traitement de l'image lui-même (0,32 à 0,34 s sur GPU) n'est pas
+18 décembre]. Le temps de traitement de l'image lui-même (0,32 à 0,34 s sur GPU) n'est pas
 compté dans cette latence.
 
 
