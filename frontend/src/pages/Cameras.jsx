@@ -20,6 +20,8 @@ const FIELDS = [
   ['image_height', 'Hauteur de l’image (px)', 'number'],
 ];
 
+const PAGE = 25; // rows shown at first, then 25 more per click
+
 const NEW_CAMERA = {
   camera_id: '',
   viewpoint: '',
@@ -95,6 +97,7 @@ export default function Cameras() {
   const { cameras, alerts, loading, reloadCameras } = useLive();
   const { isAdmin } = useSession();
   const [query, setQuery] = useState('');
+  const [shown, setShown] = useState(PAGE);
   const [editing, setEditing] = useState(null); // { camera, isNew }
   const lastAlert = useMemo(() => {
     const last = {};
@@ -133,7 +136,10 @@ export default function Cameras() {
       <div className="card toolbar">
         <div className="field" style={{ flex: '1 1 260px' }}>
           <label htmlFor="cam-q">Recherche</label>
-          <input id="cam-q" type="search" placeholder="Identifiant ou point de vue" value={query} onChange={(e) => setQuery(e.target.value)} />
+          <input id="cam-q" type="search" placeholder="Identifiant ou point de vue" value={query} onChange={(e) => {
+            setQuery(e.target.value);
+            setShown(PAGE);
+          }} />
         </div>
       </div>
       {rows.length === 0 ? (
@@ -159,7 +165,7 @@ export default function Cameras() {
               </tr>
             </thead>
             <tbody>
-              {rows.map((c) => (
+              {rows.slice(0, shown).map((c) => (
                 <tr key={c.camera_id}>
                   <td>
                     <strong>{c.camera_id}</strong>
@@ -191,6 +197,19 @@ export default function Cameras() {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+      {rows.length > shown && (
+        <div className="actions" style={{ justifyContent: 'center' }}>
+          <span className="muted small" style={{ alignSelf: 'center' }}>
+            {shown} caméras affichées sur {rows.length}
+          </span>
+          <button type="button" className="btn" onClick={() => setShown((n) => n + PAGE)}>
+            Afficher 25 de plus
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={() => setShown(rows.length)}>
+            Tout afficher
+          </button>
         </div>
       )}
       {editing && (
