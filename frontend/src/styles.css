@@ -1162,3 +1162,10 @@ kbd {
   background: rgba(26, 31, 28, 0.85);
   color: var(--muted);
 }
+
+.btn kbd {
+  background: transparent;
+  color: inherit;
+  border-color: currentColor;
+  opacity: 0.85;
+}
