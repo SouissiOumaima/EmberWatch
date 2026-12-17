@@ -8,6 +8,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Response, WebSocket, WebSocketDisconnect
 
 from backend.app.alerts.cameras import router as cameras_router
+from backend.app.alerts.platform import router as platform_router
 from backend.app.alerts.publish import AlertConflictError, publish_alert
 from backend.app.alerts.service import (
     AlertService,
@@ -21,6 +22,8 @@ from emberwatch.common.contracts import Alert, AlertStatus
 router = APIRouter(tags=["alerts"])
 # Camera metadata (I5, read only) is served next to the alerts; main.py stays unchanged.
 router.include_router(cameras_router)
+# Operator platform (login, audit trail, evidence box, camera edits); outside the I3 contract.
+router.include_router(platform_router)
 
 
 @router.get("/alerts", response_model=list[Alert])
