@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { API_PORT } from '../playwright.config.js';
+import { login } from './helpers.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..', '..');
@@ -107,38 +108,40 @@ test.beforeEach(async ({ page }) => {
     if (index < 0 || !frames[index]) return route.fulfill({ status: 404 });
     return route.fulfill({ path: frames[index], contentType: 'image/jpeg' });
   });
+  await login(page);
 });
 
 test('an alert is shown with its evidence frames and its position uncertainty', async ({
   page,
 }) => {
-  await page.goto('/');
   const card = page.locator('.alert-card').first();
   await expect(card).toContainText('CAM-03');
-  await expect(card).toContainText('92%');
-  await expect(card.locator('.evidence')).toContainText('Evidence (4 frames, oldest first)');
-  await expect(card.locator('.evidence-frame')).toHaveCount(4);
-  await expect(card.locator('.location')).toContainText('± 850 m');
-  await expect(card.locator('.location')).toContainText('Ray / terrain intersection');
-  await expect(page.getByRole('status')).toHaveText('Live');
-  if (evidenceFrames().length === 4) {
-    await expect(card.locator('.evidence-frame img').first()).toHaveJSProperty('complete', true);
-  }
+  await expect(card).toContainText('92 %');
+  await expect(page.locator('.connection')).toHaveText('En direct');
   await waitForMapTiles(page);
-  await page.screenshot({ path: path.join(SHOTS, '01_alerte_preuves_incertitude.png') });
-  await card.screenshot({ path: path.join(SHOTS, '02_carte_alerte.png') });
+  await page.screenshot({ path: path.join(SHOTS, '01_tableau_de_bord.png') });
+  await card.getByRole('link', { name: /Voir le détail/ }).click();
+  await expect(page.locator('.evidence-frame')).toHaveCount(4);
+  await expect(page.locator('.location')).toContainText('± 850 m');
+  await expect(page.locator('.location')).toContainText('Rayon de visée sur le relief');
+  await expect(page.locator('.summary')).toContainText('caméra CAM-03');
+  if (evidenceFrames().length === 4) {
+    await expect(page.locator('.evidence-frame img').first()).toHaveJSProperty('complete', true);
+  }
+  await page.screenshot({ path: path.join(SHOTS, '02_detail_alerte.png') });
 });
 
-test('the output of locate() (camera-position stub) is shown as a coarse position', async ({
+test('the output of locate() (camera position) is shown as a coarse position', async ({
   page,
 }) => {
   const location = locateStub('lo-s-mobo-c'); // orientation_uncertain: 2 x 10 km
   expect(location.method).toBe('CAMERA_POSITION');
+  const stubId = '0f7d1c2b-3a4e-4f5a-8b6c-7d8e9f0a1b2c';
   await page.route(`${API}/alerts`, async (route) => {
     const alerts = await (await route.fetch()).json();
     const stub = {
       ...alerts[0],
-      alert_id: '0f7d1c2b-3a4e-4f5a-8b6c-7d8e9f0a1b2c',
+      alert_id: stubId,
       camera_id: 'lo-s-mobo-c',
       location,
       bearing_deg: null,
@@ -146,27 +149,27 @@ test('the output of locate() (camera-position stub) is shown as a coarse positio
     };
     return route.fulfill({ json: [stub, ...alerts] });
   });
-  await page.goto('/');
-  const card = page.locator('.alert-card', { hasText: 'lo-s-mobo-c' });
-  await expect(card.locator('.location')).toHaveClass(/location-coarse/);
-  await expect(card.locator('.location')).toContainText('± 20 km');
-  await expect(card.locator('.location')).toContainText('Camera position only');
-  await expect(card).toContainText('Coarse position: check the bearing and the camera view.');
-  await card.screenshot({ path: path.join(SHOTS, '03_position_locate_stub.png') });
+  await page.goto(`/plateforme/alertes/${stubId}`);
+  const where = page.locator('.location');
+  await expect(where).toHaveClass(/location-coarse/);
+  await expect(where).toContainText('± 20 km');
+  await expect(where).toContainText('Position de la caméra seulement');
+  await expect(page.getByText("Position grossière : vérifier l'azimut")).toBeVisible();
+  await expect(page.locator('.summary')).toContainText('celle de la caméra, à ± 20 km');
+  await page.screenshot({ path: path.join(SHOTS, '03_position_grossiere.png') });
 });
 
 test('dismissing an alert requires a reason, which reaches the backend', async ({ page }) => {
-  await page.goto('/');
-  const card = page.locator('.alert-card', { hasText: 'CAM-03' });
-  await card.getByRole('button', { name: 'Dismiss…' }).click();
-  const submit = card.getByRole('button', { name: 'Dismiss alert' });
+  await page.goto(`/plateforme/alertes/${ALERT_ID}`);
+  await page.getByRole('button', { name: /Rejeter…/ }).click();
+  const submit = page.getByRole('button', { name: "Rejeter l'alerte" });
   await expect(submit).toBeDisabled();
-  const options = await card.locator('select option').allTextContents();
+  const options = await page.locator('select#reason option').allTextContents();
   expect(options).toHaveLength(10); // placeholder + the 9 M4 codes
   await page.screenshot({ path: path.join(SHOTS, '04_rejet_motif_obligatoire.png') });
 
-  await card.locator('select').selectOption('fog_low_cloud');
-  await card.getByPlaceholder('Comment (optional)').fill('low cloud on the ridge');
+  await page.locator('select#reason').selectOption('fog_low_cloud');
+  await page.getByLabel("Note de l'opérateur (facultative)").fill('low cloud on the ridge');
   await expect(submit).toBeEnabled();
   const decision = page.waitForRequest((r) => r.url().endsWith(`/alerts/${ALERT_ID}/decision`));
   await submit.click();
@@ -175,31 +178,32 @@ test('dismissing an alert requires a reason, which reaches the backend', async (
     decision: 'DISMISS',
     reason_code: 'fog_low_cloud',
     reason: 'low cloud on the ridge',
+    operator: 'operateur',
   });
-  await expect(card).toContainText('DISMISSED');
+  await expect(page.locator('h1 .badge')).toHaveText('Rejetée');
   const stored = await (await fetch(`${API}/alerts/${ALERT_ID}`)).json();
   expect(stored.status).toBe('DISMISSED');
+  // the audit trail shows who decided, and why
+  await expect(page.getByText('Alerte rejetée : Brouillard / nuage bas')).toBeVisible();
+  await expect(page.getByText(/par operateur/)).toBeVisible();
   await page.screenshot({ path: path.join(SHOTS, '05_alerte_rejetee.png') });
 });
 
 test('the live indicator shows the reconnection when the backend stops and restarts', async ({
   page,
 }) => {
-  await page.goto('/');
-  const status = page.getByRole('status');
-  await expect(status).toHaveText('Live');
+  const status = page.locator('.connection');
+  await expect(status).toHaveText('En direct');
   await waitForMapTiles(page); // initial requests done before the backend goes away
   await stopBackend();
-  await expect(status).toContainText('Reconnecting', { timeout: 15_000 });
+  await expect(status).toContainText('Reconnexion', { timeout: 15_000 });
   await page.screenshot({ path: path.join(SHOTS, '06_reconnexion.png') });
   await startBackend();
-  await expect(status).toHaveText('Live', { timeout: 40_000 });
+  await expect(status).toHaveText('En direct', { timeout: 40_000 });
   // the restarted in-memory backend has the example alert pending again: the list is reloaded
   // and the error of the outage is gone
-  await expect(page.locator('.alert-card', { hasText: 'CAM-03' })).toContainText(
-    'PENDING_CONFIRMATION',
-  );
-  await expect(page.getByText(/Failed to fetch/)).toHaveCount(0);
+  await expect(page.locator('.alert-card', { hasText: 'CAM-03' })).toContainText('En attente');
+  await expect(page.getByText(/ne répond pas/)).toHaveCount(0);
   await waitForMapTiles(page);
-  await page.screenshot({ path: path.join(SHOTS, '07_retour_live.png') });
+  await page.screenshot({ path: path.join(SHOTS, '07_retour_en_direct.png') });
 });
