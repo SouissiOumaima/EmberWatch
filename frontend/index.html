@@ -1,9 +1,20 @@
 <!doctype html>
-<html lang="en">
+<html lang="fr">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>EmberWatch</title>
+    <meta name="description" content="EmberWatch : détection précoce des feux de forêt par caméras et intelligence artificielle." />
+    <title>EmberWatch – Protéger les forêts de Tunisie</title>
+    <script>
+      // apply the saved theme before the first paint (no flash); storage may be blocked
+      try {
+        var p = JSON.parse(localStorage.getItem('emberwatch.prefs') || '{}');
+        var dark = p.theme ? p.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      } catch (e) {
+        document.documentElement.dataset.theme = 'light';
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

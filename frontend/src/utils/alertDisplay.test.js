@@ -28,11 +28,11 @@ describe('describeLocation', () => {
     const stub = { lat: 32.9, lon: -117.1, uncertainty_m: 10000, method: 'CAMERA_POSITION' };
     expect(describeLocation(stub).coarse).toBe(true);
     expect(describeLocation(stub).uncertainty).toBe('± 10 km');
-    expect(describeLocation(null)).toMatchObject({ text: 'Not located yet', coarse: true });
+    expect(describeLocation(null)).toMatchObject({ text: 'Pas encore localisée', coarse: true });
   });
 
   it('formats distances', () => {
-    expect(formatDistance(1200)).toBe('1.2 km');
-    expect(formatDistance(undefined)).toBe('unknown');
+    expect(formatDistance(1200)).toBe('1,2 km');
+    expect(formatDistance(undefined)).toBe('inconnue');
   });
 });
