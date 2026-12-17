@@ -4,8 +4,15 @@ La démo rejoue des séquences FIgLib **test** image par image. Chaque image pas
 puis dans la règle de persistance figée sur val (2 sur les 5 dernières images, score ≥ 0,1534).
 Au déclenchement, l'alerte (contrat I3) est enregistrée par le backend en mode mémoire et poussée
 au tableau de bord par WebSocket : elle apparaît sans recharger la page, avec ses 4 images de
-preuve et la position renvoyée par `locate()` d'Oumaima (encore un bouchon : position de la
-caméra, ± 10 km).
+preuve et la position renvoyée par `locate()` d'Oumaima.
+
+Depuis la PR #22, `locate()` n'est plus un bouchon : c'est la version finale du membre 3. Elle
+intersecte le rayon de visée du bas de la boîte avec le modèle numérique de terrain (méthode
+`DEM_RAY`) si les dalles du MNT sont dans `data/raw/dem` (ou dans `$EMBERWATCH_DEM_DIR`). Sinon,
+elle renvoie la position de la caméra avec une incertitude de ± 10 km, doublée si l'orientation
+de la caméra est incertaine (méthode `CAMERA_POSITION`, affichée « Camera position only ») [src/emberwatch/geolocation/locate.py].
+**La vidéo actuelle de la démo a été enregistrée sans MNT** : ses alertes montrent donc la
+position de la caméra, ± 10 km.
 
 Le script est [scripts/frame_detection/demo_replay.py](../scripts/frame_detection/demo_replay.py).
 Il lance dans un seul processus l'API (port 8000, mode mémoire, sans l'alerte d'exemple) et un
@@ -20,6 +27,7 @@ petit serveur des images FIgLib (port 8001), qui sert les images de preuve.
 | Règle figée sur val | `data/processed/frame_detection/persistence_selection.json` | `k = 2`, `n = 5`, `threshold = 0.1534` |
 | Cache des détections (secours sans GPU) | `data/interim/frame_detection/figlib_detections_test.csv` | fichier présent |
 | Dépendances du frontend | `frontend/node_modules` | `cd frontend; npm install` une fois |
+| MNT (facultatif, pour une position calculée sur le terrain) | `data/raw/dem` | `python scripts/geolocation/download_dem.py --dry-run` (liste des dalles et tailles), puis sans `--dry-run` ; environ 652 Mo d'après le chapitre M5 (`docs/rapport/m5_geolocalisation.md`) |
 | Connexion Internet | | les fonds de carte viennent d'OpenStreetMap |
 
 ## Séquences choisies
@@ -96,6 +104,59 @@ Durée mesurée du rejeu complet des 3 séquences, chargement du modèle compris
 | `--start-offset -300` | Commence 5 minutes avant l'ignition au lieu de 10. |
 | `--after-alert -1` | Rejoue chaque séquence jusqu'au bout. |
 | `--keep-example` | Garde l'alerte d'exemple de `contracts/examples/alert.json`. |
+
+## Lancer aussi le worker du membre 1 à côté du rejeu M2
+
+Le worker de Hadil ([backend/app/workers/inference_worker.py](../backend/app/workers/inference_worker.py),
+PR #20 et #29) rejoue d'autres séquences FIgLib test comme des caméras en direct et publie ses
+alertes par `POST /alerts` sur la même API que le rejeu M2. Ses alertes arrivent donc dans le
+même tableau de bord. Ses images de preuve sont nommées par rapport à `--frames-root` : avec le
+même dossier que la démo, le serveur d'images du port 8001 les affiche aussi.
+
+Fichiers du membre 1, hors Git, à lui demander :
+
+| Fichier | Rôle | Produit par |
+|---|---|---|
+| `models/baseline_best.pt` | encodeur de la référence | entraînement du membre 1 |
+| `reports/temporal_detection/alert_rule/alert_rules.json` | règle d'alerte calibrée (lot 1.7) | `python -m emberwatch.temporal_detection.calibrate_alert_rule` |
+| `models/onnx/` | graphes ONNX (lot 1.9) | `python -m emberwatch.temporal_detection.export_onnx --encoder models/baseline_best.pt --out models/onnx` |
+
+Dépendances : `python -m pip install -r requirements/temporal_detection.txt` (ONNX Runtime ;
+`timm` n'est chargé que sans `--onnx`).
+
+**Terminal 3 : le worker** (après « Press Enter to start the replay. » dans le terminal 2, qui a
+déjà démarré l'API sur le port 8000)
+
+```powershell
+python -m backend.app.workers.inference_worker --frames-root data/interim/figlib_1040x1856 --encoder models/baseline_best.pt --alert-rule reports/temporal_detection/alert_rule/alert_rules.json --onnx models/onnx --cameras 3 --speed 60 --api-url http://127.0.0.1:8000 --report data/interim/worker_replay_report.json
+```
+
+- `--speed 60` : une minute d'enregistrement par seconde, le même rythme que le rejeu M2.
+- La règle utilisée est le point de fonctionnement `best_f1` du modèle `baseline` dans
+  `alert_rules.json`. `--operating-point fa_le_5_per_day` en choisit un autre.
+- `--int8` utilise les graphes INT8 (`encoder_int8.onnx`), s'ils ont été exportés.
+- Avec M3 : ajouter `--m3 models/m3_t5_best.pt`. La règle par défaut devient celle du modèle
+  `m3_t5`, et `models/onnx/` doit contenir `m3.onnx`.
+- `--report` garde le rapport du rejeu hors de Git (par défaut, `replay_report.json` à la racine
+  du dépôt).
+
+Ces commandes reprennent les exemples et les options du code du worker. Elles n'ont pas été
+exécutées sur le poste du membre 2, faute des modèles du membre 1.
+
+## Vidéo de soutenance
+
+Le test [frontend/e2e/demo_video.spec.js](../frontend/e2e/demo_video.spec.js) enregistre la vidéo :
+rejeu, alerte reçue en direct, preuves et incertitude, rejet avec un motif M4, reconnexion après
+un redémarrage du backend, puis une seconde alerte. Il ne se lance qu'à la demande et demande
+ffmpeg (`npx playwright install ffmpeg`, une fois) :
+
+```powershell
+cd frontend
+$env:RECORD_VIDEO="1"; $env:DEMO_CACHED="1"; npx playwright test e2e/demo_video.spec.js
+```
+
+La vidéo est écrite dans `data/interim/video/demo_emberwatch.webm` (hors Git). Sans MNT dans
+`data/raw/dem`, elle montre la position de la caméra, ± 10 km.
 
 ## Vérification automatique
 
