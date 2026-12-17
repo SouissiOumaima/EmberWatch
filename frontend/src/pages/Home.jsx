@@ -25,9 +25,9 @@ const KEY_FIGURES = [
     source: 'FIgLib test, 85,5 → 23,9 par caméra-jour',
   },
   {
-    value: '25 ms',
+    value: '60 ms',
     label: "au plus entre l'image traitée et l'alerte à l'écran",
-    source: 'Démo, 3 séquences rejouées (exigence : 10 s)',
+    source: 'Démo, 3 alertes mesurées dans le navigateur (exigence : 10 s)',
   },
   {
     value: '123',
