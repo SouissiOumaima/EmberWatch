@@ -6,7 +6,6 @@ import {
   Camera,
   ChevronRight,
   CircleHelp,
-  Flame,
   Home,
   Keyboard,
   LayoutDashboard,
@@ -31,6 +30,7 @@ import { initials } from '../utils/accounts.js';
 import CommandPalette from './CommandPalette.jsx';
 import { PageTransition } from './motion.jsx';
 import { ConnectionIndicator, Modal, Notice } from './ui.jsx';
+import { SaherMark } from './brand/SaherLogo.jsx';
 
 export const SHORTCUTS = [
   ['Ctrl K', 'Palette de commandes : aller à une page, ouvrir une alerte'],
@@ -191,11 +191,9 @@ export default function AppLayout() {
       </a>
       <nav className="sidebar" aria-label="Navigation principale">
         <div className="sidebar-head">
-          <NavLink to="/" className="brand" title="EmberWatch : page d'accueil">
-            <span className="brand-mark" aria-hidden="true">
-              <Flame size={18} />
-            </span>
-            <span className="brand-name">EmberWatch</span>
+          <NavLink to="/" className="brand" title="Saher : page d'accueil">
+            <SaherMark size={30} className="brand-svg" />
+            <span className="brand-name">Saher</span>
           </NavLink>
           <button
             type="button"

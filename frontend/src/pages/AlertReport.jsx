@@ -1,11 +1,12 @@
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, Flame, Printer } from 'lucide-react';
+import { ArrowLeft, Printer } from 'lucide-react';
 import { EvidenceFrame } from '../components/Evidence.jsx';
 import { EmptyState, Loading, StatusBadge } from '../components/ui.jsx';
 import { useLive } from '../state/live.jsx';
 import { describeLocation } from '../utils/alertDisplay.js';
 import { alertSummary, formatDateTime, formatPercent } from '../utils/platform.js';
 import { HistoryList, useAlertExtras } from './AlertDetail.jsx';
+import { SaherMark } from '../components/brand/SaherLogo.jsx';
 
 // One printable page per alert: evidence, position, decision. "Imprimer" also saves a PDF.
 export default function AlertReport() {
@@ -32,10 +33,8 @@ export default function AlertReport() {
       <div className="card">
         <div className="page-header">
           <div className="brand" style={{ padding: 0 }}>
-            <span className="brand-mark" aria-hidden="true">
-              <Flame size={18} />
-            </span>
-            EmberWatch · rapport d'alerte
+            <SaherMark size={30} className="brand-svg" />
+            Saher · rapport d'alerte
           </div>
           <StatusBadge status={alert.status} />
         </div>
@@ -71,8 +70,8 @@ export default function AlertReport() {
         <h2 style={{ marginTop: '1rem' }}>Décision et historique</h2>
         <HistoryList events={history} />
         <p className="muted small" style={{ marginTop: '1rem' }}>
-          Rapport généré le {formatDateTime(new Date().toISOString())}. EmberWatch est une aide à la
-          décision : la position est une estimation, avec l'incertitude indiquée.
+          Rapport généré le {formatDateTime(new Date().toISOString())}. Saher (plateforme du projet EmberWatch)
+          est une aide à la décision : la position est une estimation, avec l'incertitude indiquée.
         </p>
       </div>
     </div>

@@ -6,7 +6,6 @@ import {
   BellRing,
   Cctv,
   Filter,
-  Flame,
   Info,
   MapPin,
   Moon,
@@ -18,6 +17,8 @@ import FlagEmblem from '../components/FlagEmblem.jsx';
 import HeroScene from '../components/HeroScene.jsx';
 import { Counter, EASE, Reveal, Typewriter } from '../components/motion.jsx';
 import { usePrefs } from '../state/session.jsx';
+import { SaherMark } from '../components/brand/SaherLogo.jsx';
+import GhabaTeam from '../components/brand/GhabaTeam.jsx';
 
 const decimal = (digits) => (n) =>
   n.toLocaleString('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -77,10 +78,8 @@ function PublicNav() {
     <header className={`public-nav${compact ? ' compact' : ''}`}>
       <div className="public-nav-inner">
         <Link to="/" className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            <Flame size={18} />
-          </span>
-          EmberWatch
+          <SaherMark size={30} className="brand-svg" />
+          <span className="brand-name">Saher</span>
         </Link>
         <nav className="public-links" aria-label="Sections de la page">
           <a href="#probleme">Le problème</a>
@@ -128,11 +127,12 @@ function Hero() {
             <FlagEmblem size={16} /> Conçu pour les forêts de Tunisie
           </motion.span>
           <h1 id="hero-title">
-            <Typewriter text="Protéger les forêts de Tunisie" onDone={() => setTyped(true)} />
+            <Typewriter text="Saher — veille sur nos forêts, jour et nuit" onDone={() => setTyped(true)} />
           </h1>
           <motion.p className="hero-lead" {...after(0)}>
-            EmberWatch repère la fumée d'un départ de feu dans les images des caméras de tour, en
-            quelques minutes, et donne à l'opérateur une alerte claire, localisée et vérifiable.
+            Saher, la plateforme du projet EmberWatch, repère la fumée d'un départ de feu dans les
+            images des caméras de tour, en quelques minutes, et donne à l'opérateur une alerte claire,
+            localisée et vérifiable.
           </motion.p>
           <motion.div className="hero-actions" {...after(0.12)}>
             <Link to="/connexion" className="btn btn-primary btn-lg">
@@ -263,7 +263,14 @@ export default function Home() {
       <section className="section" id="equipe" aria-labelledby="team-title">
         <Reveal className="section-head">
           <span className="kicker">L'équipe</span>
-          <h2 id="team-title">Trois membres, un système</h2>
+          <h2 id="team-title">Ghaba Team : trois membres, un système</h2>
+        </Reveal>
+        <Reveal className="team-banner">
+          <GhabaTeam size={72} />
+          <p className="muted">
+            <strong>Ghaba Team</strong> (« ghaba », la forêt) : trois sapins pour Hadil, Oumaima et
+            Wiem, sous l'étoile du drapeau.
+          </p>
         </Reveal>
         <div className="cols-3">
           {TEAM.map((m, i) => (
@@ -307,7 +314,10 @@ export default function Home() {
 
       <footer className="footer">
         <span className="brand-mini">
-          <FlagEmblem size={14} /> EmberWatch
+          <SaherMark size={20} /> Saher
+        </span>
+        <span className="brand-mini">
+          <GhabaTeam size={20} title="Ghaba Team" /> Ghaba Team · projet EmberWatch
         </span>
         <span>Projet de vision par ordinateur, ESPRIM, 2026.</span>
         <span>Aide à la décision : chaque alerte est confirmée ou rejetée par un opérateur.</span>

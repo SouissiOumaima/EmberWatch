@@ -61,7 +61,7 @@ async function request(path, options = {}) {
     response = await fetch(`${API_URL}${path}`, { headers, ...options });
   } catch {
     throw new ApiError(
-      "Le serveur EmberWatch ne répond pas. Vérifiez qu'il est démarré, puis réessayez.",
+      "Le serveur Saher ne répond pas. Vérifiez qu'il est démarré, puis réessayez.",
       0,
     );
   }

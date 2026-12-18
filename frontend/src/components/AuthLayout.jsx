@@ -2,10 +2,11 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
-import { AlertCircle, Eye, EyeOff, Flame, Moon, Sun } from 'lucide-react';
+import { AlertCircle, Eye, EyeOff, Moon, Sun } from 'lucide-react';
 import { usePrefs } from '../state/session.jsx';
 import ForestScene from './ForestScene.jsx';
 import { EASE } from './motion.jsx';
+import { SaherMark } from './brand/SaherLogo.jsx';
 
 export function AuthLayout({ children }) {
   const { theme, toggleTheme } = usePrefs();
@@ -14,10 +15,8 @@ export function AuthLayout({ children }) {
     <div className="auth">
       <aside className="auth-visual">
         <Link to="/" className="brand">
-          <span className="brand-mark" aria-hidden="true">
-            <Flame size={18} />
-          </span>
-          EmberWatch
+          <SaherMark size={30} className="brand-svg" />
+          <span className="brand-name">Saher</span>
         </Link>
         <motion.blockquote
           className="auth-quote"
@@ -26,7 +25,7 @@ export function AuthLayout({ children }) {
           transition={{ duration: 0.8, delay: 0.2, ease: EASE }}
         >
           <p>« Chaque minute gagnée sur un départ de feu protège la forêt. »</p>
-          <footer>L'équipe EmberWatch</footer>
+          <footer>Saher — veille sur nos forêts, jour et nuit</footer>
         </motion.blockquote>
         <div className="auth-scene">
           <ForestScene />

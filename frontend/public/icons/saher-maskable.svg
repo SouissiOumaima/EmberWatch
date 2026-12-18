@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-14 -12 92 92"><rect x="-14" y="-12" width="92" height="92" fill="#f7f7f4"/>
+  <style>.g{fill:#1f5f3f} </style>
+  <path d="M3 28 C15 9.5 49 9.5 61 28 C49 46.5 15 46.5 3 28 Z" fill="#c40012"/>
+  <circle cx="32" cy="28" r="11.5" fill="#fff"/>
+  <circle cx="30.4" cy="28" r="8.4" fill="#c40012"/>
+  <circle cx="32.6" cy="28" r="6.7" fill="#fff"/>
+  <polygon points="32.10,28.00 34.19,27.27 34.24,25.05 35.59,26.81 37.71,26.18 36.45,28.00 37.71,29.82 35.59,29.19 34.24,30.95 34.19,28.73" fill="#c40012"/>
+  <path class="g" d="M32 44 L26.5 51.5 H29.2 L24.5 58.5 H39.5 L34.8 51.5 H37.5 Z"/>
+  <rect class="g" x="30.6" y="58.2" width="2.8" height="4" rx="0.6"/>
+</svg>
