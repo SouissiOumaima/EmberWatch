@@ -1,10 +1,11 @@
 """Read the probability GeoTIFF of a forecast (I6) and turn it into map-ready products.
 
-The I6 contract fixes the JSON record (`Forecast`: `raster`, `crs`, `resolution_m`) but not the
-GeoTIFF layout. Assumed here, to be confirmed by member 3: one band of probabilities in [0, 1]
-(float), north-up, with the GeoTIFF tags ModelPixelScale (33550) and ModelTiepoint (33922),
-in EPSG:4326 (the CRS of the contract example); a GDAL_NODATA tag (42113) or NaN marks cells
-without a value. Only Pillow is needed (no GDAL / rasterio in the backend image).
+The I6 contract fixes the JSON record (`Forecast`: `raster`, `crs`, `resolution_m`); the
+GeoTIFF layout is the one written by member 3's export (`scripts/forecasting/export_forecast.py`,
+M6 chapter of the report, section 7): one float32 band of probabilities in [0, 1], north-up,
+uncompressed, in EPSG:4326, NaN where there is no value. The reader uses the GeoTIFF tags
+ModelPixelScale (33550) and ModelTiepoint (33922), and also accepts a GDAL_NODATA tag (42113).
+Only Pillow is needed (no GDAL / rasterio in the backend image).
 
 Two products: a coarse grid (`{"bounds", "probabilities"}`, the format the frontend map layer
 already draws) and a colour PNG with transparent cells below the first legend bin.
