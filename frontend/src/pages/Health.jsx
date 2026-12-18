@@ -87,7 +87,8 @@ export default function Health() {
             </div>
           ))}
         </div>
-        <table className="sr-only">
+        <div className="sr-only">
+          <table>
           <caption>Alertes par heure</caption>
           <tbody>
             {health.alerts_per_hour.map((h) => (
@@ -97,7 +98,8 @@ export default function Health() {
               </tr>
             ))}
           </tbody>
-        </table>
+          </table>
+        </div>
       </div>
       <p className="muted small">
         Latence = heure où le tableau de bord a peint la nouvelle alerte − heure de réception par le
