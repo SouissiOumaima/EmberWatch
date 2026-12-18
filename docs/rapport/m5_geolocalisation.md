@@ -180,6 +180,48 @@ L'incertitude à cinq rayons (±0,5° sur l'élévation, soit environ 13 pixels)
 elle sous-estime l'erreur réelle dans 4 cas sur 5 (section 7) : l'erreur vient surtout d'autres sources (cap,
 base du panache non visible, MNT) que du placement de la boîte.
 
+### Test quasi indépendant : Whittier (2017)
+
+Une sixième séquence a été évaluée **après** le choix du bas-centre, avec une vraie détection : la boîte renvoyée par le détecteur de l'équipe, et non une boîte dessinée à la main. Elle est rapportée à part : elle n'entre ni dans le tableau ci-dessus, ni dans la médiane de 11,2 km. Résultats : `reports/geolocation/known_fires_independent.csv`, produit par `scripts/geolocation/known_fires.py`.
+
+**Entrée.** Séquence `20170708_Whittier_syp-n-mobo-c` (caméra `syp-n`, partition test de FIgLib), image `1499546623_+00360.jpg` du 8 juillet 2017 à 20:43:43 UTC, 3072 × 2048. La boîte est [1350,6 ; 818,0 ; 1721,4 ; 1147,6] en pixels de l'image d'origine. Elle a été convertie depuis la tuile de 1856 × 1040 du détecteur (x · 3072 / 1856 et (y + 352) · 2048 / 1392). La conversion est exacte : elle redonne les coordonnées entières 816, 204, 1040, 428 de la tuile, et correspond à `resize [1392, 1856]` et `crop_top_px 352` de la configuration du détecteur. Comme l'image d'origine fait déjà 3072 × 2048, `rescale_box` ne change rien.
+
+**Deux références.** A : position CAL FIRE (34,55096 ; −119,9494), la référence, comme pour les cinq autres séquences. B : position de Wikipédia (34,567 ; −119,953), rapportée en plus. Elles sont distantes de 1,8 km ; la caméra est à 3,79 km de A (azimut 45,58°) et à 5,03 km de B (azimut 28,19°).
+
+**Étalonnage de la caméra pour cette image.** Avec `cameras.json` tel quel (cap 0°, inclinaison 0°, champ de 90°), la boîte pointe vers le nord, alors que A est à 45,6°. La caméra a donc été étalonnée sur cette image, **sans utiliser la position du feu** : l'horizon extrait de l'image (2180 colonnes) est comparé à l'horizon du MNT Copernicus GLO-30 rendu depuis la position et la hauteur de la caméra (courbure terrestre et réfraction de 0,13), et le cap, l'inclinaison et la focale sont ajustés avec une perte robuste.
+
+- **Cap 22,43° ± 1,5° et inclinaison −10,19° ± 1,0°** (la caméra regarde vers le bas). L'incertitude du cap couvre l'écart type du rééchantillonnage (0,8°) et l'étendue entre modèles d'objectif et fenêtres de colonnes (20,5° à 23,3°) ; celle de l'inclinaison va de −9,4° à −11,1°.
+- **Roulis non nécessaire** : avec un roulis libre, il vaut −0,18° et l'écart quadratique passe de 5,7 à 5,5 px.
+- **Objectif non sténopé.** Un sténopé de 90° (le modèle de `locate()`) laisse environ 20 px d'écart quadratique sur l'horizon (18 à 22 px selon le cap), et ne permet même pas de fixer le cap ; un objectif équisolide (focale de 1701 px) en laisse **5,7 px** (0,19°). La figure ci-dessous montre les trois courbes. Aucune échelle de degrés n'est incrustée dans l'image ni dans la vidéo de la séquence (une légende et l'heure seulement) : l'objectif a été vérifié sur l'horizon, pas sur des graduations.
+- **Vérifications qui n'ont pas servi à l'ajustement.** Le barrage Bradbury (34,58278 ; −119,98056) est prédit en (844, 1048) pour (780, 1022) environ observé, et la carrière Bee Rock (34,5536 ; −119,9778, coordonnées approximatives) en (952, 1188) pour (950, 1190) observé. Avec 0° et 0°, ces repères tomberaient à plus de 600 px.
+
+L'étalonnage est enregistré dans `src/emberwatch/geolocation/camera_calibrations.json` (entrée datée, valable pour cette séquence) et lu par `calibrations.calibrated_camera`, qui ne remplace que le cap et l'inclinaison, car `locate()` est un modèle sténopé. `cameras.json` n'est pas modifié et `locate()` ne lit pas ce fichier. L'ajustement lui-même (horizon de l'image contre horizon du MNT) a été fait avec des scripts de travail non versionnés : seuls ses résultats sont enregistrés.
+
+![Image de la séquence Whittier avec la boîte du détecteur et la position attendue des points A et B](figures/m5_whittier_image.png)
+
+*Image : HPWREN / UC San Diego, FIgLib. Les positions de A et de B sont calculées avec l'étalonnage de cette image.*
+
+![Horizon observé et horizon du MNT projeté avec deux modèles d'objectif](figures/m5_whittier_horizon.png)
+
+*Horizon extrait de l'image HPWREN / UC San Diego (FIgLib) ; MNT Copernicus GLO-30.*
+
+**Résultats** (ancrage au bas-centre de la boîte, même MNT, même méthode que le tableau principal).
+
+| Paramètres de la caméra | Méthode | Impact (km) | Erreur / A (km) | Erreur / B (km) | Erreur de cap / A (°) | Erreur de cap / B (°) | Incertitude (km) |
+|---|---|---|---|---|---|---|---|
+| Nominaux de `cameras.json` (cap 0°, inclinaison 0°) | DEM_RAY | 12,2 | 9,95 | 8,15 | −45,58 | −28,19 | 1,6 |
+| Étalonnés (cap 22,43°, inclinaison −10,19°) | DEM_RAY | 1,4 | **2,55** | **3,63** | −23,15 | −5,76 | 1,2 |
+
+Un déplacement de la boîte de ±1 ou ±2 pixels (bord bas) ou de ±2 pixels en horizontal change l'erreur de 40 m au plus avec les paramètres nominaux et de 5 m au plus avec les paramètres étalonnés (le détail est dans le fichier CSV).
+
+**À lire avec ces réserves.**
+
+- **La boîte est une tuile, et son bas touche la crête proche.** Ce n'est pas une boîte serrée sur la fumée : c'est une tuile de 224 × 224 px du détecteur (370 × 330 px dans l'image d'origine), dont le bord bas (ligne 1148) est environ 100 px sous la base visible du panache (ligne 1048 environ, lue à l'œil, ± 15 px). Le rayon étalonné (élévation −14,79°) touche la crête du premier plan à **1,4 km** de la caméra, alors que le feu est à 3,8 et 5,0 km. L'erreur est donc surtout une erreur de distance : passer de 10 km à 2,5 km ne prouve pas que `locate()` fonctionne. Un calcul fait après coup, avec le rayon de l'objectif ajusté passant par la base du panache lue à l'œil, tombe à 0,8 km de B et à 2,6 km de A ; ce n'est pas un résultat du protocole.
+- **Sensibilité à l'inclinaison (rayon rasant).** Quand le cap varie de 20,5° à 24,0° et l'inclinaison de −9,4° à −11,1°, l'erreur varie de 1,4 à 2,6 km pour A et de 1,6 à 3,7 km pour B. Elle ne dépend presque que de l'inclinaison : à −9,4° le rayon passe au-dessus de la crête et tombe près de A et de B, à −10,2° ou moins il touche la crête. C'est le même mécanisme que pour Cahuilla (section 7), mais ici la cause est l'incertitude de l'étalonnage et non le pointage de la boîte.
+- **L'objectif n'est pas modélisé.** `locate()` suppose un sténopé et n'applique que le cap et l'inclinaison. Au bas de la boîte, l'élévation de l'objectif ajusté (−14,36°) diffère de celle du sténopé étalonné (−14,79°) de 0,4°.
+- **Le point A est incohérent avec le panache visible.** Avec l'étalonnage, B devrait apparaître en (1703, 1078), près de la base du panache (colonne 1560 environ), et A en (2200, 1142), à plus de 600 px à droite, dans les collines, alors que la ligne de visée vers A est dégagée. L'azimut de la boîte (22,4°) est à 5,8° de B et à 23,2° de A. Soit A, un point de signalement, ne désigne pas le départ du panache visible, soit l'étalonnage est faux de plus de 20°, ce que l'horizon, le barrage et la carrière excluent. L'erreur par rapport à A est donc à lire avec prudence, celle par rapport à B n'est pas non plus une vérité terrain mesurée.
+- **Ce test n'est pas indépendant au sens strict.** La boîte, le panache et le résultat avec les paramètres nominaux ont été vus avant l'ajustement ; l'étalonnage n'a utilisé ni la position du feu ni la boîte, mais l'ordre des opérations ne l'empêche pas d'être influencé.
+
 ## 8. Limites
 
 - **Échantillon minuscule.** 5 séquences, mais seulement 3 incendies (trois des séquences sont des vues du
@@ -187,12 +229,19 @@ base du panache non visible, MNT) que du placement de la boîte.
   la médiane et le maximum suffisent, un 90e centile sur 5 valeurs n'aurait aucun intérêt. Les distances
   caméra-incendie vont de 9,8 à 24,1 km : rien n'est testé au-delà.
 - **Choix fait après avoir vu les données.** Le bas-centre de la boîte a été retenu après avoir regardé ces 5
-  séquences : c'est un réglage sur le jeu de test, pas une validation indépendante.
+  séquences : c'est un réglage sur le jeu de test, pas une validation indépendante. Whittier (section 7) a été
+  évalué après ce choix, mais ce test n'est que quasi indépendant (réserves ci-dessus) et ne compte qu'une séquence.
 - **Vérité terrain approximative.** Les positions CAL FIRE sont des points de signalement (souvent une
   intersection de routes), pas des points d'ignition mesurés ; les boîtes sont dessinées à la main.
 - **Calibration de 2026 sur des séquences de 2020 à 2025.** Les caps viennent d'une calibration HPWREN de 2026
   (105 sur 123) ; les caméras ont pu bouger. L'écart de cap observé (−6,94° à +5,62°) est compatible avec ce
   décalage mais ne le prouve pas. Le cas `lo-s-mobo-c` (23° d'écart) montre l'ordre de grandeur possible.
+- **Cap, inclinaison et objectif nominaux parfois très faux.** `cameras.json` donne un cap, une inclinaison
+  (0° partout) et un champ de 90° issus de la calibration HPWREN de 2026, valables pour le sténopé de `locate()`.
+  Sur l'image Whittier de 2017, la caméra `syp-n` avait un cap décalé de 22°, une inclinaison de −10° et un objectif
+  de type fisheye, que le sténopé ne suit pas (20 px contre 5,7 px sur l'horizon). Les autres caméras peuvent
+  être touchées : aucune n'a été vérifiée avec la même méthode, et une inclinaison nulle est une valeur nominale,
+  pas une mesure.
 - **Changement de taille d'image.** Une partie des caméras a changé de taille d'image (28 caméras ont vu
   2048 × 1536 et 3072 × 2048). La séquence `pi-w` de 2020 est en 2048 × 1536 : sa boîte est remise à l'échelle
   avec l'hypothèse d'un champ horizontal inchangé, non vérifiée.
@@ -215,4 +264,5 @@ base du panache non visible, MNT) que du placement de la boîte.
 - HPWREN, liste des sites et calibrations : <https://www.hpwren.ucsd.edu/cameras/sites.js>, <https://www.hpwren.ucsd.edu/cameras/calibration.js>
 - FIgLib : <https://cdn.hpwren.ucsd.edu/HPWREN-FIgLib-Data/index.html>
 - Copernicus DEM GLO-30 (© DLR e.V. 2010-2014 et © Airbus Defence and Space GmbH 2014-2018, fourni sous licence COPERNICUS par l'Union européenne et l'ESA) : <https://registry.opendata.aws/copernicus-dem/>
-- CAL FIRE, fiches d'incendie : <https://www.fire.ca.gov/incidents/2020/9/5/valley-fire>, <https://www.fire.ca.gov/incidents/2024/7/29/nixon-fire>, <https://www.fire.ca.gov/incidents/2025/6/10/cahuilla-fire>
+- CAL FIRE, fiches d'incendie : <https://www.fire.ca.gov/incidents/2020/9/5/valley-fire>, <https://www.fire.ca.gov/incidents/2024/7/29/nixon-fire>, <https://www.fire.ca.gov/incidents/2025/6/10/cahuilla-fire>, <https://www.fire.ca.gov/incidents/2017/7/8/whittier-fire>
+- Test Whittier : point B de l'article « Whittier Fire » de Wikipédia ; repères de vérification du barrage Bradbury (Wikipédia) et de la carrière Bee Rock (TopoQuest, coordonnées approximatives). Images et horizon : HPWREN / UC San Diego, FIgLib.
