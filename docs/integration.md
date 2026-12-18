@@ -15,7 +15,7 @@ coche les résultats attendus.
 | Au moins 15 Go libres sur le disque de Docker | | Un disque plein fait tomber le moteur Docker en erreur 500 (cas du PC de Wiem ; notes personnelles, hors dépôt) |
 | Ports libres : 5432, 8000, 5173 | | `netstat -ano \| findstr ":5432 :8000 :5173"` ne doit rien renvoyer. Un PostgreSQL Windows sur 5432 doit être arrêté pendant la session |
 | Images FIgLib test prétraitées | `data/interim/figlib_1040x1856/<séquence>/` | `python scripts/temporal_detection/download_figlib.py --only <séquences> --preprocess` si elles manquent |
-| Poids et seuil de M3 | `models/baseline_best.pt`, `models/m3_t5_best.pt`, `models/m3_t5_metrics.json` | Les 3 fichiers sont présents (montés dans le conteneur du worker) |
+| Modèle et règle d'alerte de la démo | `models/baseline_best.pt`, `models/alert_rules.json`, `models/onnx/` (`encoder.onnx`, `m3.onnx`) | Présents (montés dans le conteneur du worker) ; configuration de la fiche du modèle M3 |
 | Fichier des caméras (I5) | `src/emberwatch/geolocation/cameras.json` | Présent dans le dépôt |
 | Prévision d'Oumaima (I6) | `data/forecasts/<id>.json` et le GeoTIFF nommé par son champ `raster` (relatif à `data/`) | Facultatif : sans fichier, la couche « probabilité » est simplement absente |
 
@@ -159,12 +159,14 @@ page ; la liste des alertes est rechargée.
 
 ## 5. Plan B si Docker ne marche pas
 
-Tout tourne aussi sans Docker, en stockage mémoire :
+Tout tourne aussi sans Docker, en stockage mémoire. Sous Windows, utiliser `127.0.0.1` plutôt que
+`localhost` : `localhost` essaie d'abord IPv6 et ajoute environ 2 s à chaque requête du worker.
+
 
 ```
 uvicorn backend.app.main:app --port 8000
 cd frontend; $env:VITE_USE_MOCKS="false"; npm run dev
-python -m backend.app.workers.inference_worker --frames-root data/interim/figlib_1040x1856 --encoder models/baseline_best.pt --m3 models/m3_t5_best.pt --metrics models/m3_t5_metrics.json --cameras 3 --speed 20 --api-url http://localhost:8000
+python -m backend.app.workers.inference_worker --frames-root data/interim/figlib_1040x1856 --encoder models/baseline_best.pt --alert-rule models/alert_rules.json --onnx models/onnx --cameras 10 --speed 2 --api-url http://127.0.0.1:8000
 ```
 
 Ou la démo M2 de Wiem, autonome : `python scripts/frame_detection/demo_replay.py` (voir
