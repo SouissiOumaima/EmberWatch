@@ -443,12 +443,15 @@ test, elle plaçait le bas de la boîte 15,8 pixels trop haut, ce qui biaise l'�
 **Latence d'affichage.** Un test de bout en bout mesure, pour chacune des trois alertes de la
 démonstration, le temps entre la fin du traitement de l'image qui déclenche l'alerte (YOLO + SAHI
 sur GPU, puis règle 2 sur 5) et l'affichage de la carte d'alerte dans le navigateur, sur
-l'horloge de la même machine. Avec la plateforme actuelle (animations, police embarquée), les
-9 alertes de 3 essais s'affichent entre 38 et 137 ms ; la première alerte d'un essai est la plus
-lente. C'était 46 à 60 ms avec la première version en français et 25 ms avec la première
-interface (17 décembre). L'exigence est de 10 s
-[data/interim/frame_detection/latency_e2e.json, hors dépôt ; frontend/e2e/latency.spec.js,
-18 décembre]. Le temps de traitement de l'image lui-même (0,32 à 0,34 s sur GPU) n'est pas
+l'horloge de la même machine. Avec la plateforme Saher, les 9 alertes de 3 essais s'affichent
+entre 99 et 305 ms ; la première alerte d'un essai est la plus lente (275 à 305 ms), les autres
+restent entre 99 et 119 ms. Les mesures précédentes, sur des versions antérieures de l'interface,
+donnaient 38 à 137 ms (plateforme précédente), 46 à 60 ms (première version en français) et
+25 ms (première interface, 17 décembre). L'exigence est de 10 s
+[data/interim/frame_detection/latency_e2e_trials_2026-12-18.json, hors dépôt ;
+frontend/e2e/latency.spec.js, 18 décembre]. La page Santé de la plateforme mesure une autre
+latence, plus courte : de la réception de l'alerte par le serveur à son affichage sur un tableau
+de bord déjà ouvert (24 ms de médiane sur 8 alertes du rejeu de démonstration). Le temps de traitement de l'image lui-même (0,32 à 0,34 s sur GPU) n'est pas
 compté dans cette latence.
 
 
