@@ -179,10 +179,31 @@ la relance depuis **Aide et raccourcis** ou `Ctrl K` → « Relancer la visite g
 possible), images de preuve, bouton **Itinéraire** (Google Maps) et boutons **En route**,
 **Sur place**, **Maîtrisé**. Chaque statut arrive en direct dans la salle (notification, page
 Missions) et dans le journal d'audit. La page s'installe comme une application (PWA, icône
-Saher). Pour un vrai téléphone, ouvrir la plateforme par l'adresse réseau du PC
-(`npm run dev -- --host`, puis `http://<IP du PC>:5173`), lancer l'API avec `--host 0.0.0.0`,
-ajouter cette adresse à `CORS_ORIGINS` et mettre `VITE_API_URL` / `VITE_EVIDENCE_BASE_URL` sur
-l'IP du PC ; sinon le lien `localhost` ne s'ouvre pas sur le téléphone (la plateforme l'indique).
+Saher).
+
+**Tester la mission sur un vrai téléphone (même Wi-Fi)** : une seule adresse, celle du PC sur le
+réseau (par exemple `http://192.168.1.20:5173`), règle tout :
+
+| Variable | Où | Rôle |
+|---|---|---|
+| `PUBLIC_URL` | API (`demo_replay.py`, uvicorn) | ajoutée automatiquement à `CORS_ORIGINS` |
+| `VITE_PUBLIC_URL` | site (Vite) | adresse mise dans le lien et le QR code de mission |
+| `VITE_API_URL` | site | API, par exemple `http://192.168.1.20:8000` ; le WebSocket suit (`ws://…`). Sans valeur : hôte de la page, port 8000 |
+| `VITE_EVIDENCE_BASE_URL` | site | `/__evidence` : les images passent par le serveur Vite (pas de port 8001 à ouvrir) |
+
+```powershell
+$ip = "192.168.1.20"   # adresse Wi-Fi du PC (ipconfig)
+$env:PUBLIC_URL = "http://${ip}:5173"
+python -u scripts/frame_detection/demo_replay.py --host 0.0.0.0 --wait
+# autre terminal, dans frontend/
+$env:VITE_USE_MOCKS = "false"; $env:VITE_PUBLIC_URL = "http://${ip}:5173"
+$env:VITE_API_URL = "http://${ip}:8000"; $env:VITE_EVIDENCE_BASE_URL = "/__evidence"
+npx vite --host 0.0.0.0 --port 5173
+```
+
+Le pare-feu Windows doit laisser entrer 5173 et 8000 sur le réseau privé (le profil du Wi-Fi doit
+être « Privé »). Sans `VITE_PUBLIC_URL` et en ouvrant `localhost`, le lien n'est pas ouvrable par
+le téléphone et la plateforme l'indique. Rien n'est déployé : le PC sert la page tant qu'il tourne.
 
 **Triangulation** : quand deux caméras différentes ont une alerte à moins de 10 minutes
 (`TRIANGULATION_WINDOW_MIN`), le détail de l'alerte croise leurs lignes de visée (cap I5 +
