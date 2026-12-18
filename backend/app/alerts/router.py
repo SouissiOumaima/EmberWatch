@@ -7,7 +7,9 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Response, WebSocket, WebSocketDisconnect
 
+from backend.app.alerts.accounts import get_account_store
 from backend.app.alerts.cameras import router as cameras_router
+from backend.app.alerts.operations import router as operations_router
 from backend.app.alerts.platform import router as platform_router
 from backend.app.alerts.publish import AlertConflictError, publish_alert
 from backend.app.alerts.service import (
@@ -24,6 +26,7 @@ router = APIRouter(tags=["alerts"])
 router.include_router(cameras_router)
 # Operator platform (login, audit trail, evidence box, camera edits); outside the I3 contract.
 router.include_router(platform_router)
+router.include_router(operations_router)
 
 
 @router.get("/alerts", response_model=list[Alert])
@@ -88,6 +91,17 @@ async def decide_alert(
         raise HTTPException(status_code=409, detail="alert already decided") from None
     if alert is None:
         raise HTTPException(status_code=404, detail="alert not found")
+    try:  # the audit log never blocks a decision
+        detail = decision.reason_code or decision.reason
+        get_account_store().audit(
+            decision.operator or "inconnu",
+            "décision",
+            "alerte confirmée" if decision.decision.value == "CONFIRM" else "alerte rejetée",
+            str(alert_id),
+            detail,
+        )
+    except Exception:
+        pass
     await broadcaster.broadcast(alert)
     return alert
 

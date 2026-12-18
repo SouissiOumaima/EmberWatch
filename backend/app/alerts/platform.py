@@ -1,4 +1,4 @@
-"""Routes of the operator platform, next to the alerts API (outside the I3 contract).
+"""Routes of Saher, the operator platform of EmberWatch, next to the alerts API (outside I3).
 
 - `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`: accounts
   stored in a database with bcrypt hashes (`accounts.py`). A new account waits for an admin.
@@ -6,7 +6,7 @@
   routes stay open, as before, so the worker keeps publishing without an account.
 - `GET /users`, `PATCH /users/{username}` (admin): validate, refuse, disable an account or
   change its role.
-- `POST /auth/password-reset`: answers honestly that no e-mail can be sent from this server.
+- Password reset, profile, audit, health, missions: operations.py.
 - `GET /alerts/{id}/history`, `GET /decisions`: audit trail (reception, decision, operator,
   times) kept by the alert service.
 - `GET /alerts/{id}/evidence-box`: the alert box in the pixels of the preprocessed evidence
@@ -65,6 +65,10 @@ class User(BaseModel):
     created_at: datetime | None = None
     reviewed_by: str | None = None
     reviewed_at: datetime | None = None
+    phone: str | None = None
+    organization: str | None = None
+    has_photo: bool = False
+    last_login_at: datetime | None = None
 
 
 class Session(BaseModel):
@@ -75,10 +79,6 @@ class Session(BaseModel):
 class Review(BaseModel):
     status: Literal["active", "rejected", "disabled"] | None = None
     role: Role | None = None
-
-
-class PasswordReset(BaseModel):
-    email: str = Field(max_length=254)
 
 
 def _user(account: Account) -> User:
@@ -100,6 +100,7 @@ def register(registration: Registration, store: AccountStore = Depends(get_accou
         )
     except AccountError as error:
         raise _refuse(error) from error
+    store.audit(account.username, "compte", "demande de compte", account.username)
     return _user(account)
 
 
@@ -111,6 +112,7 @@ def login(credentials: Credentials, store: AccountStore = Depends(get_account_st
         raise _refuse(error) from error
     token = secrets.token_urlsafe(32)
     _tokens[token] = account.username
+    store.audit(account.username, "connexion", "connexion")
     return Session(token=token, user=_user(account))
 
 
@@ -145,16 +147,6 @@ def me(user: User = Depends(current_user)) -> User:
     return user
 
 
-@router.post("/auth/password-reset", status_code=503)
-def password_reset(_: PasswordReset) -> None:
-    """No mail server is configured: say so rather than pretend a link was sent."""
-    raise HTTPException(
-        status_code=503,
-        detail="l'envoi d'e-mails n'est pas configuré sur ce serveur : "
-        "demandez à un administrateur de la plateforme",
-    )
-
-
 @router.get("/users", response_model=list[User])
 def list_users(
     _: User = Depends(admin_user), store: AccountStore = Depends(get_account_store)
@@ -176,6 +168,8 @@ def review_user(
     if account.status != "active":
         for token in [t for t, name in _tokens.items() if name == username]:
             del _tokens[token]
+    change = ", ".join(f"{k} = {v}" for k, v in review.model_dump(exclude_none=True).items())
+    store.audit(admin.username, "compte", "compte revu", username, change)
     return _user(account)
 
 
@@ -266,16 +260,27 @@ def evidence_box(alert_id: UUID, service: AlertService = Depends(get_alert_servi
 
 
 @router.post("/cameras", response_model=CameraMeta, status_code=201)
-def add_camera(camera: CameraMeta, _: User = Depends(admin_user)) -> CameraMeta:
+def add_camera(
+    camera: CameraMeta,
+    admin: User = Depends(admin_user),
+    store: AccountStore = Depends(get_account_store),
+) -> CameraMeta:
     if camera.camera_id in _cameras_or_503():
         raise HTTPException(status_code=409, detail="camera already exists")
+    store.audit(admin.username, "caméra", "caméra ajoutée", camera.camera_id)
     return set_camera(camera)
 
 
 @router.put("/cameras/{camera_id}", response_model=CameraMeta)
-def edit_camera(camera_id: str, camera: CameraMeta, _: User = Depends(admin_user)) -> CameraMeta:
+def edit_camera(
+    camera_id: str,
+    camera: CameraMeta,
+    admin: User = Depends(admin_user),
+    store: AccountStore = Depends(get_account_store),
+) -> CameraMeta:
     if camera.camera_id != camera_id:
         raise HTTPException(status_code=422, detail="camera_id of the body and the path differ")
     if camera_id not in _cameras_or_503():
         raise HTTPException(status_code=404, detail="camera not found")
+    store.audit(admin.username, "caméra", "caméra modifiée", camera_id)
     return set_camera(camera)
