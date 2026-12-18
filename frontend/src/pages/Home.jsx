@@ -42,12 +42,14 @@ const KEY_FIGURES = [
     source: 'FIgLib test, 85,5 → 23,9 fausses alarmes par caméra-jour',
   },
   {
-    value: 150,
-    format: (n) => `< ${Math.round(n)}`,
+    value: 305,
+    format: (n) => `≤ ${Math.round(n)}`,
     suffix: ' ms',
     unit: 'de latence',
     label: "entre l'image traitée et l'alerte à l'écran",
-    source: 'Démo, 9 alertes sur 3 essais : de 38 à 137 ms (exigence : 10 s)',
+    source:
+      "Démo du 18/12, 9 alertes sur 3 essais : de 99 à 305 ms, la 1re alerte d'un essai est la plus lente (exigence : 10 s). " +
+      "La page Santé affiche moins car elle part de la réception par le serveur, sur un écran déjà ouvert.",
   },
 ];
 
