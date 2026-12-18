@@ -1,7 +1,10 @@
-import { MapContainer, Rectangle, TileLayer, Tooltip } from 'react-leaflet';
+import { useMemo, useState } from 'react';
+import { Circle, CircleMarker, MapContainer, Rectangle, TileLayer, Tooltip, useMapEvents } from 'react-leaflet';
+import { FlaskConical, Trash2 } from 'lucide-react';
 import { BASEMAPS } from '../components/LiveMap.jsx';
 import { Notice, PageHeader } from '../components/ui.jsx';
 import { usePrefs } from '../state/session.jsx';
+import { DEFAULT_RANGE_KM, coverageGrid } from '../utils/coverage.js';
 import melloulaFigure from '../../../docs/rapport/figures/melloula_tabarka_jours.png';
 import elKribFigure from '../../../docs/rapport/figures/el_krib_siliana_cumul.png';
 import terrainFigure from '../../../docs/rapport/figures/terrain_occupation_sol.png';
@@ -29,7 +32,25 @@ const ROADMAP = [
   ['Extension', "Élargir le réseau selon les résultats du pilote, en gardant la décision finale à l'opérateur."],
 ];
 
-function TunisiaMap() {
+function PlaceTower({ enabled, onPlace }) {
+  useMapEvents({
+    click: (e) => enabled && onPlace({ lat: e.latlng.lat, lon: e.latlng.lng }),
+  });
+  return null;
+}
+
+const zoneBounds = (z) => [
+  [z.box[1], z.box[0]],
+  [z.box[3], z.box[2]],
+];
+
+// Share of each case-study zone seen by the virtual towers (360° each, same range).
+export function zoneCoverage(towers, rangeM) {
+  const cams = towers.map((t) => ({ ...t, heading_deg: 0, hfov_deg: 360 }));
+  return ZONES.map((z) => ({ name: z.name, share: coverageGrid(cams, zoneBounds(z), rangeM, 24).share }));
+}
+
+function TunisiaMap({ towers, onPlace, placing, rangeM }) {
   const { theme } = usePrefs();
   const base = theme === 'dark' ? BASEMAPS.dark : BASEMAPS.light;
   return (
@@ -38,30 +59,82 @@ function TunisiaMap() {
         [36.2, 8.35],
         [37.25, 9.75],
       ]}
-      className="map"
+      className={`map${placing ? ' placing' : ''}`}
       scrollWheelZoom={false}
       style={{ minHeight: 420 }}
     >
       <TileLayer url={base.url} attribution={base.attribution} maxNativeZoom={16} />
+      <PlaceTower enabled={placing} onPlace={onPlace} />
       {ZONES.map((z) => (
-        <Rectangle
-          key={z.name}
-          bounds={[
-            [z.box[1], z.box[0]],
-            [z.box[3], z.box[2]],
-          ]}
-          pathOptions={{ color: '#c40012', weight: 2, fillOpacity: 0.12 }}
-        >
+        <Rectangle key={z.name} bounds={zoneBounds(z)} pathOptions={{ color: '#c40012', weight: 2, fillOpacity: 0.12 }}>
           <Tooltip permanent direction="top">
             {z.name.split(' (')[0]}
           </Tooltip>
         </Rectangle>
       ))}
+      {towers.map((t, i) => (
+        <Circle
+          key={`${t.lat}-${t.lon}`}
+          center={[t.lat, t.lon]}
+          radius={rangeM}
+          pathOptions={{ color: '#1d4f91', weight: 1.5, dashArray: '6 6', fillOpacity: 0.08 }}
+          interactive={false}
+        >
+          <CircleMarker center={[t.lat, t.lon]} radius={6} pathOptions={{ color: '#fff', weight: 2, fillColor: '#1d4f91', fillOpacity: 1 }}>
+            <Tooltip>Tour virtuelle {i + 1} (simulation)</Tooltip>
+          </CircleMarker>
+        </Circle>
+      ))}
     </MapContainer>
   );
 }
 
+function VirtualTowers({ towers, setTowers, placing, setPlacing, rangeKm, setRangeKm }) {
+  const shares = useMemo(() => zoneCoverage(towers, rangeKm * 1000), [towers, rangeKm]);
+  return (
+    <div className="card simulation">
+      <h2>
+        <FlaskConical size={18} aria-hidden="true" /> Tour virtuelle <span className="badge badge-info">Simulation</span>
+      </h2>
+      <p className="small">
+        Placez des tours sur la carte pour voir quelle part des deux zones étudiées elles verraient
+        (tour à 360°, portée réglable, relief ignoré). Aucune caméra réelle n'existe encore en Tunisie.
+      </p>
+      <div className="actions">
+        <button type="button" className={`btn${placing ? ' btn-primary' : ''}`} onClick={() => setPlacing((p) => !p)} aria-pressed={placing}>
+          {placing ? 'Cliquez sur la carte…' : 'Placer une tour virtuelle'}
+        </button>
+        {towers.length > 0 && (
+          <button type="button" className="btn btn-ghost" onClick={() => setTowers([])}>
+            <Trash2 size={16} aria-hidden="true" /> Tout retirer
+          </button>
+        )}
+      </div>
+      <div className="field" style={{ marginTop: '0.6rem' }}>
+        <label htmlFor="tower-range">
+          Portée : <strong>{rangeKm} km</strong> <span className="muted small">(défaut {DEFAULT_RANGE_KM} km, hypothèse)</span>
+        </label>
+        <input id="tower-range" type="range" min={5} max={40} value={rangeKm} onChange={(e) => setRangeKm(Number(e.target.value))} />
+      </div>
+      {towers.length === 0 ? (
+        <p className="muted small">Aucune tour placée.</p>
+      ) : (
+        <ul className="small">
+          {shares.map((z) => (
+            <li key={z.name}>
+              {z.name.split(' (')[0]} : <strong>{Math.round(z.share * 100)} %</strong> de la zone vue (simulation)
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export default function Tunisia() {
+  const [towers, setTowers] = useState([]);
+  const [placing, setPlacing] = useState(false);
+  const [rangeKm, setRangeKm] = useState(DEFAULT_RANGE_KM);
   return (
     <>
       <PageHeader
@@ -75,7 +148,7 @@ export default function Tunisia() {
       </Notice>
       <div className="cols-2">
         <div className="card map-card" style={{ minHeight: 420 }}>
-          <TunisiaMap />
+          <TunisiaMap towers={towers} onPlace={(t) => { setTowers((list) => [...list, t]); setPlacing(false); }} placing={placing} rangeM={rangeKm * 1000} />
         </div>
         <div className="card">
           <h2>Les deux feux étudiés</h2>
@@ -92,6 +165,7 @@ export default function Tunisia() {
           </p>
         </div>
       </div>
+      <VirtualTowers towers={towers} setTowers={setTowers} placing={placing} setPlacing={setPlacing} rangeKm={rangeKm} setRangeKm={setRangeKm} />
       <figure className="card" style={{ margin: 0 }}>
         <h2>Melloula, jour par jour</h2>
         <img className="figure" src={melloulaFigure} alt="Carte des détections VIIRS du feu de Melloula, jour par jour, du 19 au 26 juillet 2023" />

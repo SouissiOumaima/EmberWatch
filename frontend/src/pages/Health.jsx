@@ -1,0 +1,109 @@
+// Admin – system health: measured values only (server clock and dashboard reports).
+import { useEffect, useState } from 'react';
+import { Activity, Bell, Clock, Gauge, Radio } from 'lucide-react';
+import { getSystemHealth } from '../api/client.js';
+import { Loading, Notice, PageHeader, StatCard } from '../components/ui.jsx';
+import { formatDateTime } from '../utils/platform.js';
+
+export function formatUptime(seconds) {
+  const s = Math.floor(seconds);
+  const d = Math.floor(s / 86400);
+  const h = Math.floor((s % 86400) / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  if (d) return `${d} j ${h} h`;
+  if (h) return `${h} h ${String(m).padStart(2, '0')} min`;
+  return `${m} min ${String(s % 60).padStart(2, '0')} s`;
+}
+
+const REFRESH_MS = 5000;
+
+export default function Health() {
+  const [health, setHealth] = useState(null);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let alive = true;
+    const load = () =>
+      getSystemHealth()
+        .then((h) => alive && (setHealth(h), setError('')))
+        .catch((e) => alive && setError(e.message));
+    load();
+    const id = setInterval(load, REFRESH_MS);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, []);
+
+  const header = (
+    <PageHeader title="Santé du système" subtitle={`Mesures du serveur Saher, rafraîchies toutes les ${REFRESH_MS / 1000} s.`} />
+  );
+  if (error && !health) {
+    return (
+      <>
+        {header}
+        <Notice kind="warning">{error}</Notice>
+      </>
+    );
+  }
+  if (!health) return <Loading variant="cards" />;
+  const lat = health.display_latency_ms;
+  const peak = Math.max(1, ...health.alerts_per_hour.map((h) => h.count));
+  const ms = (v) => `${Math.round(v)} ms`;
+
+  return (
+    <>
+      {header}
+      {error && <Notice kind="error">Dernier rafraîchissement en échec : {error}</Notice>}
+      <div className="grid-stats" data-tour="health">
+        <StatCard icon={Clock} label="Disponibilité" value={formatUptime(health.uptime_s)} hint={`démarré le ${formatDateTime(health.started_at)}`} />
+        <StatCard
+          icon={Radio}
+          label="Clients WebSocket"
+          value={health.websocket_alert_clients + health.websocket_platform_clients}
+          hint={`${health.websocket_alert_clients} sur les alertes · ${health.websocket_platform_clients} sur les missions`}
+        />
+        <StatCard icon={Bell} label="Alertes, dernière heure" value={health.alerts_last_hour} hint={`${health.alerts_total} depuis le démarrage · ${health.pending} en attente`} />
+        <StatCard
+          icon={Gauge}
+          label="Latence alerte → écran"
+          value={lat ? ms(lat.median) : '—'}
+          hint={lat ? `médiane sur ${lat.count} affichage(s) · max ${ms(lat.max)} · dernière ${ms(lat.last)}` : 'aucune alerte affichée depuis le démarrage'}
+        />
+      </div>
+      <div className="card">
+        <h2>
+          <Activity size={18} aria-hidden="true" /> Alertes reçues par heure (24 dernières heures)
+        </h2>
+        <div className="hour-bars" role="img" aria-label="Alertes reçues par heure sur 24 heures">
+          {health.alerts_per_hour.map((h) => (
+            <div
+              key={h.hour}
+              className="hour-bar"
+              title={`${new Date(h.hour).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })} : ${h.count} alerte(s)`}
+            >
+              <span style={{ height: `${(h.count / peak) * 100}%` }} className={h.count ? '' : 'zero'} />
+              <small>{new Date(h.hour).getHours()}</small>
+            </div>
+          ))}
+        </div>
+        <table className="sr-only">
+          <caption>Alertes par heure</caption>
+          <tbody>
+            {health.alerts_per_hour.map((h) => (
+              <tr key={h.hour}>
+                <th>{formatDateTime(h.hour)}</th>
+                <td>{h.count}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="muted small">
+        Latence = heure où le tableau de bord a peint la nouvelle alerte − heure de réception par le
+        serveur ; mesurée quand l'écran et le serveur tournent sur la même machine (même horloge).
+        Le mode mémoire repart de zéro à chaque démarrage.
+      </p>
+    </>
+  );
+}

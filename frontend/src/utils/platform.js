@@ -123,7 +123,7 @@ export function filterAlerts(alerts, f = {}) {
   });
 }
 
-function csvCell(value) {
+export function csvCell(value) {
   const text = value == null ? '' : String(value);
   return /[";\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
