@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Bell,
@@ -58,6 +58,18 @@ function pageTitle(pathname) {
   return [page?.label ?? 'Tableau de bord'];
 }
 
+function useNarrow(query = '(max-width: 1200px) and (min-width: 821px)') {
+  const [narrow, setNarrow] = useState(() => window.matchMedia?.(query).matches ?? false);
+  useEffect(() => {
+    const media = window.matchMedia?.(query);
+    if (!media) return undefined;
+    const onChange = () => setNarrow(media.matches);
+    media.addEventListener('change', onChange);
+    return () => media.removeEventListener('change', onChange);
+  }, [query]);
+  return narrow;
+}
+
 function NavItem({ to, icon: Icon, children, count, end, collapsed }) {
   return (
     <NavLink
@@ -79,7 +91,9 @@ function NavItem({ to, icon: Icon, children, count, end, collapsed }) {
 
 export default function AppLayout() {
   const { user, isAdmin, logout } = useSession();
-  const { theme, toggleTheme, sound, toggleSound, sidebar, toggleSidebar } = usePrefs();
+  const { theme, toggleTheme, sound, toggleSound, sidebar, toggleSidebar: togglePref } = usePrefs();
+  const narrow = useNarrow();
+  const [openOnNarrow, setOpenOnNarrow] = useState(false);
   const { connection, alerts, error } = useLive();
   const [help, setHelp] = useState(false);
   const [palette, setPalette] = useState(false);
@@ -88,7 +102,12 @@ export default function AppLayout() {
   );
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const collapsed = sidebar === 'collapsed';
+  // below 1200 px the menu folds to icons by itself; the button then opens it for the session
+  const collapsed = narrow ? !openOnNarrow : sidebar === 'collapsed';
+  const toggleSidebar = useCallback(() => {
+    if (narrow) setOpenOnNarrow((open) => !open);
+    else togglePref();
+  }, [narrow, togglePref]);
   const pendingAlerts = alerts.filter((a) => a.status === 'PENDING_CONFIRMATION');
   const pending = pendingAlerts.length;
   const pages = PAGES.filter((p) => !p.admin || isAdmin);
@@ -162,7 +181,7 @@ export default function AppLayout() {
       { id: 'logout', group: 'Actions', label: 'Se déconnecter', icon: LogOut, keywords: 'quitter', run: signOut },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [pages.length, pendingAlerts, theme, sound, collapsed, isAdmin],
+    [pages.length, pendingAlerts, theme, sound, collapsed, isAdmin, toggleSidebar],
   );
 
   return (
@@ -239,8 +258,14 @@ export default function AppLayout() {
           </span>
           <ConnectionIndicator state={connection} />
           {permission !== 'granted' && permission !== 'denied' && (
-            <button type="button" className="btn btn-sm" onClick={() => requestNotifications().then(setPermission)}>
-              <Bell size={15} aria-hidden="true" /> Activer les notifications
+            <button
+              type="button"
+              className="btn btn-sm"
+              onClick={() => requestNotifications().then(setPermission)}
+              aria-label="Activer les notifications"
+              title="Activer les notifications du navigateur"
+            >
+              <Bell size={15} aria-hidden="true" /> <span className="hide-narrow">Activer les notifications</span>
             </button>
           )}
           {permission === 'denied' && (

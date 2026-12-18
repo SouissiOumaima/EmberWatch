@@ -2757,3 +2757,45 @@ kbd {
   font-size: 0.86rem;
   width: auto;
 }
+
+/* ---------- harmonisation of the inner pages ---------- */
+
+.stat {
+  align-content: start;
+}
+
+/* the sidebar column keeps its colour under a long page (full-page captures, print preview) */
+.app {
+  background: linear-gradient(
+    to right,
+    var(--surface) calc(var(--sidebar-w) - 1px),
+    var(--border) calc(var(--sidebar-w) - 1px),
+    var(--border) var(--sidebar-w),
+    var(--bg) var(--sidebar-w)
+  );
+}
+
+.toolbar input,
+.toolbar select {
+  height: 40px;
+  min-height: 40px;
+}
+
+.toolbar .field > label {
+  white-space: nowrap;
+}
+
+@media (max-width: 1200px) {
+  .hide-narrow {
+    display: none;
+  }
+  .user-meta {
+    display: none;
+  }
+}
+
+@media (max-width: 820px) {
+  .app {
+    background: var(--bg);
+  }
+}

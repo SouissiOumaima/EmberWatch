@@ -101,7 +101,7 @@ export default function Dashboard() {
     if (!selected && queue.length) setSelectedId(queue[0].alert_id);
   }, [queue, selected]);
 
-  if (loading) return <Loading label="Chargement des alertes et des caméras…" />;
+  if (loading) return <Loading variant="cards" label="Chargement des alertes et des caméras…" />;
 
   return (
     <>

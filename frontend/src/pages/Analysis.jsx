@@ -40,7 +40,7 @@ export default function Analysis() {
   }, [alerts]);
   const stats = useMemo(() => computeStats(alerts, decisions ?? []), [alerts, decisions]);
 
-  if (loading || (!decisions && !error)) return <Loading label="Calcul des statistiques…" />;
+  if (loading || (!decisions && !error)) return <Loading variant="cards" label="Calcul des statistiques…" />;
 
   return (
     <>
