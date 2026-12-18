@@ -474,7 +474,9 @@ def run(
       not scored, and a gap or a moved view resets the history of the camera;
     - with `max_lag_s` (and `speed` > 0), a frame more than `max_lag_s` late is skipped when
       a newer frame of the same camera is already due (status `late`): the worker keeps up
-      with the newest frames instead of falling further behind;
+      with the newest frames instead of falling further behind. Never two frames of the same
+      camera in a row, so the load is shared and no camera goes unwatched (without this, the
+      cameras that come last in each round were skipped again and again);
     - a camera is in degraded mode from such an event until it has scored enough clean
       frames to fill its history again. Each change is printed (DEGRADED / RECOVERED),
       kept in the report, and written to `status_file` (JSON, one entry per camera) for
@@ -517,6 +519,7 @@ def run(
         warmup=max(detector.n_frames, getattr(detector, "n", 1)), status_file=status_file
     )
     latencies, decision_delays, late_frames = [], [], 0
+    just_skipped: set[str] = set()  # cameras whose last frame was skipped for lateness
     start = time.monotonic()
     for frame in schedule.itertuples(index=False):
         entry = report.setdefault(
@@ -541,9 +544,17 @@ def run(
                 late_frames += 1
             next_due = start + frame.next_replay_s / speed if frame.next_replay_s >= 0 else None
             now = time.monotonic()
-            if max_lag_s is not None and now - due > max_lag_s and next_due and next_due <= now:
+            if (
+                max_lag_s is not None
+                and now - due > max_lag_s
+                and next_due
+                and next_due <= now
+                and frame.camera_id not in just_skipped
+            ):
+                just_skipped.add(frame.camera_id)
                 health.update(frame, "late", entry)
                 continue
+            just_skipped.discard(frame.camera_id)
         try:
             image = loader(frame.path)
         except Exception as error:  # noqa: BLE001 - absent or corrupt file: never stop

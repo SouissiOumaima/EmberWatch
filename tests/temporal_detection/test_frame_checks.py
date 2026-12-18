@@ -194,21 +194,32 @@ def test_status_file_lists_the_cameras_still_degraded(tmp_path):
 
 
 def test_a_late_worker_skips_older_frames_and_keeps_its_delay_bounded():
-    # 4 cameras, a frame every minute replayed at 1200x (one every 0.05 s per camera, so
-    # 80 per second needed), each taking 0.03 s: about 2.4 times the capacity
+    # 4 cameras, a frame every minute replayed at 800x (53 frames per second needed), each
+    # taking 0.03 s (33 per second): the worker must skip about a third of the frames
     frames = pd.concat(
-        [_sequence(range(20), f"cam-{i}").assign(sequence_id=f"s{i}") for i in range(4)],
+        [_sequence(range(30), f"cam-{i}").assign(sequence_id=f"s{i}") for i in range(4)],
         ignore_index=True,
     )
     image = _landscape()
-    report = run(_Detector(seconds=0.03), frames, _Keep(), cameras={}, speed=1200,
-                 loader=lambda p: image, frames_root=[Path("r")], max_lag_s=0.2)  # fmt: skip
+    order = []
+
+    class Traced(_Detector):
+        def update(self, camera_id, frame, timestamp):
+            order.append((camera_id, timestamp))
+            return super().update(camera_id, frame, timestamp)
+
+    report = run(Traced(seconds=0.03), frames, _Keep(), cameras={}, speed=800,
+                 loader=lambda p: image, frames_root=[Path("r")], max_lag_s=0.1)  # fmt: skip
     late = report["statuses"].get("late", 0)
     assert late > 10
-    assert report["frames"] + late == 80
-    assert report["decision_delay_ms"]["max"] < 600  # lag limit + one round of 4 cameras
-    for entry in report["sequences"].values():  # the last frame of a camera is never skipped
-        assert entry["statuses"].get("ok", 0) >= 1
+    assert report["frames"] + late == 120
+    assert report["decision_delay_ms"]["max"] < 600  # lag limit + about one round
+    # never two frames of the same camera skipped in a row: at most 2 minutes unwatched
+    for i in range(4):
+        scored = sorted(t for c, t in order if c == f"cam-{i}")
+        steps = [(b - a).total_seconds() for a, b in zip(scored, scored[1:], strict=False)]
+        assert max(steps) <= 120, (i, steps)
+        assert len(scored) >= 15
 
 
 def test_robustness_test_end_to_end(tmp_path, monkeypatch):
