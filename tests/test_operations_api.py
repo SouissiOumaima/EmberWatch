@@ -89,6 +89,17 @@ def test_profile_fields_and_square_photo(client, tmp_path):
     assert len(list((tmp_path / "photos").iterdir())) == 1
 
 
+def test_profile_email_can_be_cleared_but_not_invalid_or_taken(client):
+    headers = operator(client)
+    put = lambda email: client.put("/auth/me/profile", json={"email": email}, headers=headers)  # noqa: E731
+    assert put("amel@example.org").json()["email"] == "amel@example.org"
+    assert put("").json()["email"] is None
+    assert put("pas-un-email").status_code == 422
+    admin = login(client)
+    client.put("/auth/me/profile", json={"email": "chef@example.org"}, headers=admin)
+    assert put("CHEF@example.org").status_code == 409
+
+
 def test_photo_must_be_a_small_jpeg_or_png(client):
     headers = operator(client)
     gif = "data:image/gif;base64," + base64.b64encode(b"GIF89a").decode()

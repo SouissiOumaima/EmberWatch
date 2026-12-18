@@ -377,6 +377,23 @@ class AccountStore:
 
     # ---------- profile, password, reset tokens ----------
 
+    @staticmethod
+    def _checked_email(session, username: str, value: str) -> str | None:
+        """E-mail of a profile: empty clears it; otherwise valid and not used by another account."""
+        email = value.strip().lower()
+        if not email:
+            return None
+        if not EMAIL_PATTERN.match(email):
+            raise AccountError(422, "adresse e-mail invalide")
+        taken = session.scalar(
+            select(AccountRow.id).where(
+                (AccountRow.email == email) & (AccountRow.username != username)
+            )
+        )
+        if taken is not None:
+            raise AccountError(409, "un compte existe déjà avec cette adresse e-mail")
+        return email
+
     def update_profile(self, username: str, **fields) -> Account:
         with self._session() as session:
             row = self._row(session, username)
@@ -388,17 +405,7 @@ class AccountStore:
                     raise AccountError(422, "le nom est obligatoire")
                 row.name = name[:120]
             if "email" in fields and fields["email"] is not None:
-                email = fields["email"].strip().lower()
-                if not EMAIL_PATTERN.match(email):
-                    raise AccountError(422, "adresse e-mail invalide")
-                taken = session.scalar(
-                    select(AccountRow.id).where(
-                        (AccountRow.email == email) & (AccountRow.username != username)
-                    )
-                )
-                if taken is not None:
-                    raise AccountError(409, "un compte existe déjà avec cette adresse e-mail")
-                row.email = email
+                row.email = self._checked_email(session, username, fields["email"])
             for key, limit in (("phone", 40), ("organization", 120)):
                 if key in fields and fields[key] is not None:
                     setattr(row, key, fields[key].strip()[:limit] or None)
