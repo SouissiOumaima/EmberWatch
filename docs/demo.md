@@ -1,5 +1,8 @@
 # Démo de soutenance : de l'image FIgLib à l'alerte dans le tableau de bord
 
+La plateforme s'appelle **Saher** (« Saher — veille sur nos forêts, jour et nuit ») : c'est la
+plateforme du projet EmberWatch.
+
 La démo rejoue des séquences FIgLib **test** image par image. Chaque image passe dans YOLO + SAHI,
 puis dans la règle de persistance figée sur val (2 sur les 5 dernières images, score ≥ 0,1534).
 Au déclenchement, l'alerte (contrat I3) est enregistrée par le backend en mode mémoire et poussée
@@ -110,7 +113,7 @@ démonstration ; ils ne sont **pas** affichés à l'écran de connexion :
 | Rôle | Identifiant | Mot de passe | Accès |
 |---|---|---|---|
 | Opérateur | `operateur` | `emberwatch-operateur` | Tableau de bord, alertes, caméras, Tunisie ; confirmer ou rejeter |
-| Admin | `admin` | `emberwatch-admin` | En plus : analyse, utilisateurs, ajout et modification de caméras |
+| Admin | `admin` | `emberwatch-admin` | En plus : analyse, labo du seuil, couverture, santé, journal d'audit, utilisateurs, caméras |
 
 `EMBERWATCH_DEMO_ACCOUNTS=0` empêche leur création. Le mode sans serveur du tableau de bord
 (`VITE_USE_MOCKS=true`) connaît les mêmes comptes.
@@ -122,8 +125,31 @@ rôle demandé ou un autre, refuser, désactiver, réactiver, changer le rôle).
 est déconnecté aussitôt. Pour la soutenance : créer un compte, montrer le refus de connexion, le
 valider avec `admin`, se connecter.
 
-**Mot de passe oublié** (`/mot-de-passe-oublie`) : aucun serveur d'e-mail n'est configuré ; la
-page le dit (réponse 503 de l'API) et renvoie vers un administrateur.
+**Mot de passe oublié** (`/mot-de-passe-oublie`) : sans SMTP configuré, la page le dit (503) et
+renvoie vers un administrateur, qui peut créer un lien depuis la fiche de l'utilisateur. Avec un
+SMTP, l'API envoie un e-mail HTML aux couleurs de Saher : lien `/reinitialiser?jeton=…` à usage
+unique, valable 30 minutes ; seule l'empreinte SHA-256 du jeton est gardée en base. La réponse
+est la même que l'adresse existe ou non.
+
+Configuration (variables d'environnement de l'API, à mettre dans un `.env` **jamais commité**) :
+
+| Variable | Exemple | Rôle |
+|---|---|---|
+| `SMTP_HOST` | `smtp.gmail.com` | Active l'envoi (absent : 503 honnête) |
+| `SMTP_PORT` | `587` | Port du serveur |
+| `SMTP_SECURITY` | `starttls` | `starttls`, `ssl` (port 465) ou `none` (Mailpit) |
+| `SMTP_USER` / `SMTP_PASSWORD` | adresse Gmail / mot de passe d'application | Identifiants (Gmail : compte avec validation en deux étapes, puis « Mots de passe des applications ») |
+| `SMTP_FROM` | `Saher <adresse@gmail.com>` | Expéditeur |
+| `PUBLIC_URL` | `http://192.168.1.20:5173` | Adresse de la plateforme mise dans les liens |
+
+En développement, Mailpit montre les e-mails sans rien envoyer :
+`docker run -d -p 1025:1025 -p 8025:8025 axllent/mailpit`, puis `SMTP_HOST=127.0.0.1`,
+`SMTP_PORT=1025`, `SMTP_SECURITY=none`, et les e-mails sont lisibles sur http://localhost:8025.
+
+**Mon profil** (clic sur l'avatar, en haut à droite) : photo recadrée en carré dans le navigateur
+(JPEG ou PNG, 512 Ko au plus, gardée en 256 × 256 dans `PROFILE_PHOTOS_DIR`, par défaut
+`data/profile_photos/`, hors Git), nom, e-mail, téléphone, organisation, mot de passe (l'ancien
+est demandé).
 
 Les jetons de session sont gardés en mémoire par l'API et perdus à son redémarrage (il suffit de
 se reconnecter). Les routes I3 (`/alerts`, `/ws/alerts`) restent ouvertes, comme avant, pour le
@@ -138,13 +164,61 @@ worker.
 | Détail d'une alerte · rapport imprimable | `/plateforme/alertes/<id>` · `/plateforme/alertes/<id>/rapport` |
 | Caméras | `/plateforme/cameras` |
 | Tunisie | `/plateforme/tunisie` |
-| Analyse (admin) · Utilisateurs (admin) | `/plateforme/analyse` · `/plateforme/utilisateurs` |
+| Missions terrain · Rejeu · Rapport de garde | `/plateforme/missions` · `/plateforme/rejeu` · `/plateforme/rapport-de-garde` |
+| Mon profil | `/plateforme/profil` |
+| Analyse · Labo du seuil · Couverture (admin) | `/plateforme/analyse` · `/plateforme/labo-seuil` · `/plateforme/couverture` |
+| Santé du système · Journal d'audit · Utilisateurs (admin) | `/plateforme/sante` · `/plateforme/journal` · `/plateforme/utilisateurs` |
+| Page terrain (sans compte, par jeton) · Nouveau mot de passe | `/terrain/<jeton>` · `/reinitialiser?jeton=…` |
+
+**Visite guidée** : au premier login de chaque compte, des bulles montrent les zones de l'écran
+(visite différente pour un opérateur et un admin). « Ne plus afficher » est coché par défaut ; on
+la relance depuis **Aide et raccourcis** ou `Ctrl K` → « Relancer la visite guidée ».
+
+**Mission terrain** : sur une alerte **confirmée**, « Envoyer une équipe » crée un lien expirant
+(12 h) et son QR code. Le téléphone ouvre une page sans compte : carte, position (triangulée si
+possible), images de preuve, bouton **Itinéraire** (Google Maps) et boutons **En route**,
+**Sur place**, **Maîtrisé**. Chaque statut arrive en direct dans la salle (notification, page
+Missions) et dans le journal d'audit. La page s'installe comme une application (PWA, icône
+Saher). Pour un vrai téléphone, ouvrir la plateforme par l'adresse réseau du PC
+(`npm run dev -- --host`, puis `http://<IP du PC>:5173`), lancer l'API avec `--host 0.0.0.0`,
+ajouter cette adresse à `CORS_ORIGINS` et mettre `VITE_API_URL` / `VITE_EVIDENCE_BASE_URL` sur
+l'IP du PC ; sinon le lien `localhost` ne s'ouvre pas sur le téléphone (la plateforme l'indique).
+
+**Triangulation** : quand deux caméras différentes ont une alerte à moins de 10 minutes
+(`TRIANGULATION_WINDOW_MIN`), le détail de l'alerte croise leurs lignes de visée (cap I5 +
+position de la boîte dans l'image + champ horizontal) et donne la position avec une ellipse à
+95 % ; sinon la position reste approximative à ± 10 km. Portée maximale :
+`TRIANGULATION_MAX_RANGE_KM` (40 km par défaut).
 
 Raccourcis clavier (aide : touche `?`) : `Ctrl K` palette de commandes (aller à une page, ouvrir
 une alerte en attente, changer le thème), `[` replier ou déplier le menu, `C` confirmer, `R`
 rejeter, flèches haut et bas pour la file d'alertes, flèches gauche et droite pour les images de
 preuve, Entrée pour ouvrir le détail. Les animations s'arrêtent si le système demande de réduire
 les animations.
+
+### Rejeu avec des alertes en attente et une triangulation réelle
+
+Le jeu de test FIgLib contient des feux vus par plusieurs caméras. Pour montrer à la fois des
+alertes confirmées et des alertes en attente, et une vraie triangulation (feu du 27/07/2018 vu
+par `wc-n`, `mg-w` et `bl-e`) :
+
+```powershell
+python scripts/frame_detection/demo_replay.py --pause 2 --sequence 20180718_FIRE_syp-w-mobo-c 20261015_HendersonFire_buff-s-mobo-c 20180728_FIRE_rm-w-mobo-c 20180727_FIRE_wc-n-mobo-c 20180727_FIRE_mg-w-mobo-c 20180727_FIRE_bl-e-mobo-c 20171010_FIRE_rm-e-mobo-c 20171010_FIRE_hp-n-mobo-c
+```
+
+L'API de démo garde les alertes en mémoire : à chaque redémarrage, les décisions sont perdues.
+Confirmer à nouveau `syp-w`, `buff-s` et `rm-w` avec `operateur` pour retrouver les trois
+confirmées de la démo ; les cinq autres restent en attente. La séquence `buff-s-mobo-c` est bien
+datée de 2026 dans FIgLib (dossier `20261015_HendersonFire_buff-s-mobo-c`) : le détail de
+l'alerte affiche la date de l'image d'origine, lue dans le nom du fichier.
+
+### Couche de prévision (Oumaima)
+
+La prévision calibrée d'Oumaima (`i6_calibrated.zip` : `fire_25410483_2021-08-15_forecast.json`
+et `fire_25410483_2021-08-15_prob.tif`, feu WildfireSpreadTS du nord de la Californie) se
+décompresse dans `data/forecasts/` (hors Git, `FORECASTS_DIR`). L'API la lit au démarrage ; la
+carte l'affiche dans la couche « Prévision de propagation » (zoomer sur le nord de la Californie,
+vers 41° N, 123° O).
 
 ## Options utiles
 
