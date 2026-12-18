@@ -7,6 +7,8 @@ import {
   getForecasts,
   subscribeAlerts,
 } from '../api/client.js';
+import { useNavigate } from 'react-router-dom';
+import { useToast } from '../components/Toasts.jsx';
 import { usePrefs, useSession } from './session.jsx';
 
 const LiveContext = createContext(null);
@@ -67,6 +69,16 @@ export function LiveProvider({ children }) {
   const known = useRef(new Set());
   const soundRef = useRef(sound);
   soundRef.current = sound;
+  const toast = useToast();
+  const navigate = useNavigate();
+  const announce = useRef(null);
+  announce.current = (alert) =>
+    toast({
+      tone: 'alert',
+      title: 'Nouvelle alerte fumée',
+      description: `Caméra ${alert.camera_id} · confiance ${Math.round(alert.confidence * 100)} %`,
+      action: { label: 'Voir le détail', onClick: () => navigate(`/plateforme/alertes/${alert.alert_id}`) },
+    });
 
   const reloadAlerts = useCallback(
     () =>
@@ -109,6 +121,7 @@ export function LiveProvider({ children }) {
           setNewIds((ids) => ({ ...ids, [alert.alert_id]: Date.now() }));
           if (soundRef.current) chime();
           notify(alert);
+          announce.current(alert);
         }
       },
       (state) => {

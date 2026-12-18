@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Bell, Camera, CheckCircle2, CloudSun, ExternalLink, XCircle } from 'lucide-react';
 import LiveMap from '../components/LiveMap.jsx';
+import { useToast } from '../components/Toasts.jsx';
 import { EmptyState, Loading, Notice, PageHeader, StatCard, StatusBadge } from '../components/ui.jsx';
 import { useLive } from '../state/live.jsx';
 import { describeLocation } from '../utils/alertDisplay.js';
@@ -54,6 +55,7 @@ export default function Dashboard() {
   const { alerts, cameras, forecasts, grids, loading, newIds, decide } = useLive();
   const [selectedId, setSelectedId] = useState(null);
   const [message, setMessage] = useState(null);
+  const toast = useToast();
   const navigate = useNavigate();
   const queue = useMemo(() => sortByUrgency(alerts), [alerts]);
   const counts = useMemo(
@@ -81,6 +83,7 @@ export default function Dashboard() {
         try {
           await decide(selected.alert_id, 'CONFIRM');
           setMessage(`Alerte de ${selected.camera_id} confirmée.`);
+          toast({ tone: 'success', title: 'Alerte confirmée', description: `Caméra ${selected.camera_id}.` });
         } catch (err) {
           setMessage(err.message);
         }
@@ -91,7 +94,7 @@ export default function Dashboard() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [queue, selectedId, selected, decide, navigate]);
+  }, [queue, selectedId, selected, decide, navigate, toast]);
 
   // keep a valid selection: the most urgent alert by default
   useEffect(() => {

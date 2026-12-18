@@ -3,6 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Check, CheckCircle2, Clock, Printer, X, XCircle } from 'lucide-react';
 import { getAlertHistory, getEvidenceBox } from '../api/client.js';
 import EvidenceViewer from '../components/Evidence.jsx';
+import { useToast } from '../components/Toasts.jsx';
 import LiveMap from '../components/LiveMap.jsx';
 import { EmptyState, Loading, Notice, StatusBadge } from '../components/ui.jsx';
 import { DISMISS_REASONS, dismissalPayload, reasonLabel } from '../constants/dismissReasons.js';
@@ -68,6 +69,7 @@ export default function AlertDetail() {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const toast = useToast();
   const pending = alert?.status === 'PENDING_CONFIRMATION';
   const frames = alert?.evidence_frames ?? [];
 
@@ -81,13 +83,21 @@ export default function AlertDetail() {
         const details = decision === 'DISMISS' ? dismissalPayload(reason, note) : note.trim() ? { reason: note.trim() } : {};
         await decide(alertId, decision, details);
         setDismissing(false);
+        toast({
+          tone: 'success',
+          title: decision === 'CONFIRM' ? 'Alerte confirmée' : 'Alerte rejetée',
+          description:
+            decision === 'CONFIRM'
+              ? `Caméra ${alert?.camera_id} : la décision est enregistrée.`
+              : `Motif : ${reasonLabel(details.reason_code)}.`,
+        });
       } catch (e) {
         setError(e.message);
       } finally {
         setBusy(false);
       }
     },
-    [alertId, decide, note, reason],
+    [alertId, decide, note, reason, toast, alert?.camera_id],
   );
 
   useEffect(() => {

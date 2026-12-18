@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { Pencil, Plus, SearchX } from 'lucide-react';
 import { saveCamera } from '../api/client.js';
 import LiveMap from '../components/LiveMap.jsx';
+import { useToast } from '../components/Toasts.jsx';
 import { EmptyState, Loading, Modal, Notice, PageHeader } from '../components/ui.jsx';
 import { useLive } from '../state/live.jsx';
 import { useSession } from '../state/session.jsx';
@@ -99,6 +100,7 @@ export default function Cameras() {
   const [query, setQuery] = useState('');
   const [shown, setShown] = useState(PAGE);
   const [editing, setEditing] = useState(null); // { camera, isNew }
+  const toast = useToast();
   const lastAlert = useMemo(() => {
     const last = {};
     alerts.forEach((a) => {
@@ -218,6 +220,11 @@ export default function Cameras() {
           isNew={editing.isNew}
           onClose={() => setEditing(null)}
           onSaved={() => {
+            toast({
+              tone: 'success',
+              title: editing.isNew ? 'Caméra ajoutée' : 'Caméra modifiée',
+              description: 'Enregistrée en mémoire jusqu’au redémarrage de l’API.',
+            });
             setEditing(null);
             reloadCameras();
           }}

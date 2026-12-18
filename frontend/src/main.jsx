@@ -6,6 +6,7 @@ import '@fontsource-variable/inter';
 import 'leaflet/dist/leaflet.css';
 import './styles.css';
 import App from './App.jsx';
+import { ToastProvider } from './components/Toasts.jsx';
 import { PrefsProvider, SessionProvider } from './state/session.jsx';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
@@ -14,7 +15,9 @@ ReactDOM.createRoot(document.getElementById('root')).render(
       <BrowserRouter>
         <PrefsProvider>
           <SessionProvider>
-            <App />
+            <ToastProvider>
+              <App />
+            </ToastProvider>
           </SessionProvider>
         </PrefsProvider>
       </BrowserRouter>

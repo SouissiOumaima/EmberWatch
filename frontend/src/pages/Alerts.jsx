@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Download, SearchX } from 'lucide-react';
+import { useToast } from '../components/Toasts.jsx';
 import { EmptyState, Loading, PageHeader, StatusBadge } from '../components/ui.jsx';
 import { useLive } from '../state/live.jsx';
 import { describeLocation } from '../utils/alertDisplay.js';
@@ -22,6 +23,7 @@ function download(text, name) {
 export default function Alerts() {
   const { alerts, loading } = useLive();
   const [f, setF] = useState(EMPTY);
+  const toast = useToast();
   const cameras = useMemo(() => [...new Set(alerts.map((a) => a.camera_id))].sort(), [alerts]);
   const rows = useMemo(
     () =>
@@ -42,7 +44,10 @@ export default function Alerts() {
           type="button"
           className="btn"
           disabled={!rows.length}
-          onClick={() => download(alertsToCsv(rows), 'emberwatch_alertes.csv')}
+          onClick={() => {
+            download(alertsToCsv(rows), 'emberwatch_alertes.csv');
+            toast({ tone: 'success', title: 'Export CSV prêt', description: `${rows.length} alerte(s) dans emberwatch_alertes.csv.` });
+          }}
         >
           <Download size={16} aria-hidden="true" /> Exporter en CSV
         </button>
