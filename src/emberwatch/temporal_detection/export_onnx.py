@@ -70,6 +70,7 @@ def load_m3(path: str | Path):
         temporal=s["temporal"],
         spatial=s["spatial"],
         layers=s["layers"],
+        differences=s.get("differences", False),
     )
     model.load_state_dict(saved["state_dict"])
     return model.eval(), s
