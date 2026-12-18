@@ -78,7 +78,11 @@ def test_contact_sheet_and_cli(tmp_path, monkeypatch):
             image[300:420, 900:1100] = 220  # the smoke: a bright patch after ignition
         (folder / f"{1_600_000_000 + i * 60}_{offset:+06d}.jpg").write_bytes(encode_frame(image))
     scores = [0.1] * 3 + [0.3] * 42
-    _predictions("baseline-resnet34@0.1", {MISSED: scores}).to_csv(tmp_path / "p.csv", index=False)
+    # another camera of the same fire, same timestamps, other scores (not on disk)
+    other = "20200102_FIRE_bb-n-mobo-c"
+    _predictions("baseline-resnet34@0.1", {MISSED: scores, other: [0.05] * 45}).to_csv(
+        tmp_path / "p.csv", index=False
+    )
 
     def fake_scorer(encoder, onnx):
         def score(image, timestamp):
@@ -110,6 +114,7 @@ def test_contact_sheet_and_cli(tmp_path, monkeypatch):
     diff = sheet[520:, 2 * 928 :].mean(axis=2)
     assert diff[150:210, 450:550].mean() > 200 and diff[400:, :300].mean() < 60
     table = pd.read_csv(out / "missed_fires.csv")
-    assert table.loc[0, "sequence_id"] == MISSED
-    assert table.loc[0, "baseline-resnet34@0.1:max_after"] == 0.3
-    assert table.loc[0, "top_tile_+20min"] == 1.0
+    assert set(table["sequence_id"]) == {MISSED, "20200102_FIRE_bb-n-mobo-c"}
+    row = table.set_index("sequence_id").loc[MISSED]
+    assert row["baseline-resnet34@0.1:max_after"] == 0.3
+    assert row["top_tile_+20min"] == 1.0

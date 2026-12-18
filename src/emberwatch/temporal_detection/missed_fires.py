@@ -135,7 +135,13 @@ def contact_sheet(sequence_id, frames, models, score_tiles, load, out: Path) -> 
     """Write the sheet of one sequence; return the top-tile score of each panel."""
     import cv2
 
-    scores = {name: table.set_index("timestamp")["score"] for name, table, _ in models}
+    # scores of this sequence only: another camera of the same fire has the same timestamps
+    scores = {
+        name: table[table["sequence_id"] == sequence_id]
+        .drop_duplicates("timestamp")
+        .set_index("timestamp")["score"]
+        for name, table, _ in models
+    }
     panels, top_tiles, images = [], {}, {}
     for offset in PANEL_OFFSETS_MIN:
         frame = nearest(frames, offset)
