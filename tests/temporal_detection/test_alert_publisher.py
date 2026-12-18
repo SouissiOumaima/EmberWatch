@@ -291,3 +291,93 @@ def test_alerts_carry_the_last_frames_as_evidence():
     run(OneFrameDetector(), frames, Keep(), cameras={}, speed=0, loader=lambda p: None,
         frames_root=[Path("r")])  # fmt: skip
     assert sent[0].evidence_frames == ["s1/2.jpg", "s1/3.jpg", "s1/4.jpg", "s1/5.jpg"]
+
+
+def _two_camera_frames():
+    import pandas as pd
+
+    return pd.DataFrame(
+        {
+            "sequence_id": ["s1", "s1", "s2", "s2"],
+            "camera_id": ["cam-a", "cam-a", "cam-b", "cam-b"],
+            "timestamp": pd.to_datetime([0, 60, 0, 60], unit="s", utc=True),
+            "path": ["r/s1/0.jpg", "r/s1/1.jpg", "r/s2/0.jpg", "r/s2/1.jpg"],
+            "offset_s": [-60, 0, -60, 0],
+        }
+    )
+
+
+def test_decision_delay_counts_the_wait_of_a_late_frame():
+    class Slow(_FakeDetector):
+        def update(self, camera_id, frame, timestamp):
+            time.sleep(0.2)
+            return super().update(camera_id, frame, timestamp)
+
+    class Keep:
+        def publish(self, alert):
+            return "created"
+
+    # 60 s of recording at speed 600: frames of t=0 due at once, frames of t=60 at 0.1 s
+    # (4 frames in 0.1 s: 2400 frames per minute);
+    # each takes 0.2 s, so the last one waits for the three before it
+    report = run(Slow(), _two_camera_frames(), Keep(), cameras={}, speed=600,
+                 loader=lambda p: None, frames_root=[Path("r")])  # fmt: skip
+    assert report["cameras"] == 2
+    assert report["decision_delay_ms"]["max"] >= 600
+    assert report["decision_delay_ms"]["max"] > report["latency_ms"]["max"]
+    assert report["decisions_over_10s"] == 0
+    assert report["frames_per_minute_needed"] == pytest.approx(2400.0)
+    alert = report["sequences"]["s1"]["alerts"][0]
+    assert alert["processed_at_ms"] > 0 and alert["publish_ms"] >= 0
+    assert report["dashboard"] is None
+
+
+def test_dashboard_watch_measures_the_delay_to_the_websocket_feed():
+    from websockets.sync.server import serve
+
+    from backend.app.workers.inference_worker import DashboardWatch, _verdict
+
+    clients = []
+
+    def handler(ws):
+        clients.append(ws)
+        ws.send(json.dumps({"alert_id": "old-pending-alert"}))  # sent on connect, ignored
+        for _ in ws:
+            pass
+
+    class Broadcast:
+        """Like the API: every created alert is pushed to the dashboard clients."""
+
+        def publish(self, alert):
+            for ws in clients:
+                ws.send(alert.model_dump_json())
+            return "created"
+
+    with serve(handler, "127.0.0.1", 0) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        port = server.socket.getsockname()[1]
+        watch = DashboardWatch(f"http://127.0.0.1:{port}")
+        assert watch.url == f"ws://127.0.0.1:{port}/ws/alerts"
+        watch.start()
+        try:
+            report = run(_FakeDetector(), _two_camera_frames(), Broadcast(), cameras={},
+                         speed=0, loader=lambda p: None, frames_root=[Path("r")],
+                         watch=watch)  # fmt: skip
+        finally:
+            watch.stop()
+            server.shutdown()
+    dashboard = report["dashboard"]
+    assert (dashboard["alerts"], dashboard["received"], dashboard["over_10s"]) == (2, 2, 0)
+    assert 0 <= dashboard["delay_ms"]["max"] < 10_000
+    assert all(a["dashboard_ms"] is not None for e in report["sequences"].values()
+               for a in e["alerts"])  # fmt: skip
+    text = _verdict(report)
+    assert "Decision <= 10 s after the frame: OK" in text
+    assert "Alert on the dashboard <= 10 s after its frame: OK (2/2 received" in text
+
+
+def test_dashboard_watch_reports_an_unreachable_feed():
+    from backend.app.workers.inference_worker import DashboardWatch
+
+    with pytest.raises(RuntimeError, match="cannot listen"):
+        DashboardWatch("http://127.0.0.1:9").start(timeout_s=5)

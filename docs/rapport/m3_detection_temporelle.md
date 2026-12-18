@@ -216,9 +216,61 @@ détecté à +4 min au lieu de +3 min, le reste était identique.
 | `hp-w` | fausse alarme à −15 min, puis détecté à +10 min | fausse alarme à −14 min, puis détecté à +10 min | fausse alarme à −14 min, puis détecté à +10 min |
 | Latence par image (moyenne / p95) | 0,96 s / 1,00 s | 1,01 s / 1,05 s | **0,58 s / 0,62 s** |
 
-La version ONNX donne exactement les mêmes alertes, 1,7 fois plus vite. À une image par minute et par caméra, un
-seul processus CPU suit environ 60 caméras en temps réel avec PyTorch, et une centaine avec ONNX. La charge de la
-machine varie d'une exécution à l'autre : les latences sont des ordres de grandeur.
+La version ONNX donne exactement les mêmes alertes, 1,7 fois plus vite. À une image par minute et par caméra, la
+seule latence des modèles permettrait à un processus CPU de suivre environ 60 caméras avec PyTorch et une centaine
+avec ONNX. Le test à 10 caméras ci-dessous montre que la limite réelle est plus basse : avec l'API et le tableau de
+bord sur la même machine, et des images qui arrivent en même temps. La charge de la machine varie d'une exécution à
+l'autre : les latences sont des ordres de grandeur.
+
+**Test à 10 caméras (cahier des charges, section 10).** Le cahier demande au moins 10 caméras rejouées en parallèle
+à une image par minute, une décision au plus 10 s après l'arrivée d'une image (sur le GPU de référence), et
+l'alerte visible dans le tableau de bord au plus 10 s plus tard. Le test est fait sans GPU. Montage : PC de Hadil
+(CPU), API en stockage mémoire, tableau de bord et worker sur
+la même machine ; modèle de référence, règle 1.7 au meilleur F1, ONNX FP32 ; 10 séquences du test (une par
+caméra), 810 images. Le worker mesure deux délais :
+
+- **délai de décision** : de l'heure où l'image est due jusqu'à la fin de son traitement (chargement, tuiles,
+  modèles, règle). L'attente d'une image derrière celles des autres caméras y est comprise ;
+- **délai jusqu'au tableau de bord** (option `--watch-dashboard`) : de la fin du traitement de l'image qui
+  déclenche l'alerte jusqu'à la réception de l'alerte sur `/ws/alerts`, par un client WebSocket comme le tableau
+  de bord. L'affichage de la carte dans le navigateur s'y ajoute (quelques millisecondes, mesuré pour la démo M2 par
+  `frontend/e2e/latency.spec.js`).
+
+Le test a été fait à deux vitesses de rejeu, plus exigeantes que le cahier : la vitesse 2 donne 2 fois la charge
+de 10 vraies caméras, la vitesse 5 la donne 5 fois.
+
+| 17–18 décembre 2026 | Vitesse 2 (2 × la charge) | Vitesse 5 (5 × la charge) |
+|---|---|---|
+| Images à traiter par minute | 20,2 | 50,6 |
+| Latence des modèles par image (moyenne / p95) | 0,61 s / 0,86 s | 1,59 s / 1,89 s |
+| Délai de décision (moyenne / p95 / maximum) | 3,7 s / 7,0 s / 8,5 s | 219 s / 455 s / 494 s |
+| Décisions après plus de 10 s | **0 sur 810** | 715 sur 810 |
+| Alertes reçues par le tableau de bord | 10 sur 10 | 10 sur 10 |
+| Délai jusqu'au tableau de bord (moyenne / maximum) | **0,02 s / 0,10 s** | 2,1 s / 2,4 s |
+| Critères du cahier (10 s et 10 s) | **atteints tous les deux** | décision non atteinte |
+
+Les alertes sont les mêmes aux deux vitesses, car le retard du worker ne change pas les scores : 9 caméras
+détectées sur 10, de +2 à +25 min après l'ignition, et la fausse alarme de `hp-w` à −14 min.
+
+Lecture :
+
+- **À 2 fois la charge, les deux critères sont atteints.** Le délai de décision ne vient pas des modèles (0,6 s par
+  image) mais de l'arrivée simultanée des images : les séquences rejouées commencent ensemble, leurs images tombent
+  au même moment, et la dernière des 10 attend que les 9 autres soient traitées (environ 0,85 s chacune avec le
+  chargement), d'où 8,5 s au maximum. Ces rafales ont la même taille à la vitesse réelle : la marge sous les 10 s
+  est donc faible, et une douzaine de caméras synchronisées la dépasserait. De vraies caméras ne sont pas
+  synchronisées, ce qui étale la charge, mais le worker ne devrait pas compter dessus. Pistes : traiter ensemble,
+  en un seul appel ONNX, les images qui arrivent au même moment ; le graphe INT8 (0,38 s par image au lot 1.9) ; un
+  worker par groupe de caméras.
+- **À 5 fois la charge, un seul processus ne suit plus.** Il traite 810 images en 1 454 s, soit 33 par minute avec
+  l'API, le tableau de bord et le navigateur sur le même processeur, moins que les 50,6 demandées. Les images
+  s'accumulent et le délai monte jusqu'à 8 min. Le worker n'a pas encore de mode dégradé pour ce cas (ne garder que
+  la dernière image de chaque caméra et le signaler) : c'est l'objet du test de robustesse du lot 1.8. Les
+  latences des modèles y sont aussi plus fortes (1,59 s contre 0,61 s pour les mêmes graphes), car le processeur
+  est saturé.
+- Les 2 s jusqu'au tableau de bord de la vitesse 5 venaient de l'adresse `http://localhost:8000` : sous Windows,
+  le client essaie d'abord IPv6, refusé après environ 2 s, puis IPv4. Avec `http://127.0.0.1:8000` (vitesse 2),
+  il reste 0,1 s au maximum.
 
 ## 8. Export ONNX et INT8 (lot 1.9)
 
