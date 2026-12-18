@@ -70,6 +70,8 @@ from emberwatch.temporal_detection.frame_sizes import FRAME_SIZES_CSV, load_fram
 REPO_ROOT = Path(__file__).resolve().parents[3]
 CAMERAS_JSON = REPO_ROOT / "src/emberwatch/geolocation/cameras.json"
 MAX_ALERT_TILES = 5
+# evidence frames of an alert (oldest first): at least this many, more if the model stacks more
+EVIDENCE_FRAMES = 4
 # (height, width) of 102 of the 123 cameras of cameras.json, used for a camera missing there
 DEFAULT_IMAGE_SIZE = (2048, 3072)
 # Network errors worth a retry: refused or reset connection, timeout, broken response.
@@ -343,7 +345,7 @@ def run(
                 detector.corners,
                 detector.tile_size,
                 frame.sequence_id,
-                seen[-detector.n_frames :],
+                seen[-max(detector.n_frames, EVIDENCE_FRAMES) :],
                 detector.model_version,
                 detector.threshold,
                 frame_size=frame_sizes.get(frame.sequence_id),

@@ -259,3 +259,35 @@ def test_rule_config_from_alert_rules_json(tmp_path):
     assert load_rule_config(single, "ignored", "ignored") == config
     with pytest.raises(SystemExit, match="available"):
         load_rule_config(path, "m3_t5", "best_f1")
+
+
+def test_alerts_carry_the_last_frames_as_evidence():
+    import pandas as pd
+
+    sent = []
+
+    class Keep:
+        def publish(self, alert):
+            sent.append(alert)
+            return "created"
+
+    class OneFrameDetector(_FakeDetector):
+        n_frames = 1  # the baseline stacks a single frame
+
+        def update(self, camera_id, frame, timestamp):
+            result = super().update(camera_id, frame, timestamp)
+            result.alert = self.seen[camera_id] == 6
+            return result
+
+    frames = pd.DataFrame(
+        {
+            "sequence_id": ["s1"] * 6,
+            "camera_id": ["cam-a"] * 6,
+            "timestamp": pd.to_datetime([60 * i for i in range(6)], unit="s", utc=True),
+            "path": [f"r/s1/{i}.jpg" for i in range(6)],
+            "offset_s": [60 * (i - 3) for i in range(6)],
+        }
+    )
+    run(OneFrameDetector(), frames, Keep(), cameras={}, speed=0, loader=lambda p: None,
+        frames_root=[Path("r")])  # fmt: skip
+    assert sent[0].evidence_frames == ["s1/2.jpg", "s1/3.jpg", "s1/4.jpg", "s1/5.jpg"]
