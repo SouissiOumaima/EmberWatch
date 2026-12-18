@@ -54,6 +54,11 @@ minutes per minute, i.e. 5 times the load of 10 real cameras; `--watch-dashboard
         --alert-rule reports/temporal_detection/alert_rule/alert_rules.json \
         --onnx models/onnx --cameras 10 --speed 5 --api-url http://localhost:8000 \
         --watch-dashboard --report replay_10cam.json
+
+Robustness (work package 1.8): every frame is checked before detection (unreadable, dark,
+uniform, gap, moved view; see `emberwatch.temporal_detection.frame_checks`), and a frame more
+than `--max-lag` seconds late is skipped when a newer one of the same camera is due. The
+degraded mode of each camera is printed, kept in the report and written to `--status-file`.
 """
 
 from __future__ import annotations
@@ -76,6 +81,7 @@ from emberwatch.common.contracts import Alert, Box, CameraMeta
 from emberwatch.geolocation import locate, pixel_to_bearing, pixel_to_elevation, rescale_box
 from emberwatch.temporal_detection.data.figlib import load_frame
 from emberwatch.temporal_detection.data.sequences import frame_table
+from emberwatch.temporal_detection.frame_checks import MESSAGES, FrameCheckConfig, FrameGuard
 from emberwatch.temporal_detection.frame_sizes import FRAME_SIZES_CSV, load_frame_sizes
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -334,6 +340,102 @@ class DashboardWatch:
         self._thread.join(timeout=2)
 
 
+class CameraHealth:
+    """Degraded mode of each camera: entered on any frame that is not `ok`, left after
+    `warmup` clean scored frames after a reset (enough to fill the M3 stack and the alert
+    rule again), after `LATE_RECOVERY` frames on time after a skipped one (an overloaded
+    worker skips one frame in two: without this the mode would flicker at every frame),
+    or after one clean frame otherwise."""
+
+    LATE_RECOVERY = 5
+
+    def __init__(self, warmup: int, status_file: Path | None = None) -> None:
+        self.warmup = warmup
+        self.status_file = status_file
+        self.state: dict[str, dict] = {}  # camera -> {"reason", "since", "left", "start_s"}
+        self.counts: dict[str, int] = {}
+
+    def update(self, frame, status: str, entry: dict, scored: bool = False) -> None:
+        entry["statuses"][status] = entry["statuses"].get(status, 0) + 1
+        self.counts[status] = self.counts.get(status, 0) + 1
+        camera = frame.camera_id
+        current = self.state.get(camera)
+        if status != "ok":
+            left = {"gap": self.warmup, "moved": self.warmup, "late": self.LATE_RECOVERY}.get(
+                status, 1
+            )
+            if current is None or current["reason"] != status:
+                if current is not None:
+                    self._end(camera, frame, entry)
+                self.state[camera] = {
+                    "reason": status,
+                    "since": frame.timestamp.isoformat(),
+                    "start_s": int(frame.offset_s),
+                    "left": left,
+                    "frames": 0,
+                }
+                print(f"DEGRADED {camera}: {MESSAGES[status]} ({frame.offset_s / 60:+.0f} min)")
+                self._write()
+            self.state[camera]["left"] = left
+            self.state[camera]["frames"] += 1
+            if scored:
+                self.state[camera]["left"] -= 1
+            return
+        if current is None:
+            return
+        current["left"] -= 1
+        if current["left"] <= 0:
+            self._end(camera, frame, entry)
+            print(f"RECOVERED {camera} ({frame.offset_s / 60:+.0f} min)")
+            self._write()
+
+    def _end(self, camera: str, frame, entry: dict) -> None:
+        current = self.state.pop(camera)
+        entry["degraded"].append(
+            {
+                "reason": current["reason"],
+                "from_offset_s": current["start_s"],
+                "to_offset_s": int(frame.offset_s),
+                "frames": current["frames"],
+            }
+        )
+
+    def close(self, report: dict) -> None:
+        """End of the replay: periods still open are reported as open (and stay in the
+        status file, which describes the cameras as the replay leaves them)."""
+        self._write()
+        for entry in report.values():
+            current = self.state.pop(entry["camera_id"], None)
+            if current is not None:
+                entry["degraded"].append(
+                    {
+                        "reason": current["reason"],
+                        "from_offset_s": current["start_s"],
+                        "to_offset_s": None,
+                        "frames": current["frames"],
+                    }
+                )
+
+    def totals(self) -> dict[str, int]:
+        return dict(sorted(self.counts.items()))
+
+    def _write(self) -> None:
+        if self.status_file is None:
+            return
+        status = {
+            camera: {
+                "mode": "degraded",
+                "reason": s["reason"],
+                "message": MESSAGES[s["reason"]],
+                "since": s["since"],
+            }  # fmt: skip
+            for camera, s in self.state.items()
+        }
+        tmp = self.status_file.with_suffix(".tmp")
+        tmp.write_text(json.dumps(status, indent=2), encoding="utf-8")
+        tmp.replace(self.status_file)
+
+
 def _summary_ms(values: list[float]) -> dict:
     array = np.array(values) if values else np.zeros(1)
     return {
@@ -365,10 +467,27 @@ def run(
     frames_root: Path | list[Path] | None = None,
     frame_sizes: dict[str, tuple[int, int]] | None = None,
     watch: DashboardWatch | None = None,
+    guard: FrameGuard | None = None,
+    max_lag_s: float | None = None,
+    status_file: Path | None = None,
 ) -> dict:
     """Replay `frames` (from `frame_table`) through `detector`; return the report.
 
     `frame_sizes` maps a sequence id to the (width, height) of its original frames.
+
+    Robustness (work package 1.8), see `emberwatch.temporal_detection.frame_checks`:
+    - a frame that cannot be read never stops the replay (status `missing`);
+    - with `guard`, each frame is checked first: dark, uniform or wrongly sized frames are
+      not scored, and a gap or a moved view resets the history of the camera;
+    - with `max_lag_s` (and `speed` > 0), a frame more than `max_lag_s` late is skipped when
+      a newer frame of the same camera is already due (status `late`): the worker keeps up
+      with the newest frames instead of falling further behind. Never two frames of the same
+      camera in a row, so the load is shared and no camera goes unwatched (without this, the
+      cameras that come last in each round were skipped again and again);
+    - a camera is in degraded mode from such an event until it has scored enough clean
+      frames to fill its history again. Each change is printed (DEGRADED / RECOVERED),
+      kept in the report, and written to `status_file` (JSON, one entry per camera) for
+      the API or the dashboard.
 
     Two delays are measured against the 10 s of the specification (section 10):
     - decision delay: from the time a frame is due (its replay time) to the end of its
@@ -400,11 +519,28 @@ def run(
             flush=True,
         )
     schedule = replay_schedule(frames)
+    schedule["next_replay_s"] = schedule.groupby("sequence_id")["replay_s"].shift(-1)
     history: dict[str, list[str]] = {}
     report: dict[str, dict] = {}
+    health = CameraHealth(
+        warmup=max(detector.n_frames, getattr(detector, "n", 1)), status_file=status_file
+    )
     latencies, decision_delays, late_frames = [], [], 0
+    just_skipped: set[str] = set()  # cameras whose last frame was skipped for lateness
     start = time.monotonic()
     for frame in schedule.itertuples(index=False):
+        entry = report.setdefault(
+            frame.sequence_id,
+            {
+                "camera_id": frame.camera_id,
+                "frames": 0,
+                "alerts": [],
+                "max_score": 0.0,
+                "statuses": {},
+                "degraded": [],
+            },
+        )
+        entry["frames"] += 1
         due = time.monotonic()
         if speed > 0:
             due = start + frame.replay_s / speed
@@ -413,19 +549,46 @@ def run(
                 time.sleep(wait)
             elif wait < -1:
                 late_frames += 1
-        image = loader(frame.path)
+            next_due = start + frame.next_replay_s / speed if frame.next_replay_s >= 0 else None
+            now = time.monotonic()
+            if (
+                max_lag_s is not None
+                and now - due > max_lag_s
+                and next_due
+                and next_due <= now
+                and frame.camera_id not in just_skipped
+            ):
+                just_skipped.add(frame.camera_id)
+                health.update(frame, "late", entry)
+                continue
+            just_skipped.discard(frame.camera_id)
+        try:
+            image = loader(frame.path)
+        except Exception as error:  # noqa: BLE001 - absent or corrupt file: never stop
+            entry.setdefault("unreadable", []).append(f"{type(error).__name__}: {error}")
+            health.update(frame, "missing", entry)
+            if guard is not None:
+                guard.check(frame.camera_id, None, frame.timestamp.to_pydatetime())
+            continue
+        status = "ok"
+        if guard is not None:
+            check = guard.check(frame.camera_id, image, frame.timestamp.to_pydatetime())
+            status = check.status
+            if check.reset:
+                detector.reset(frame.camera_id)
+            if not check.usable:
+                health.update(frame, status, entry)
+                continue
         result = detector.update(frame.camera_id, image, frame.timestamp.to_pydatetime())
+        health.update(frame, status, entry, scored=True)
         processed_at_ms = round(time.time() * 1000)
         decision_delays.append((time.monotonic() - due) * 1000)
         latencies.append(result.latency_ms)
         name = evidence_name(frame.path, roots)
         seen = history.setdefault(frame.sequence_id, [])
+        if status in ("gap", "moved"):
+            seen.clear()  # evidence from before the reset would show another view
         seen.append(name)
-        entry = report.setdefault(
-            frame.sequence_id,
-            {"camera_id": frame.camera_id, "frames": 0, "alerts": [], "max_score": 0.0},
-        )
-        entry["frames"] += 1
         entry["max_score"] = max(entry["max_score"], round(result.score, 4))
         if result.alert:
             alert = build_alert(
@@ -458,6 +621,7 @@ def run(
                 flush=True,
             )
 
+    health.close(report)
     seconds = round(time.monotonic() - start, 1)
     alerts = [a for e in report.values() for a in e["alerts"]]
     dashboard = None
@@ -488,6 +652,7 @@ def run(
         "speed": speed,
         "cameras": len(report),
         "frames": len(latencies),
+        "frames_received": len(schedule),
         "seconds": seconds,
         "frames_per_minute_needed": (
             round(float(len(latencies) / (schedule["replay_s"].max() / speed) * 60), 1)
@@ -497,6 +662,8 @@ def run(
         "latency_ms": _summary_ms(latencies),
         "decision_delay_ms": _summary_ms(decision_delays),
         "decisions_over_10s": sum(d > 10_000 for d in decision_delays),
+        "statuses": health.totals(),
+        "degraded_periods": sum(len(e["degraded"]) for e in report.values()),
         "dashboard": dashboard,
         "frames_late_over_1s": late_frames,
         "cameras_missing_from_cameras_json": missing,
@@ -508,7 +675,7 @@ def run(
     }
 
 
-def main(argv: list[str] | None = None) -> int:
+def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
@@ -549,6 +716,21 @@ def main(argv: list[str] | None = None) -> int:
         help="With --api-url: listen to /ws/alerts and measure the delay frame processed -> "
         "alert on the dashboard feed.",
     )
+    checks = FrameCheckConfig()
+    parser.add_argument(
+        "--no-frame-checks", action="store_true", help="Score every frame without checks."
+    )
+    parser.add_argument("--dark-mean", type=float, default=checks.dark_mean)
+    parser.add_argument("--flat-std", type=float, default=checks.flat_std)
+    parser.add_argument("--max-gap", type=float, default=checks.max_gap_s, help="Seconds.")
+    parser.add_argument("--max-shift", type=float, default=checks.max_shift_px, help="Pixels.")
+    parser.add_argument(
+        "--max-lag",
+        type=float,
+        default=10.0,
+        help="Skip a frame this many seconds late if a newer one is due (0: never skip).",
+    )
+    parser.add_argument("--status-file", type=Path, help="JSON of the degraded cameras.")
     parser.add_argument("--cameras-json", type=Path, default=CAMERAS_JSON)
     parser.add_argument(
         "--frame-sizes",
@@ -558,12 +740,14 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--report", type=Path, default=Path("replay_report.json"))
     parser.add_argument("--device", help="cpu or cuda (default: cuda if available).")
-    args = parser.parse_args(argv)
-    if args.int8 and not args.onnx:
-        parser.error("--int8 needs --onnx (the folder of the exported graphs)")
-    if args.watch_dashboard and not args.api_url:
-        parser.error("--watch-dashboard needs --api-url")
+    return parser
 
+
+def prepare(args) -> tuple:
+    """Rule, frames of the chosen sequences and detector from the command-line arguments.
+
+    Returns (detector, frames, rule_text); detector is None if no frame matches.
+    """
     rule_config = None
     if args.alert_rule:
         model = args.rule_model or ("m3_t5" if args.m3 else "baseline")
@@ -578,12 +762,10 @@ def main(argv: list[str] | None = None) -> int:
     chosen = args.sequences or choose_sequences(frames, args.cameras, args.split or None)
     frames = frames[frames["sequence_id"].isin(chosen)]
     if frames.empty:
-        print("No frame to replay: check --frames-root and --sequences.", file=sys.stderr)
-        return 1
+        return None, frames, ""
     rule_text = (
         f"calibrated rule {args.operating_point}" if rule_config else f"threshold {threshold}"
     )
-    print(f"Replaying {len(chosen)} cameras, {len(frames)} frames, {rule_text}", flush=True)
 
     from emberwatch.temporal_detection.online import StreamingDetector
 
@@ -598,6 +780,36 @@ def main(argv: list[str] | None = None) -> int:
         onnx_dir=args.onnx,
         onnx_int8=args.int8,
     )
+    return detector, frames, rule_text
+
+
+def frame_guard(args) -> FrameGuard | None:
+    """Frame checks from the command-line arguments (None with --no-frame-checks)."""
+    if args.no_frame_checks:
+        return None
+    return FrameGuard(
+        FrameCheckConfig(
+            dark_mean=args.dark_mean,
+            flat_std=args.flat_std,
+            max_gap_s=args.max_gap,
+            max_shift_px=args.max_shift,
+        )
+    )
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.int8 and not args.onnx:
+        parser.error("--int8 needs --onnx (the folder of the exported graphs)")
+    if args.watch_dashboard and not args.api_url:
+        parser.error("--watch-dashboard needs --api-url")
+    detector, frames, rule_text = prepare(args)
+    if detector is None:
+        print("No frame to replay: check --frames-root and --sequences.", file=sys.stderr)
+        return 1
+    cameras = frames["sequence_id"].nunique()
+    print(f"Replaying {cameras} cameras, {len(frames)} frames, {rule_text}", flush=True)
     publisher = AlertPublisher(api_url=args.api_url, dry_run=args.dry_run)
     watch = None
     if args.watch_dashboard:
@@ -614,6 +826,9 @@ def main(argv: list[str] | None = None) -> int:
             frames_root=args.frames_root,
             frame_sizes=load_frame_sizes(args.frame_sizes),
             watch=watch,
+            guard=frame_guard(args),
+            max_lag_s=args.max_lag or None,
+            status_file=args.status_file,
         )
     finally:
         if watch is not None:
@@ -646,6 +861,11 @@ def _verdict(report: dict) -> str:
                 f"({dashboard['received']}/{dashboard['alerts']} received, "
                 f"max {dashboard['delay_ms']['max'] / 1000:.2f} s)"
             )
+    statuses = {k: v for k, v in report.get("statuses", {}).items() if k != "ok"}
+    lines.append(
+        f"Degraded mode: {report.get('degraded_periods', 0)} period(s)"
+        + (f", frames {statuses}" if statuses else ", every frame clean")
+    )
     return "\n".join(lines)
 
 

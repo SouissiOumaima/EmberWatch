@@ -272,6 +272,68 @@ Lecture :
   le client essaie d'abord IPv6, refusé après environ 2 s, puis IPv4. Avec `http://127.0.0.1:8000` (vitesse 2),
   il reste 0,1 s au maximum.
 
+**Robustesse du worker (lot 1.8, cahier des charges section 10).** Le cahier demande aucun plantage sur des
+images manquantes, une caméra tournée ou des images de nuit, et un mode dégradé clairement signalé. Avant le
+modèle, chaque image passe des contrôles (`emberwatch.temporal_detection.frame_checks`), calculés sur un pixel sur
+16 (65 × 116) en environ 2 ms :
+
+| Situation | Statut | Réaction du worker |
+|---|---|---|
+| fichier absent ou JPEG illisible | `missing` | image ignorée, le rejeu continue |
+| taille inattendue | `invalid` | image ignorée |
+| luminosité moyenne < 25 (nuit) | `dark` | détection suspendue : les modèles n'ont vu que des images de jour |
+| écart-type < 4 (brouillard épais, capteur blanc) | `flat` | image ignorée |
+| plus de 10 min sans image utilisable | `gap` | historique de la caméra (pile M3, règle d'alerte) remis à zéro |
+| vue décalée d'au moins 32 px (caméra tournée) | `moved` | historique remis à zéro ; le cap des alertes est à revérifier |
+| worker en retard de plus de 10 s | `late` | image sautée si une plus récente de la même caméra est due, jamais deux de suite |
+
+Le décalage de la vue est mesuré par corrélation de phase entre l'image et la précédente : seule la phase du
+spectre croisé est gardée, si bien qu'un changement de lumière ne déplace pas le pic, alors qu'une translation de
+la scène le déplace. Une caméra passe en **mode dégradé** au premier statut anormal et en sort quand son historique
+est de nouveau rempli. Chaque changement est affiché (`DEGRADED caméra : raison`, `RECOVERED caméra`), gardé dans le
+rapport (périodes, nombre d'images par statut) et écrit dans un fichier JSON (`--status-file`) que l'API ou le
+tableau de bord peuvent lire. Le tableau de bord ne l'affiche pas encore (membre 2).
+
+*Seuils.* Sur les 2 312 images propres de validation présentes sur le disque (30 séquences), aucune image n'est
+signalée. La luminosité minimale est de 79,6 (seuil 25), l'écart-type minimal de 46,9 (seuil 4), le décalage
+maximal entre deux images consécutives de 0,7 px (seuil 32 px), le plus grand trou de 300 s (seuil 600 s). Les
+marges sont larges.
+
+*Test.* `python -m backend.app.workers.robustness_test` rejoue les 10 caméras de test du test à 10 caméras (référence,
+règle 1.7 au meilleur F1, ONNX FP32, sans API), une fois par scénario, avec des pannes injectées dans les images :
+
+| Scénario (18 décembre 2026) | Plantage | Pannes injectées → signalées | Détectées | Fausses alarmes | Délai moyen | Décision max |
+|---|---|---|---|---|---|---|
+| aucune panne | non | – | 9/10 | 1 | 9,1 min | 1,1 s |
+| images manquantes : 10 % illisibles, 5 % uniformes, 15 min sans image (de −25 à −10 min) | non | 59 illisibles, 28 uniformes, 10 trous → **toutes** | 9/10 | 0 | 9,4 min | 1,1 s |
+| nuit jusqu'à 15 min avant l'ignition (7 % de la lumière et bruit) | non | 250 images sombres → **toutes** | 9/10 | 1 | 9,1 min | 1,9 s |
+| caméra tournée à −10 min (vue décalée de 100 px) | non | 10 caméras → **toutes** | 8/10 | 1 | 9,5 min | 2,0 s |
+| surcharge : vitesse 5, retard maximal 10 s | non | 175 images sautées (22 %) | 9/10 | 1 | 9,2 min | 22,2 s |
+
+Lecture :
+
+- **Aucun plantage, et toutes les pannes injectées sont signalées**, sans fausse alerte des contrôles sur les
+  images propres. L'exigence du cahier est remplie.
+- *Images manquantes* : les détections restent les mêmes, parfois une minute plus tard. La fausse alarme de `hp-w`
+  (−14 min) tombait dans le trou de 15 min.
+- *Nuit* : les 10 caméras sortent du mode dégradé à −15 min, au retour du jour, puis détectent comme sans panne.
+  Les images de nuit ne sont pas analysées : un départ de feu la nuit n'est pas vu, ce que le mode dégradé signale.
+- *Caméra tournée* : retour à la normale 3 min après la rotation (la règle 2 sur 4 doit revoir 4 images). `hp-n`,
+  détectée à +3 min avec un score de 1,00 sans panne, n'est plus détectée. Cause probable, non vérifiée : sa fumée
+  est près du bord gauche et le décalage de 100 px la sort de l'image. Après une vraie rotation, le cap et la
+  position des alertes sont faux tant que la caméra n'est pas recalibrée (M5).
+- *Surcharge* : à 5 fois la charge, le processeur ne peut pas tenir les 10 s (un tour de 10 caméras prend déjà
+  environ 16 s). Le worker garde les images les plus récentes : le délai maximal reste à 22 s au lieu de 494 s
+  sans mode dégradé (test à 10 caméras ci-dessus), et les détections sont celles du rejeu sans panne. Une première version
+  sautait toujours les mêmes caméras, celles traitées en dernier à chaque tour : `tp-e` et `sp-e` sont restées plus
+  de 10 min sans image analysée et `tp-e` a perdu sa détection (8/10). La règle « jamais deux images de suite de
+  la même caméra » a corrigé ce défaut. Dans ce rejeu, le mode dégradé s'allumait et s'éteignait à chaque image
+  sautée (175 périodes) ; depuis, une caméra ne sort du mode « en retard » qu'après 5 images traitées à l'heure, ce
+  qui donne une seule période par caméra pendant la surcharge (vérifié par les tests, pas encore rejoué sur
+  FIgLib).
+- *Limites* : les pannes sont simulées (assombrissement, décalage de l'image, fichiers retirés) ; FIgLib ne
+  contient ni vraies séquences de nuit ni vraie rotation de caméra.
+
 ## 8. Export ONNX et INT8 (lot 1.9)
 
 Code : `python -m emberwatch.temporal_detection.export_onnx`. Deux graphes, comme dans le worker : l'encodeur
