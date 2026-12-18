@@ -6,8 +6,8 @@ import { AuthLayout, FloatField, SubmitButton } from '../components/AuthLayout.j
 import { Notice } from '../components/ui.jsx';
 import { isValidEmail } from '../utils/accounts.js';
 
-// The server has no mail configuration: the page says so plainly instead of pretending that a
-// link was sent.
+// Sends a one-time link (30 minutes) when the server has SMTP configured; without it, the
+// page says so plainly instead of pretending that a link was sent.
 export default function ForgotPassword() {
   const [email, setEmail] = useState('');
   const [fieldError, setFieldError] = useState(null);
@@ -24,7 +24,7 @@ export default function ForgotPassword() {
     setBusy(true);
     try {
       await requestPasswordReset(email.trim());
-      setAnswer({ kind: 'success', text: 'Si un compte existe, un lien vient de vous être envoyé.' });
+      setAnswer({ kind: 'success', text: 'Si un compte existe pour cette adresse, un lien vient de lui être envoyé. Il est valable 30 minutes et ne sert qu’une fois.' });
     } catch (err) {
       setAnswer({ kind: err.status === 503 ? 'warning' : 'error', text: err.message });
     } finally {

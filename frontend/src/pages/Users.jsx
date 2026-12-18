@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Ban, Check, RotateCcw, ShieldCheck, UserRound, UserX, Users as UsersIcon } from 'lucide-react';
+import { Ban, Check, IdCard, RotateCcw, ShieldCheck, UserRound, UserX, Users as UsersIcon } from 'lucide-react';
 import { getUsers, reviewUser } from '../api/client.js';
 import { useToast } from '../components/Toasts.jsx';
 import { EmptyState, Loading, Notice, PageHeader, StatCard } from '../components/ui.jsx';
 import { useSession } from '../state/session.jsx';
-import { ACCOUNT_STATUS, ROLE_LABELS, initials } from '../utils/accounts.js';
+import { ACCOUNT_STATUS, ROLE_LABELS } from '../utils/accounts.js';
 import { formatDateTime } from '../utils/platform.js';
+import Avatar from '../components/Avatar.jsx';
+import UserCard from '../components/UserCard.jsx';
 
 const RIGHTS = {
   operator: 'Tableau de bord, alertes, caméras, Tunisie ; confirme ou rejette les alertes.',
@@ -33,6 +35,7 @@ export default function UsersPage() {
   const [error, setError] = useState(null);
   const [filter, setFilter] = useState('all');
   const [busy, setBusy] = useState(null);
+  const [opened, setOpened] = useState(null);
 
   const load = useCallback(() => {
     getUsers()
@@ -111,7 +114,7 @@ export default function UsersPage() {
             </div>
           ) : (
             <div className="table-wrap">
-              <table>
+              <table className="cards-on-mobile">
                 <thead>
                   <tr>
                     <th>Personne</th>
@@ -128,11 +131,9 @@ export default function UsersPage() {
                     const working = busy === u.username;
                     return (
                       <tr key={u.username}>
-                        <td>
+                        <td data-label="Personne">
                           <div className="person">
-                            <span className="avatar" aria-hidden="true">
-                              {initials(u.name)}
-                            </span>
+                            <Avatar user={u} />
                             <div>
                               <strong>{u.name}</strong>
                               {self && <span className="muted small"> (vous)</span>}
@@ -140,10 +141,10 @@ export default function UsersPage() {
                             </div>
                           </div>
                         </td>
-                        <td>
+                        <td data-label="Statut">
                           <span className={`badge ${status.badge}`}>{status.label}</span>
                         </td>
-                        <td>
+                        <td data-label="Rôle">
                           <select
                             aria-label={`Rôle de ${u.name}`}
                             value={u.role}
@@ -156,7 +157,7 @@ export default function UsersPage() {
                             <option value="admin">Admin</option>
                           </select>
                         </td>
-                        <td className="small">
+                        <td className="small" data-label="Demande">
                           {u.requested_role && u.status === 'pending' ? (
                             <>
                               Rôle demandé : <strong>{ROLE_LABELS[u.requested_role]}</strong>
@@ -166,8 +167,11 @@ export default function UsersPage() {
                           )}
                           {u.created_at && <div className="muted">{formatDateTime(u.created_at)}</div>}
                         </td>
-                        <td>
+                        <td data-label="Actions">
                           <div className="row-actions">
+                            <button type="button" className="btn btn-sm btn-ghost" onClick={() => setOpened(u)}>
+                              <IdCard size={15} aria-hidden="true" /> Fiche
+                            </button>
                             {u.status === 'pending' && (
                               <>
                                 <button
@@ -208,6 +212,7 @@ export default function UsersPage() {
               </table>
             </div>
           )}
+          {opened && <UserCard account={opened} onClose={() => setOpened(null)} />}
           <p className="muted small">
             Opérateur : {RIGHTS.operator} Admin : {RIGHTS.admin} Les mots de passe sont stockés hachés
             (bcrypt) ; un compte désactivé est déconnecté aussitôt.

@@ -317,3 +317,76 @@ export async function fetchForecastGrid(forecastId) {
   }
   return response.json();
 }
+
+// ---------- Saher operations (profile, reset, audit, health, lab, missions) ----------
+
+// The functions below need the Saher server: in the mock mode they answer that honestly.
+function live(path, options) {
+  if (USE_MOCKS) {
+    return Promise.reject(
+      new ApiError('Fonction disponible avec le serveur Saher (mode maquette actif).', 503),
+    );
+  }
+  return request(path, options).catch(accountError);
+}
+
+const json = (method, body) => ({ method, body: JSON.stringify(body) });
+
+export const getProfile = () => live('/auth/me/profile');
+export const saveProfile = (profile) => live('/auth/me/profile', json('PUT', profile));
+export const savePhoto = (dataUrl) => live('/auth/me/photo', json('PUT', { data_url: dataUrl }));
+export const removePhoto = () => live('/auth/me/photo', { method: 'DELETE' });
+export const changePassword = (oldPassword, newPassword) =>
+  live('/auth/me/password', json('POST', { old_password: oldPassword, new_password: newPassword }));
+export const confirmPasswordReset = (token, password) =>
+  live('/auth/password-reset/confirm', json('POST', { token, password }));
+export const getUserCard = (username) => live(`/users/${encodeURIComponent(username)}/card`);
+export const createResetLink = (username) =>
+  live(`/users/${encodeURIComponent(username)}/reset-link`, { method: 'POST' });
+export const getAudit = () => live('/audit');
+export const getSystemHealth = () => live('/health/system');
+export const getThresholdLab = () => live('/lab/threshold');
+export const getTriangulation = (alertId) => live(`/alerts/${alertId}/triangulation`);
+export const getAlertsTimeline = () => live('/alerts-timeline');
+export const createMission = (alertId) => live(`/alerts/${alertId}/mission`, { method: 'POST' });
+export const getMissions = () => live('/missions');
+export const getFieldMission = (token) => live(`/field/${encodeURIComponent(token)}`);
+export const setFieldStatus = (token, status, by) =>
+  live(`/field/${encodeURIComponent(token)}/status`, json('POST', { status, by }));
+
+// Time at which a new alert was painted on screen, for the latency of the health page.
+export function reportDisplay(alertId, displayedAtMs) {
+  if (USE_MOCKS) return Promise.resolve();
+  return request('/metrics/display', json('POST', { alert_id: alertId, displayed_at_ms: displayedAtMs })).catch(
+    () => {},
+  );
+}
+
+// Profile photo as an object URL (the route needs the bearer token, so no plain <img src>).
+const photoCache = new Map();
+export async function getPhotoUrl(username, version = '') {
+  if (USE_MOCKS) return null;
+  const key = `${username}:${version}`;
+  if (!photoCache.has(key)) {
+    photoCache.set(
+      key,
+      fetch(`${API_URL}/users/${encodeURIComponent(username)}/photo`, {
+        headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
+      })
+        .then((r) => (r.ok ? r.blob() : null))
+        .then((blob) => (blob ? URL.createObjectURL(blob) : null))
+        .catch(() => null),
+    );
+  }
+  return photoCache.get(key);
+}
+
+// Mission and account events (/ws/platform), reconnected like the alert socket.
+export function subscribePlatform(onEvent, onStatus = () => {}) {
+  if (USE_MOCKS) return () => {};
+  return createReconnectingSocket({
+    url: `${API_URL.replace(/^http/, 'ws')}/ws/platform`,
+    onMessage: onEvent,
+    onStatus,
+  });
+}

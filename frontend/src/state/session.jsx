@@ -63,6 +63,16 @@ export function SessionProvider({ children }) {
     writeStored(SESSION_KEY, null);
   }, []);
 
+  // after a profile change: keep the new name, photo... in the stored session
+  const updateUser = useCallback((user) => {
+    setSession((s) => {
+      if (!s) return s;
+      const next = { ...s, user: { ...s.user, ...user, photo_version: Date.now() } };
+      writeStored(SESSION_KEY, next);
+      return next;
+    });
+  }, []);
+
   const value = useMemo(
     () => ({
       user: session?.user ?? null,
@@ -70,8 +80,9 @@ export function SessionProvider({ children }) {
       checking,
       login,
       logout,
+      updateUser,
     }),
-    [session, checking, login, logout],
+    [session, checking, login, logout, updateUser],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
