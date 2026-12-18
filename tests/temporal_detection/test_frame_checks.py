@@ -227,6 +227,7 @@ def test_a_late_worker_skips_older_frames_and_keeps_its_delay_bounded():
 
 def test_robustness_test_end_to_end(tmp_path, monkeypatch):
     """Five scenarios on two synthetic sequences: no crash, every fault signalled."""
+    pytest.importorskip("cv2")  # JPEG frames on disk (not installed in the CI)
     from backend.app.workers import robustness_test as rt
     from emberwatch.temporal_detection.data.figlib import encode_frame
     from emberwatch.temporal_detection.data.sequences import frame_table
