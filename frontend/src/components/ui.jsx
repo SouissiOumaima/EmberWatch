@@ -1,15 +1,43 @@
 // Small reusable building blocks: one look for every page.
 import { useEffect } from 'react';
-import { AlertTriangle, Inbox, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Info, Inbox, X } from 'lucide-react';
 import { STATUS_BADGES, STATUS_LABELS } from '../utils/platform.js';
 
-export function Loading({ label = 'Chargement…' }) {
+// Grey placeholder blocks while data loads; screen readers hear `label`.
+export function Loading({ label = 'Chargement…', variant = 'lines', rows = 4 }) {
+  if (variant === 'spinner') {
+    return (
+      <div className="loading" role="status" aria-live="polite">
+        <span className="spinner" aria-hidden="true" />
+        {label}
+      </div>
+    );
+  }
   return (
-    <div className="loading" role="status" aria-live="polite">
-      <span className="spinner" aria-hidden="true" />
-      {label}
+    <div role="status" aria-live="polite" className="skeleton-stack">
+      <span className="sr-only">{label}</span>
+      {variant === 'cards' ? (
+        <div className="skeleton-grid" aria-hidden="true">
+          {Array.from({ length: rows }, (_, i) => (
+            <span key={i} className="skeleton" style={{ height: 96 }} />
+          ))}
+        </div>
+      ) : (
+        Array.from({ length: rows }, (_, i) => (
+          <span
+            key={i}
+            aria-hidden="true"
+            className="skeleton"
+            style={{ height: i === 0 ? 38 : 30, width: i === 0 ? '100%' : `${92 - ((i * 13) % 30)}%` }}
+          />
+        ))
+      )}
     </div>
   );
+}
+
+export function Skeleton({ height = 16, width = '100%', radius }) {
+  return <span className="skeleton" aria-hidden="true" style={{ height, width, borderRadius: radius }} />;
 }
 
 export function EmptyState({ icon: Icon = Inbox, title, children }) {
@@ -24,12 +52,19 @@ export function EmptyState({ icon: Icon = Inbox, title, children }) {
   );
 }
 
+const NOTICE = {
+  info: { cls: 'notice', Icon: Info },
+  error: { cls: 'notice notice-error', Icon: AlertTriangle },
+  warning: { cls: 'notice notice-warning', Icon: AlertTriangle },
+  success: { cls: 'notice notice-success', Icon: CheckCircle2 },
+};
+
 export function Notice({ kind = 'info', children }) {
-  const cls = kind === 'error' ? 'notice notice-error' : kind === 'warning' ? 'notice notice-warning' : 'notice';
+  const { cls, Icon } = NOTICE[kind] ?? NOTICE.info;
   return (
-    <div className={cls} role={kind === 'error' ? 'alert' : undefined}>
-      {kind === 'error' && <AlertTriangle size={16} aria-hidden="true" style={{ marginRight: 6, verticalAlign: '-3px' }} />}
-      {children}
+    <div className={cls} role={kind === 'error' ? 'alert' : kind === 'success' ? 'status' : undefined}>
+      <Icon size={16} aria-hidden="true" />
+      <div>{children}</div>
     </div>
   );
 }

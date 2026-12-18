@@ -11,6 +11,8 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "5.1.1",
+    "framer-motion": "11.18.2",
     "leaflet": "1.9.4",
     "lucide-react": "0.460.0",
     "react": "18.3.1",
