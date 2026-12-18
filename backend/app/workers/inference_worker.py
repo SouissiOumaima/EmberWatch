@@ -342,7 +342,12 @@ class DashboardWatch:
 
 class CameraHealth:
     """Degraded mode of each camera: entered on any frame that is not `ok`, left after
-    `warmup` clean scored frames (enough to fill the M3 stack and the alert rule again)."""
+    `warmup` clean scored frames after a reset (enough to fill the M3 stack and the alert
+    rule again), after `LATE_RECOVERY` frames on time after a skipped one (an overloaded
+    worker skips one frame in two: without this the mode would flicker at every frame),
+    or after one clean frame otherwise."""
+
+    LATE_RECOVERY = 5
 
     def __init__(self, warmup: int, status_file: Path | None = None) -> None:
         self.warmup = warmup
@@ -356,7 +361,9 @@ class CameraHealth:
         camera = frame.camera_id
         current = self.state.get(camera)
         if status != "ok":
-            left = self.warmup if status in ("gap", "moved") else 1
+            left = {"gap": self.warmup, "moved": self.warmup, "late": self.LATE_RECOVERY}.get(
+                status, 1
+            )
             if current is None or current["reason"] != status:
                 if current is not None:
                     self._end(camera, frame, entry)

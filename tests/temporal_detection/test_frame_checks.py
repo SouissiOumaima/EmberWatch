@@ -220,6 +220,9 @@ def test_a_late_worker_skips_older_frames_and_keeps_its_delay_bounded():
         steps = [(b - a).total_seconds() for a, b in zip(scored, scored[1:], strict=False)]
         assert max(steps) <= 120, (i, steps)
         assert len(scored) >= 15
+    # one degraded period per camera while the overload lasts, not one per skipped frame
+    periods = [len(e["degraded"]) for e in report["sequences"].values()]
+    assert report["degraded_periods"] == sum(periods) <= 8, periods
 
 
 def test_robustness_test_end_to_end(tmp_path, monkeypatch):
