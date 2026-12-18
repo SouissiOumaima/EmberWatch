@@ -41,12 +41,12 @@ const KEY_FIGURES = [
     source: 'FIgLib test, 85,5 → 23,9 fausses alarmes par caméra-jour',
   },
   {
-    value: 60,
-    format: (n) => `${Math.round(n)}`,
+    value: 150,
+    format: (n) => `< ${Math.round(n)}`,
     suffix: ' ms',
     unit: 'de latence',
-    label: "au plus entre l'image traitée et l'alerte à l'écran",
-    source: 'Démo, 3 alertes mesurées dans le navigateur (exigence : 10 s)',
+    label: "entre l'image traitée et l'alerte à l'écran",
+    source: 'Démo, 9 alertes sur 3 essais : de 38 à 137 ms (exigence : 10 s)',
   },
 ];
 
