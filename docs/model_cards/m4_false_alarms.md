@@ -28,8 +28,8 @@ Where the list currently lives, and how far each place is from it:
 | Place | State |
 |---|---|
 | `frontend/src/constants/dismissReasons.js` | The 9 codes above, in one constant (operator drop-down when dismissing). |
-| `contracts/openapi.yaml`, `Decision.reason_code` | Still the draft enum `CLOUD, FOG_DUST, SUN_GLARE, INDUSTRIAL_STEAM, CONTROLLED_BURN, OTHER`. Changing it needs the agreement of the three members. Until then the frontend maps each M4 code to the closest draft value and writes the exact code at the start of `reason` (`m4:<code> - comment`). |
-| `backend/app/alerts/service.py`, `ReasonCode` | Same draft enum as the contract. The `reason_code` column of the decision table is on branch `fix/alerts-models` (not merged). |
+| `contracts/openapi.yaml`, `Decision.reason_code` | The nine M4 codes (I3 v1.1, branch `feature/m4-taxonomy`, waiting for the team's agreement before its PR). The dashboard sends the code itself. |
+| `backend/app/alerts/service.py`, `ReasonCode` | Same nine codes; a test checks contract, backend and `FalseAlarmCategory` agree. The decision log stores the code in `reason_code` (`String(32)`). |
 | `src/emberwatch/frame_detection/false_alarms.py`, `FalseAlarmCategory` | The 9 codes above. Single Python source: the gallery list (`error_gallery.M4_CATEGORIES`) is built from it, and `tests/frame_detection/test_false_alarm_taxonomy.py` checks that the frontend constant holds the same codes in the same order. |
 
 ## What is done

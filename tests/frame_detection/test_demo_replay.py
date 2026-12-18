@@ -18,8 +18,10 @@ from emberwatch.frame_detection.replay import (
     cached_detector,
     replay,
     sequence_frames,
+    to_camera_pixels,
     to_original_pixels,
 )
+from emberwatch.temporal_detection.frame_sizes import load_frame_sizes
 
 ROOT = Path(__file__).resolve().parents[2]
 CAMERA = "syp-w-mobo-c"
@@ -87,6 +89,59 @@ def test_sequence_frames_starts_at_the_offset_in_time_order():
 def test_boxes_go_back_to_original_pixels():
     full = to_original_pixels(Box(x1=0, y1=0, x2=1856, y2=1040), 3072, 2048)
     assert full.to_list() == pytest.approx([0, 352 * 2048 / 1392, 3072, 2048])
+
+
+SEQ_4_3 = "20180728_FIRE_rm-w-mobo-c"  # demo sequence recorded at 2048 x 1536, camera now 3:2
+
+
+def test_4_3_sequence_is_scaled_uniformly_onto_the_3_2_camera():
+    assert load_frame_sizes()[SEQ_4_3] == (2048, 1536)
+    camera = load_cameras()["rm-w-mobo-c"]
+    assert (camera.image_width, camera.image_height) == (3072, 2048)
+    box = Box(x1=928, y1=400, x2=960, y2=430)  # pixels of the 1856 x 1040 preprocessed frame
+
+    out = to_camera_pixels(box, camera, (2048, 1536))
+
+    # undo the resize per axis back to 2048 x 1536 (sky rows restored), then one scale of 1.5
+    # about the image centre onto 3072 x 2048
+    def expected(x, y):
+        xo, yo = x * 2048 / 1856, (y + 352) * 1536 / 1392
+        return 1536 + (xo - 1024) * 1.5, 1024 + (yo - 768) * 1.5
+
+    (x1, y1), (x2, y2) = expected(928, 400), expected(960, 430)
+    assert out.to_list() == pytest.approx([x1, y1, x2, y2])
+    # same horizontal field of view: columns match the old per-axis stretch, rows do not
+    stretched = to_original_pixels(box, 3072, 2048)
+    assert out.x2 == pytest.approx(stretched.x2)
+    assert out.y2 - stretched.y2 == pytest.approx(15.8, abs=0.1)  # px lower, not higher
+
+
+def test_3_2_sequence_keeps_the_per_axis_mapping():
+    camera = load_cameras()[CAMERA]
+    box = Box(x1=100, y1=50, x2=140, y2=90)
+    expected = to_original_pixels(box, 3072, 2048).to_list()
+    assert to_camera_pixels(box, camera, (3072, 2048)).to_list() == pytest.approx(expected)
+    assert to_camera_pixels(box, camera).to_list() == pytest.approx(expected)  # camera size
+
+
+def test_alert_of_a_4_3_sequence_gives_locate_the_camera_pixels():
+    frames = frames_df(SCORES).assign(sequence_id=SEQ_4_3, camera_id="rm-w-mobo-c")
+    step = [
+        s for s in replay(frames, score_detector(frames), KOfNAlertRule(2, 5, 0.15)) if s.fired
+    ][0]
+    camera = load_cameras()["rm-w-mobo-c"]
+    seen = []
+
+    def fake_locate(box, cam):
+        seen.append(box)
+        return Location(
+            lat=cam.lat, lon=cam.lon, uncertainty_m=10000, method=LocationMethod.CAMERA_POSITION
+        )
+
+    alert = build_alert(step, [], camera, locate=fake_locate, frame_size=(2048, 1536))
+    expected = to_camera_pixels(Box(x1=100, y1=50, x2=140, y2=90), camera, (2048, 1536))
+    assert seen[0].to_list() == pytest.approx(expected.to_list())
+    assert alert.box == pytest.approx(expected.to_list(), abs=0.1)
 
 
 def test_alert_follows_the_contract_with_the_camera_and_locate():
