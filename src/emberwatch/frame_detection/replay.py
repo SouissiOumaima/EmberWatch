@@ -22,6 +22,7 @@ import pandas as pd
 from emberwatch.common.contracts import Alert, Box, CameraMeta, Location
 from emberwatch.common.persistence import KOfNAlertRule
 from emberwatch.frame_detection.sahi_inference import Detection, frame_score
+from emberwatch.geolocation.rescale import rescale_box
 from emberwatch.temporal_detection.data.figlib import CROP_TOP, RESIZE
 
 DEMO_MODEL_VERSION = "yolo-smoke-sahi-k2of5@0.1"
@@ -58,7 +59,11 @@ def to_original_pixels(
     resize: tuple[int, int] = RESIZE,
     crop_top: int = CROP_TOP,
 ) -> Box:
-    """Map a box of the preprocessed frame (resize, then sky crop) back to original pixels."""
+    """Map a box of the preprocessed frame (resize, then sky crop) back to original pixels.
+
+    `width` x `height` must be the original size of the frames of the sequence: the resize of
+    the preprocessing did not keep their proportions, so it is undone axis by axis.
+    """
     resized_h, resized_w = resize
     sx, sy = width / resized_w, height / resized_h
     return Box(
@@ -67,6 +72,22 @@ def to_original_pixels(
         x2=box.x2 * sx,
         y2=(box.y2 + crop_top) * sy,
     )
+
+
+def to_camera_pixels(
+    box: Box, camera: CameraMeta, frame_size: tuple[int, int] | None = None
+) -> Box:
+    """Box of the preprocessed frame in the pixels of the camera image (I5), for `locate()`.
+
+    `frame_size` is the (width, height) of the original frames of the sequence
+    (`configs/temporal_detection/figlib_frame_sizes.csv`). The resize is first undone axis by
+    axis back to that size, then `rescale_box` (I2) applies one uniform scale onto the camera
+    image, as the worker does: an old 4:3 frame must not be stretched onto a 3:2 camera image,
+    which would bias the elevation and the DEM distance. Without `frame_size` the sequence is
+    assumed to be recorded at the camera size.
+    """
+    original = frame_size or (camera.image_width, camera.image_height)
+    return rescale_box(to_original_pixels(box, *original), original, camera)
 
 
 def cached_detector(detections_csv: str | Path) -> Callable[[Path], list[Detection]]:
@@ -108,17 +129,19 @@ def build_alert(
     camera: CameraMeta | None,
     model_version: str = DEMO_MODEL_VERSION,
     locate: Callable[[Box, CameraMeta], Location] | None = None,
+    frame_size: tuple[int, int] | None = None,
 ) -> Alert:
     """Alert (I3) raised at `step`: best box in original pixels, evidence frames oldest first.
 
-    The box is mapped back to the camera's original resolution (I5); without camera metadata
+    The box is put in the pixels of the camera image (I5) by `to_camera_pixels`, from the
+    original frame size of the sequence (`frame_size`, width x height); without camera metadata
     the alert cannot be built, because the contract requires original-frame pixels.
     """
     if step.best_box is None:
         raise ValueError("an alert needs a box: the rule fired on a frame without detection")
     if camera is None:
         raise ValueError(f"camera not in the I5 file: {step.frame['camera_id']}")
-    box = to_original_pixels(step.best_box, camera.image_width, camera.image_height)
+    box = to_camera_pixels(step.best_box, camera, frame_size)
     models: dict[str, Any] = {"M2": model_version}
     location = None
     if locate is not None:
