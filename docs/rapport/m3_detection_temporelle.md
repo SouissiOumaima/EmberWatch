@@ -300,6 +300,61 @@ intervalle deviennent positives).
 - Les budgets de fausses alarmes du lot 1.7 ont été fixés sur une validation qui comptait ces alarmes : ils sont
   un peu trop stricts.
 
+## 11. Feux ratés et délai de détection (cahier des charges, § 11.1)
+
+**Feux ratés.** Avec leur seuil choisi sur la validation (règle 2 sur 3), le modèle de référence et M3 ratent
+les **mêmes 7 feux** sur les 74 du test. Pour chacun, `python -m emberwatch.temporal_detection.missed_fires`
+produit une planche : 5 images (juste avant l'ignition, puis +5, +10, +20 et +30 min), les 3 tuiles que
+l'encodeur score le plus haut, et la différence entre l'image à +20 min et celle d'avant l'ignition, où une
+fumée nouvelle ressort en clair. FIgLib ne donne pas la distance des feux : elle est estimée à l'œil sur les
+images.
+
+![Les 7 feux ratés du test, 30 min après l'ignition](figures/m3_feux_rates.jpg)
+
+| Feu | Ce que montrent les images | Score max après ignition (référence / M3) | Où regarde l'encodeur | Cause |
+|---|---|---|---|---|
+| Cranston `sp-e` (2018) | mince panache gris sur la crête la plus lointaine, à côté de petits cumulus, dans une forte brume ; quelques pixels de large | 0,42 / 0,64 | pylônes et chemin au premier plan | **très lointain, petit, peu contrasté** |
+| `bh-n` (2018) | panache blanc qui monte au-dessus d'un brouillard marin, sur un ciel voilé, visible dès +5 min | 0,61 / 0,97 (2 images) | colline à gauche, jamais le panache | **fumée blanche sur fond blanc** (nuages, brouillard) |
+| brûlage dirigé `bi-s` (2023) | brume de vallée et nuages bas qui bougent ; petit filet blanc à l'horizon à +20 et +30 min | 0,40 / 0,87 | crêtes et brume | **fumée blanche dans la brume** ; la brume fait monter les scores avant l'ignition (0,93 / 0,998) |
+| brûlage dirigé `mg-s` (2023) | horizon noyé dans une bande blanche surexposée ; aucune fumée visible sur les panneaux | 0,54 / 0,76 | horizon surexposé (0,26 avant l'ignition) | **fumée lointaine noyée dans la brume claire** ; scores plus hauts avant l'ignition (0,73 / 0,83) |
+| `rm-e` (2020) | grande vallée dans la brume ; aucune fumée visible sur les panneaux, même agrandis | 0,58 / 0,83 | ciel et crêtes (≤ 0,17) | **fumée invisible à cette résolution** (très lointaine ou derrière le relief) |
+| `bl-e` (2018) | caméra tournée vers la station : antennes, dôme blanc sur un tiers de l'image, bâtiments ; le paysage n'est qu'une bande de colline | 0,22 / 0,12 | antennes (≤ 0,20) | **vue masquée** : fumée hors du champ ou invisible |
+| PalaFire `rm-s` (2025) | **de nuit** : lumières de la ville, le feu n'est qu'une lueur orange ; séquence sans image avant l'ignition | 0,72 (2 images isolées) / 0,85 | la lueur du feu à +30 min (0,49) | **hors domaine** : modèles entraînés sur des images de jour |
+
+Lecture :
+
+- **Aucun feu n'est raté alors que sa fumée est bien visible et contrastée.** Les causes sont celles que le
+  cahier des charges prévoit comme risque (« fumée petite et lointaine ») et trois autres : fumée blanche sur un
+  fond blanc (nuages, brouillard, brume), vue masquée, nuit.
+- **L'encodeur ne regarde presque jamais l'endroit de la fumée** : ses meilleures tuiles sont sur le premier plan,
+  les antennes ou un horizon clair. Le problème n'est pas la règle d'alerte, c'est que la fumée n'atteint pas les
+  embeddings. Seul PalaFire montre une tuile sur le feu, à +30 min.
+- Pour les deux brûlages, les scores sont **plus hauts avant l'ignition qu'après**, à cause de la brume et des
+  nuages bas. Comme pour les 7 séquences de la section 10, une partie de ces « fausses alarmes » pourrait aussi
+  être de la fumée avant l'heure FIgLib ; les images ne permettent pas de trancher.
+- Les images de PalaFire ont une luminosité moyenne d'environ 17 sur 255 (mesurée sur les planches réduites) :
+  le contrôle des images du worker (section 7, seuil 25) les classe « nuit » et suspend la détection en le
+  signalant, ce qui est le comportement voulu hors domaine.
+- Pistes : tuiles plus fines ou résolution plus haute vers l'horizon (fumées lointaines), exemples difficiles
+  de nuages, brouillard et brume à l'entraînement, un modèle de nuit séparé ; et ne pas installer de caméra dont
+  la vue est masquée.
+
+**Délai de détection : critère non atteint.** Le cahier vise un délai moyen d'au plus 5 min (3 min en objectif
+avancé). Sur les 67 feux détectés du test, le délai moyen est de **8,1 min** pour les deux modèles : le critère
+n'est pas atteint. La moyenne est tirée par une longue traîne :
+
+| Modèle de référence, test | Feux détectés |
+|---|---|
+| en 3 min au plus | 24 sur 67 (36 %) |
+| en 5 min au plus | 34 sur 67 (51 %) |
+| après plus de 10 min | 21 sur 67 (31 %), jusqu'à 40 min |
+
+La **médiane est de 5,0 min** (quartiles 3 et 13 min) : la moitié des feux détectés le sont dans le délai visé.
+Les détections tardives viennent des mêmes cas que les feux ratés, des fumées petites, lointaines ou claires qui
+ne deviennent visibles pour l'encodeur qu'en grossissant. La règle 2 sur 3 ajoute au moins une minute. Les
+fausses alarmes avant l'heure FIgLib (section 10) ne changent pas ce délai, puisqu'il est compté depuis
+l'ignition et que la règle repart à l'ignition (section 1).
+
 ## Références
 
 - Dewangan, A. et al. (2022). FIgLib & SmokeyNet: Dataset and Deep Learning Model for Real-Time Wildland Fire
