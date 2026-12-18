@@ -81,7 +81,7 @@ python scripts/frame_detection/demo_replay.py --wait
 1. Attendre « Press Enter to start the replay. » dans le terminal 2 (chargement du modèle :
    quelques secondes).
 2. Ouvrir http://localhost:5173 (page d'accueil), cliquer sur « Accéder à la plateforme » et se
-   connecter avec un compte de démonstration (ci-dessous). Le tableau de bord indique **En direct**
+   connecter avec un compte de démonstration (ci-dessous, absent de l'écran de connexion). Le tableau de bord indique **En direct**
    et la file d'alertes est vide.
 3. Appuyer sur Entrée dans le terminal 2. Chaque séquence démarre 10 minutes avant l'ignition, à
    une image par seconde (une minute de caméra par seconde). Le terminal affiche, pour chaque
@@ -89,7 +89,8 @@ python scripts/frame_detection/demo_replay.py --wait
    5 dernières.
 4. Au déclenchement (« ALERT »), l'alerte apparaît dans le tableau de bord sans recharger la page :
    carte dans la file d'alertes, point qui pulse et cercle d'incertitude sur la carte, notification
-   du navigateur et son discret (désactivable). « Voir le détail » ouvre le résumé, le time-lapse
+   dans la page (avec un lien vers le détail), notification du navigateur et son discret
+   (désactivable). « Voir le détail » ouvre le résumé, le time-lapse
    des 4 images de preuve avec la boîte de détection, et les boutons de décision.
 5. Après 3 images de plus, la séquence suivante démarre (pause de 5 s). Durée par séquence :
    15 à 17 s.
@@ -99,24 +100,39 @@ python scripts/frame_detection/demo_replay.py --wait
 
 Durée mesurée du rejeu complet des 3 séquences, chargement du modèle compris : 1 min 43 s.
 
-## Comptes de démonstration et pages de la plateforme
+## Comptes et pages de la plateforme
 
-La plateforme (en français) demande une connexion. Deux comptes de démonstration sont définis dans
-`backend/app/alerts/platform.py` (et dans le mode sans serveur du tableau de bord) :
+La plateforme (en français) demande une connexion. Les comptes sont stockés dans une base
+(`ACCOUNTS_DATABASE_URL`, par défaut `data/accounts.sqlite3`, hors Git), mots de passe hachés avec
+bcrypt [backend/app/alerts/accounts.py]. Sur une base vide, l'API crée deux comptes de
+démonstration ; ils ne sont **pas** affichés à l'écran de connexion :
 
 | Rôle | Identifiant | Mot de passe | Accès |
 |---|---|---|---|
 | Opérateur | `operateur` | `emberwatch-operateur` | Tableau de bord, alertes, caméras, Tunisie ; confirmer ou rejeter |
 | Admin | `admin` | `emberwatch-admin` | En plus : analyse, utilisateurs, ajout et modification de caméras |
 
-Ce sont des comptes de **démonstration**, pas une authentification de production : les jetons sont
-gardés en mémoire par l'API et perdus à son redémarrage (il suffit de se reconnecter). Les routes
-I3 (`/alerts`, `/ws/alerts`) restent ouvertes, comme avant, pour le worker.
+`EMBERWATCH_DEMO_ACCOUNTS=0` empêche leur création. Le mode sans serveur du tableau de bord
+(`VITE_USE_MOCKS=true`) connaît les mêmes comptes.
+
+**Créer un compte** (`/inscription`) : nom, e-mail, mot de passe (au moins 10 caractères, une
+lettre et un chiffre) et rôle demandé. Le compte reste **en attente** : la connexion est refusée
+avec un message clair tant qu'un admin ne l'a pas validé dans **Utilisateurs** (valider avec le
+rôle demandé ou un autre, refuser, désactiver, réactiver, changer le rôle). Un compte désactivé
+est déconnecté aussitôt. Pour la soutenance : créer un compte, montrer le refus de connexion, le
+valider avec `admin`, se connecter.
+
+**Mot de passe oublié** (`/mot-de-passe-oublie`) : aucun serveur d'e-mail n'est configuré ; la
+page le dit (réponse 503 de l'API) et renvoie vers un administrateur.
+
+Les jetons de session sont gardés en mémoire par l'API et perdus à son redémarrage (il suffit de
+se reconnecter). Les routes I3 (`/alerts`, `/ws/alerts`) restent ouvertes, comme avant, pour le
+worker.
 
 | Page | Adresse |
 |---|---|
 | Accueil public | `/` |
-| Connexion | `/connexion` |
+| Connexion · Créer un compte · Mot de passe oublié | `/connexion` · `/inscription` · `/mot-de-passe-oublie` |
 | Tableau de bord | `/plateforme` |
 | Alertes (historique, filtres, export CSV) | `/plateforme/alertes` |
 | Détail d'une alerte · rapport imprimable | `/plateforme/alertes/<id>` · `/plateforme/alertes/<id>/rapport` |
@@ -124,8 +140,11 @@ I3 (`/alerts`, `/ws/alerts`) restent ouvertes, comme avant, pour le worker.
 | Tunisie | `/plateforme/tunisie` |
 | Analyse (admin) · Utilisateurs (admin) | `/plateforme/analyse` · `/plateforme/utilisateurs` |
 
-Raccourcis clavier (aide : touche `?`) : `C` confirmer, `R` rejeter, flèches haut et bas pour la
-file d'alertes, flèches gauche et droite pour les images de preuve, Entrée pour ouvrir le détail.
+Raccourcis clavier (aide : touche `?`) : `Ctrl K` palette de commandes (aller à une page, ouvrir
+une alerte en attente, changer le thème), `[` replier ou déplier le menu, `C` confirmer, `R`
+rejeter, flèches haut et bas pour la file d'alertes, flèches gauche et droite pour les images de
+preuve, Entrée pour ouvrir le détail. Les animations s'arrêtent si le système demande de réduire
+les animations.
 
 ## Options utiles
 
