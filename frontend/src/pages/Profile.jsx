@@ -179,7 +179,7 @@ function PhotoCard({ user, onChange }) {
             ref={input}
             type="file"
             accept="image/jpeg,image/png"
-            className="visually-hidden"
+            className="sr-only"
             disabled={busy}
             onChange={(e) => pick(e.target.files?.[0])}
           />

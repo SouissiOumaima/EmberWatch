@@ -30,6 +30,9 @@ async function startBackend() {
       env: {
         ...process.env,
         ALERTS_BACKEND: 'memory',
+        // throw-away accounts and audit log, not the demo database
+        ACCOUNTS_DATABASE_URL: `sqlite:///${path.join(REPO, 'data', 'interim', 'e2e_dashboard_accounts.sqlite3').replace(/\\/g, '/')}`,
+        EMBERWATCH_BCRYPT_ROUNDS: '4',
         CORS_ORIGINS: 'http://127.0.0.1:5174',
         PYTHONPATH: `${path.join(REPO, 'src')}${path.delimiter}${REPO}`,
       },

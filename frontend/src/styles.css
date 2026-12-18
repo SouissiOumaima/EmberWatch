@@ -3636,3 +3636,9 @@ a.user-chip:focus-visible {
     white-space: nowrap;
   }
 }
+
+/* file picker hidden inside its label button: keep a visible focus */
+label.btn:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
