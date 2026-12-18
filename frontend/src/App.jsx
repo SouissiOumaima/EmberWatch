@@ -6,8 +6,10 @@ import Alerts from './pages/Alerts.jsx';
 import Analysis from './pages/Analysis.jsx';
 import Cameras from './pages/Cameras.jsx';
 import Dashboard from './pages/Dashboard.jsx';
+import ForgotPassword from './pages/ForgotPassword.jsx';
 import Home from './pages/Home.jsx';
 import Login from './pages/Login.jsx';
+import Register from './pages/Register.jsx';
 import Tunisia from './pages/Tunisia.jsx';
 import UsersPage from './pages/Users.jsx';
 import { LiveProvider } from './state/live.jsx';
@@ -18,6 +20,8 @@ export default function App() {
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/connexion" element={<Login />} />
+      <Route path="/inscription" element={<Register />} />
+      <Route path="/mot-de-passe-oublie" element={<ForgotPassword />} />
       <Route
         path="/plateforme"
         element={

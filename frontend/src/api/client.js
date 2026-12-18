@@ -7,11 +7,21 @@ import { createReconnectingSocket } from '../utils/reconnect.js';
 export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000';
 export const USE_MOCKS = (import.meta.env.VITE_USE_MOCKS ?? 'true') === 'true';
 
-// Demonstration accounts of the mock mode, the same as the backend's (docs/demo.md).
-const MOCK_USERS = {
-  operateur: { password: 'emberwatch-operateur', name: 'Opérateur de démo', role: 'operator' },
-  admin: { password: 'emberwatch-admin', name: 'Administratrice de démo', role: 'admin' },
+// Accounts of the mock mode: the two demonstration accounts of docs/demo.md, plus the
+// sign-ups of this page (kept in memory, like the backend keeps them in its database).
+const mockAccounts = [
+  { username: 'operateur', password: 'emberwatch-operateur', name: 'Opérateur de démo', role: 'operator', requested_role: 'operator', status: 'active', email: null, created_at: null },
+  { username: 'admin', password: 'emberwatch-admin', name: 'Administratrice de démo', role: 'admin', requested_role: 'admin', status: 'active', email: null, created_at: null },
+];
+const MOCK_REFUSALS = {
+  pending: 'Compte en attente de validation par un administrateur.',
+  rejected: 'Demande de compte refusée par un administrateur.',
+  disabled: 'Compte désactivé par un administrateur.',
 };
+
+function publicAccount({ password, ...account }) {
+  return { ...account };
+}
 
 const mocks = {
   '/alerts': alertsMock,
@@ -28,10 +38,19 @@ export function setAuthToken(token) {
 }
 
 export class ApiError extends Error {
-  constructor(message, status) {
+  constructor(message, status, detail = '') {
     super(message);
     this.status = status;
+    this.detail = detail;
   }
+}
+
+// The backend's French detail as a sentence: « compte en attente » -> « Compte en attente. »
+export function sentence(text) {
+  if (!text) return '';
+  const trimmed = text.trim();
+  const capital = trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+  return /[.!?]$/.test(capital) ? capital : `${capital}.`;
 }
 
 async function request(path, options = {}) {
@@ -58,6 +77,7 @@ async function request(path, options = {}) {
         typeof detail === 'string' && detail ? ` (${detail})` : ''
       }`,
       response.status,
+      typeof detail === 'string' ? detail : '',
     );
   }
   return response.status === 204 ? null : response.json();
@@ -69,44 +89,107 @@ function mock(path) {
 
 // ---------- session ----------
 
+// Errors of the account routes are shown as the backend's sentence, without the route.
+function accountError(error) {
+  if (error.status && error.detail) throw new ApiError(sentence(error.detail), error.status, error.detail);
+  throw error;
+}
+
 export function login(username, password) {
   if (USE_MOCKS) {
-    const user = MOCK_USERS[username];
-    if (!user || user.password !== password) {
+    const id = username.trim().toLowerCase();
+    const account = mockAccounts.find((a) => a.username === id);
+    if (!account || account.password !== password) {
       return Promise.reject(new ApiError('Identifiant ou mot de passe incorrect.', 401));
     }
-    return Promise.resolve({
-      token: `mock-${username}`,
-      user: { username, name: user.name, role: user.role },
-    });
+    if (account.status !== 'active') {
+      return Promise.reject(new ApiError(MOCK_REFUSALS[account.status], 403));
+    }
+    return Promise.resolve({ token: `mock-${account.username}`, user: publicAccount(account) });
   }
   return request('/auth/login', {
     method: 'POST',
     body: JSON.stringify({ username, password }),
-  }).catch((error) => {
-    if (error.status === 401) throw new ApiError('Identifiant ou mot de passe incorrect.', 401);
-    throw error;
-  });
+  }).catch(accountError);
+}
+
+export function logout() {
+  if (USE_MOCKS || !authToken) return Promise.resolve();
+  return request('/auth/logout', { method: 'POST' }).catch(() => {});
+}
+
+// Sign-up: { name, email, password, requested_role }; the account waits for an admin.
+export function register(form) {
+  if (USE_MOCKS) {
+    const email = form.email.trim().toLowerCase();
+    if (mockAccounts.some((a) => a.username === email)) {
+      return Promise.reject(new ApiError('Un compte existe déjà avec cette adresse e-mail.', 409));
+    }
+    const account = {
+      username: email,
+      email,
+      password: form.password,
+      name: form.name.trim(),
+      role: 'operator',
+      requested_role: form.requested_role,
+      status: 'pending',
+      created_at: new Date().toISOString(),
+    };
+    mockAccounts.push(account);
+    return Promise.resolve(publicAccount(account));
+  }
+  return request('/auth/register', { method: 'POST', body: JSON.stringify(form) }).catch(
+    accountError,
+  );
+}
+
+// No mail server: both modes answer that the e-mail cannot be sent (503 from the backend).
+export function requestPasswordReset(email) {
+  if (USE_MOCKS) {
+    return Promise.reject(
+      new ApiError(
+        "L'envoi d'e-mails n'est pas configuré sur ce serveur : demandez à un administrateur de la plateforme.",
+        503,
+      ),
+    );
+  }
+  return request('/auth/password-reset', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  }).catch(accountError);
 }
 
 export function getMe() {
   if (USE_MOCKS) {
     const username = (authToken ?? '').replace(/^mock-/, '');
-    const user = MOCK_USERS[username];
-    return user
-      ? Promise.resolve({ username, name: user.name, role: user.role })
+    const account = mockAccounts.find((a) => a.username === username && a.status === 'active');
+    return account
+      ? Promise.resolve(publicAccount(account))
       : Promise.reject(new ApiError('connexion requise', 401));
   }
   return request('/auth/me');
 }
 
 export function getUsers() {
-  if (USE_MOCKS) {
-    return Promise.resolve(
-      Object.entries(MOCK_USERS).map(([username, u]) => ({ username, name: u.name, role: u.role })),
-    );
-  }
+  if (USE_MOCKS) return Promise.resolve(mockAccounts.map(publicAccount));
   return request('/users');
+}
+
+// Admin decision on an account: { status: 'active' | 'rejected' | 'disabled' } and/or { role }.
+export function reviewUser(username, change) {
+  if (USE_MOCKS) {
+    const account = mockAccounts.find((a) => a.username === username);
+    if (!account) return Promise.reject(new ApiError('Compte introuvable.', 404));
+    Object.assign(account, change, {
+      reviewed_by: (authToken ?? '').replace(/^mock-/, ''),
+      reviewed_at: new Date().toISOString(),
+    });
+    return Promise.resolve(publicAccount(account));
+  }
+  return request(`/users/${encodeURIComponent(username)}`, {
+    method: 'PATCH',
+    body: JSON.stringify(change),
+  }).catch(accountError);
 }
 
 // ---------- alerts ----------

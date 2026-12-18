@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
-import { getMe, login as apiLogin, setAuthToken } from '../api/client.js';
+import { getMe, login as apiLogin, logout as apiLogout, setAuthToken } from '../api/client.js';
 import { Loading } from '../components/ui.jsx';
 
 const SESSION_KEY = 'emberwatch.session';
@@ -57,6 +57,7 @@ export function SessionProvider({ children }) {
   }, []);
 
   const logout = useCallback(() => {
+    apiLogout();
     setAuthToken(null);
     setSession(null);
     writeStored(SESSION_KEY, null);
@@ -82,7 +83,7 @@ export function useSession() {
 export function RequireAuth({ children, admin = false }) {
   const { user, isAdmin, checking } = useSession();
   const location = useLocation();
-  if (checking) return <Loading label="Vérification de la session…" />;
+  if (checking) return <Loading variant="spinner" label="Vérification de la session…" />;
   if (!user) return <Navigate to="/connexion" replace state={{ from: location.pathname }} />;
   if (admin && !isAdmin) return <Navigate to="/plateforme" replace />;
   return children;
@@ -104,6 +105,7 @@ export function PrefsProvider({ children }) {
   const [prefs, setPrefs] = useState(() => ({
     theme: systemTheme(),
     sound: true,
+    sidebar: 'expanded',
     ...readStored(PREFS_KEY, {}),
   }));
 
@@ -117,6 +119,8 @@ export function PrefsProvider({ children }) {
       ...prefs,
       toggleTheme: () => setPrefs((p) => ({ ...p, theme: p.theme === 'dark' ? 'light' : 'dark' })),
       toggleSound: () => setPrefs((p) => ({ ...p, sound: !p.sound })),
+      toggleSidebar: () =>
+        setPrefs((p) => ({ ...p, sidebar: p.sidebar === 'collapsed' ? 'expanded' : 'collapsed' })),
     }),
     [prefs],
   );
