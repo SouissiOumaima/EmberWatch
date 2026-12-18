@@ -3,8 +3,9 @@ import camerasMock from '../mocks/cameras.json';
 import forecastGridsMock from '../mocks/forecast_grids.json';
 import forecastsMock from '../mocks/forecasts.json';
 import { createReconnectingSocket } from '../utils/reconnect.js';
+import { apiBaseUrl, websocketUrl } from '../utils/network.js';
 
-export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000';
+export const API_URL = apiBaseUrl(import.meta.env.VITE_API_URL);
 export const USE_MOCKS = (import.meta.env.VITE_USE_MOCKS ?? 'true') === 'true';
 
 // Accounts of the mock mode: the two demonstration accounts of docs/demo.md, plus the
@@ -258,7 +259,7 @@ export function subscribeAlerts(onAlert, onStatus = () => {}) {
     return () => {};
   }
   return createReconnectingSocket({
-    url: `${API_URL.replace(/^http/, 'ws')}/ws/alerts`,
+    url: websocketUrl(API_URL, '/ws/alerts'),
     onMessage: onAlert,
     onStatus,
   });
@@ -385,7 +386,7 @@ export async function getPhotoUrl(username, version = '') {
 export function subscribePlatform(onEvent, onStatus = () => {}) {
   if (USE_MOCKS) return () => {};
   return createReconnectingSocket({
-    url: `${API_URL.replace(/^http/, 'ws')}/ws/platform`,
+    url: websocketUrl(API_URL, '/ws/platform'),
     onMessage: onEvent,
     onStatus,
   });

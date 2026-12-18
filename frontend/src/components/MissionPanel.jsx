@@ -4,6 +4,10 @@ import QRCode from 'qrcode';
 import { Copy, QrCode, Truck } from 'lucide-react';
 import { useMissions } from '../state/missions.jsx';
 import { MISSION_STEPS, isLocalOrigin, missionLabel, missionStep } from '../utils/missions.js';
+import { missionUrl, publicBaseUrl } from '../utils/network.js';
+
+// Address the phone opens: VITE_PUBLIC_URL (e.g. http://<pc-ip>:5173), else this page's origin.
+const PUBLIC_BASE = publicBaseUrl(import.meta.env.VITE_PUBLIC_URL);
 import { formatDateTime } from '../utils/platform.js';
 import { useToast } from './Toasts.jsx';
 import { Modal, Notice } from './ui.jsx';
@@ -25,7 +29,7 @@ export function MissionProgress({ status }) {
 function LinkModal({ created, onClose }) {
   const [qr, setQr] = useState(null);
   const toast = useToast();
-  const url = `${window.location.origin}${created.path}`;
+  const url = missionUrl(created.path, PUBLIC_BASE);
   useEffect(() => {
     QRCode.toDataURL(url, { margin: 1, width: 240, errorCorrectionLevel: 'M' }).then(setQr);
   }, [url]);
@@ -49,10 +53,10 @@ function LinkModal({ created, onClose }) {
               <Copy size={15} aria-hidden="true" /> Copier le lien
             </button>
           </div>
-          {isLocalOrigin(window.location.origin) && (
+          {isLocalOrigin(PUBLIC_BASE) && (
             <Notice kind="warning">
-              Adresse locale : un téléphone ne peut pas l'ouvrir. Ouvrez Saher par l'adresse réseau
-              de ce PC (voir docs/demo.md) puis recréez le lien.
+              Adresse locale : un téléphone ne peut pas l'ouvrir. Lancez Saher avec VITE_PUBLIC_URL
+              (adresse réseau de ce PC, voir docs/demo.md) puis recréez le lien.
             </Notice>
           )}
           <p className="muted small">
