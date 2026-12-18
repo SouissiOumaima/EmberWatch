@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Check, CheckCircle2, Clock, Printer, X, XCircle } from 'lucide-react';
-import { getAlertHistory, getEvidenceBox } from '../api/client.js';
+import { Polygon, Polyline, CircleMarker, Tooltip } from 'react-leaflet';
+import { USE_MOCKS, getAlertHistory, getEvidenceBox, getTriangulation } from '../api/client.js';
+import MissionPanel from '../components/MissionPanel.jsx';
 import EvidenceViewer from '../components/Evidence.jsx';
 import { useToast } from '../components/Toasts.jsx';
 import LiveMap from '../components/LiveMap.jsx';
@@ -9,7 +11,81 @@ import { EmptyState, Loading, Notice, StatusBadge } from '../components/ui.jsx';
 import { DISMISS_REASONS, dismissalPayload, reasonLabel } from '../constants/dismissReasons.js';
 import { useLive } from '../state/live.jsx';
 import { describeLocation } from '../utils/alertDisplay.js';
+import { imageDateFromFrame } from '../utils/missions.js';
 import { alertSummary, formatDateTime, formatPercent } from '../utils/platform.js';
+
+const km = (m) => `${(m / 1000).toFixed(1).replace('.', ',')} km`;
+
+function useTriangulation(alertId, count) {
+  const [result, setResult] = useState(null);
+  useEffect(() => {
+    if (USE_MOCKS) return;
+    getTriangulation(alertId)
+      .then(setResult)
+      .catch(() => setResult(null));
+  }, [alertId, count]);
+  return result;
+}
+
+function TriangulationCard({ t }) {
+  if (!t) return null;
+  return (
+    <div className="card" data-tour="triangulation">
+      <h2>Triangulation</h2>
+      {t.method === 'triangulation' ? (
+        <>
+          <p className="small">
+            Lignes de visée de <strong>deux caméras</strong> croisées : cette alerte et celle de{' '}
+            <strong>{t.with_camera}</strong> ({t.gap_min.toFixed(1).replace('.', ',')} min d'écart).
+          </p>
+          <dl className="kv">
+            <dt>Position</dt>
+            <dd>
+              {t.lat.toFixed(4).replace('.', ',')}, {t.lon.toFixed(4).replace('.', ',')}
+            </dd>
+            <dt>Ellipse à 95 %</dt>
+            <dd>
+              {km(t.semi_major_m)} × {km(t.semi_minor_m)} (demi-axes)
+            </dd>
+            <dt>Angle entre visées</dt>
+            <dd>{t.angle_between_deg.toFixed(1).replace('.', ',')}°</dd>
+            <dt>Distances</dt>
+            <dd>{t.ranges_m.map(km).join(' et ')}</dd>
+          </dl>
+          <p className="muted small">
+            Azimut = cap de la caméra + position de la boîte dans l'image (champ horizontal I5) ;
+            l'incertitude vient de la largeur de la boîte. Le cap I5 lui-même n'est pas vérifié.
+          </p>
+        </>
+      ) : (
+        <p className="small">
+          Pas de triangulation : {t.reason}. Position approximative ± 10 km conservée.
+          {t.azimuth_deg != null && (
+            <span className="muted"> Azimut de la boîte : {t.azimuth_deg.toFixed(1).replace('.', ',')}°.</span>
+          )}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function TriangulationLayer({ t, cameras }) {
+  if (t?.method !== 'triangulation') return null;
+  const color = '#1d4f91';
+  return (
+    <>
+      {cameras.map((c) => (
+        <Polyline key={c.camera_id} positions={[[c.lat, c.lon], [t.lat, t.lon]]} pathOptions={{ color, weight: 1.5, dashArray: '3 5' }} />
+      ))}
+      <Polygon positions={t.polygon} pathOptions={{ color, weight: 2, fillOpacity: 0.12 }}>
+        <Tooltip sticky>Ellipse d'incertitude à 95 %</Tooltip>
+      </Polygon>
+      <CircleMarker center={[t.lat, t.lon]} radius={6} pathOptions={{ color: '#fff', weight: 2, fillColor: color, fillOpacity: 1 }}>
+        <Tooltip>Position triangulée</Tooltip>
+      </CircleMarker>
+    </>
+  );
+}
 
 export function HistoryList({ events }) {
   if (!events) return <Loading label="Chargement de l'historique…" />;
@@ -63,6 +139,8 @@ export default function AlertDetail() {
   const alert = alerts.find((a) => a.alert_id === alertId);
   const camera = cameras.find((c) => c.camera_id === alert?.camera_id);
   const { history, box } = useAlertExtras(alertId, alert?.status);
+  const triangulation = useTriangulation(alertId, alerts.length);
+  const partner = cameras.find((c) => c.camera_id === triangulation?.with_camera);
   const [index, setIndex] = useState(0);
   const [dismissing, setDismissing] = useState(params.get('rejeter') === '1');
   const [reason, setReason] = useState('');
@@ -207,6 +285,11 @@ export default function AlertDetail() {
               <dd>{alert.camera_id}</dd>
               <dt>Détection</dt>
               <dd>{formatDateTime(alert.t_first_detection)}</dd>
+              <dt>Image d'origine</dt>
+              <dd>
+                {formatDateTime(imageDateFromFrame(frames[frames.length - 1])?.toISOString() ?? alert.t_first_detection)}
+                <div className="muted small">horodatage du fichier FIgLib (date réelle de la prise de vue)</div>
+              </dd>
               <dt>Confiance</dt>
               <dd>{formatPercent(alert.confidence)}</dd>
               <dt>Position</dt>
@@ -238,6 +321,8 @@ export default function AlertDetail() {
               </p>
             )}
           </div>
+          <TriangulationCard t={triangulation} />
+          <MissionPanel alert={alert} />
           <div className="card">
             <h2>Historique</h2>
             <HistoryList events={history} />
@@ -245,7 +330,18 @@ export default function AlertDetail() {
         </div>
       </div>
       <div className="card map-card" style={{ minHeight: 360 }}>
-        <LiveMap alerts={[alert]} cameras={camera ? [camera] : []} showLegend={false} />
+        <LiveMap
+          alerts={[alert]}
+          cameras={[camera, partner].filter(Boolean)}
+          showLegend={false}
+          points={
+            triangulation?.method === 'triangulation'
+              ? [...triangulation.polygon, ...[camera, partner].filter(Boolean).map((c) => [c.lat, c.lon])]
+              : null
+          }
+        >
+          <TriangulationLayer t={triangulation} cameras={[camera, partner].filter(Boolean)} />
+        </LiveMap>
       </div>
     </>
   );

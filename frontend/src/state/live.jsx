@@ -5,6 +5,7 @@ import {
   getCameras,
   getForecastGrids,
   getForecasts,
+  reportDisplay,
   subscribeAlerts,
 } from '../api/client.js';
 import { useNavigate } from 'react-router-dom';
@@ -67,6 +68,9 @@ export function LiveProvider({ children }) {
   const [connection, setConnection] = useState({ status: 'connecting', attempt: 0 });
   const [newIds, setNewIds] = useState({});
   const known = useRef(new Set());
+  // the socket replays the pending alerts on connect: until the first list is loaded, an alert
+  // is not « new » (no toast, no chime, no latency report for alerts already there)
+  const loaded = useRef(false);
   const soundRef = useRef(sound);
   soundRef.current = sound;
   const toast = useToast();
@@ -75,9 +79,10 @@ export function LiveProvider({ children }) {
   // the toast waits for the next paint, so that the alert card itself shows first
   announce.current = (alert) =>
     window.requestAnimationFrame(() =>
-      window.setTimeout(
-        () =>
-          toast({
+      window.setTimeout(() => {
+        // the alert card has been painted: its display time feeds the health page
+        reportDisplay(alert.alert_id, Date.now());
+        toast({
             tone: 'alert',
             title: 'Nouvelle alerte fumée',
             description: `Caméra ${alert.camera_id} · confiance ${Math.round(alert.confidence * 100)} %`,
@@ -85,9 +90,8 @@ export function LiveProvider({ children }) {
               label: 'Voir le détail',
               onClick: () => navigate(`/plateforme/alertes/${alert.alert_id}`),
             },
-          }),
-        0,
-      ),
+          });
+      }, 0),
     );
 
   const reloadAlerts = useCallback(
@@ -95,6 +99,7 @@ export function LiveProvider({ children }) {
       getAlerts()
         .then((list) => {
           list.forEach((a) => known.current.add(a.alert_id));
+          loaded.current = true;
           setAlerts(list);
         })
         .catch((e) => setError(e.message)),
@@ -124,7 +129,7 @@ export function LiveProvider({ children }) {
     ]).finally(() => setLoading(false));
     return subscribeAlerts(
       (alert) => {
-        const isNew = !known.current.has(alert.alert_id);
+        const isNew = loaded.current && !known.current.has(alert.alert_id);
         known.current.add(alert.alert_id);
         setAlerts((list) => upsert(list, alert));
         if (isNew && alert.status === 'PENDING_CONFIRMATION') {

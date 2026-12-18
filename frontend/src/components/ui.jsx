@@ -143,7 +143,7 @@ export function ConnectionIndicator({ state }) {
   return (
     <span className={`connection connection-${state.status}`} role="status" aria-live="polite">
       <span className="connection-dot" aria-hidden="true" />
-      {text}
+      <span className="connection-label">{text}</span>
     </span>
   );
 }

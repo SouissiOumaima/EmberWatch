@@ -20,6 +20,18 @@ import { MIN_DISPLAYED_PROBABILITY, PROBABILITY_BINS, probabilityColor } from '.
 import { STATUS_LABELS } from '../utils/platform.js';
 
 const METRES_PER_DEGREE = 111320;
+
+// Colours of the alert markers, by status (same as the badges).
+export const STATUS_COLORS = {
+  PENDING_CONFIRMATION: '#c40012',
+  CONFIRMED: '#c77700',
+  DISMISSED: '#8a948e',
+};
+const STATUS_LEGEND = [
+  ['En attente', STATUS_COLORS.PENDING_CONFIRMATION],
+  ['Confirmée', STATUS_COLORS.CONFIRMED],
+  ['Rejetée', STATUS_COLORS.DISMISSED],
+];
 const VIEW_RADIUS_M = 8000; // length of the drawn field of view (display only)
 const RAY_LENGTH_M = 15000; // length of the camera -> smoke line when the distance is unknown
 
@@ -126,6 +138,7 @@ export default function LiveMap({
   onSelect = () => {},
   points: forcedPoints = null,
   showLegend = true,
+  children = null,
 }) {
   const { theme } = usePrefs();
   const located = alerts.filter((a) => a.location);
@@ -207,7 +220,7 @@ export default function LiveMap({
                       ? [a.location.lat, a.location.lon]
                       : destination(camera.lat, camera.lon, a.bearing_deg, RAY_LENGTH_M)
                     : null;
-                const color = a.status === 'PENDING_CONFIRMATION' ? '#c40012' : a.status === 'CONFIRMED' ? '#c77700' : '#8a948e';
+                const color = STATUS_COLORS[a.status] ?? STATUS_COLORS.DISMISSED;
                 return (
                   <LayerGroup key={a.alert_id}>
                     <Circle
@@ -239,13 +252,20 @@ export default function LiveMap({
             </LayerGroup>
           </LayersControl.Overlay>
         </LayersControl>
+        {children}
       </MapContainer>
       {showLegend && (
         <div className="map-legend">
-          <div className="legend-row" style={{ marginBottom: 4 }}>
-            <span className="legend-swatch" style={{ background: '#c40012', borderRadius: '50%' }} /> Alerte en attente
-            <span className="legend-swatch" style={{ background: cameraColor, borderRadius: '50%', marginLeft: 8 }} /> Caméra
-          </div>
+          <ul className="legend-statuses" aria-label="Légende de la carte">
+            {STATUS_LEGEND.map(([label, color]) => (
+              <li key={label}>
+                <span className="legend-swatch round" style={{ background: color }} /> {label}
+              </li>
+            ))}
+            <li>
+              <span className="legend-swatch round" style={{ background: cameraColor }} /> Caméra
+            </li>
+          </ul>
           {withGrid.length > 0 ? (
             <>
               <div className="small muted">Probabilité de feu le lendemain</div>
