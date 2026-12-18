@@ -72,13 +72,23 @@ export function LiveProvider({ children }) {
   const toast = useToast();
   const navigate = useNavigate();
   const announce = useRef(null);
+  // the toast waits for the next paint, so that the alert card itself shows first
   announce.current = (alert) =>
-    toast({
-      tone: 'alert',
-      title: 'Nouvelle alerte fumée',
-      description: `Caméra ${alert.camera_id} · confiance ${Math.round(alert.confidence * 100)} %`,
-      action: { label: 'Voir le détail', onClick: () => navigate(`/plateforme/alertes/${alert.alert_id}`) },
-    });
+    window.requestAnimationFrame(() =>
+      window.setTimeout(
+        () =>
+          toast({
+            tone: 'alert',
+            title: 'Nouvelle alerte fumée',
+            description: `Caméra ${alert.camera_id} · confiance ${Math.round(alert.confidence * 100)} %`,
+            action: {
+              label: 'Voir le détail',
+              onClick: () => navigate(`/plateforme/alertes/${alert.alert_id}`),
+            },
+          }),
+        0,
+      ),
+    );
 
   const reloadAlerts = useCallback(
     () =>
