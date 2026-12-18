@@ -122,7 +122,7 @@ export default function Dashboard() {
       </div>
       {message && <Notice>{message}</Notice>}
       <div className="dashboard-grid">
-        <div className="card map-card">
+        <div className="card map-card" data-tour="map">
           <LiveMap
             alerts={alerts}
             cameras={cameras}
@@ -133,7 +133,7 @@ export default function Dashboard() {
             onSelect={setSelectedId}
           />
         </div>
-        <div className="card">
+        <div className="card" data-tour="queue">
           <h2>
             File d'alertes <span className="muted small">(par urgence)</span>
           </h2>

@@ -1,9 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
+  Activity,
   Bell,
   BellOff,
   Camera,
+  FileText,
+  FlaskConical,
+  History,
+  Radar,
+  ScrollText,
+  Truck,
+  UserRound,
   ChevronRight,
   CircleHelp,
   Home,
@@ -12,6 +20,7 @@ import {
   LineChart,
   ListChecks,
   LogOut,
+  Menu,
   MapPinned,
   Moon,
   PanelLeftClose,
@@ -25,12 +34,14 @@ import {
 } from 'lucide-react';
 import { USE_MOCKS } from '../api/client.js';
 import { requestNotifications, useLive } from '../state/live.jsx';
-import { usePrefs, useSession } from '../state/session.jsx';
-import { initials } from '../utils/accounts.js';
+import { readStored, usePrefs, useSession, writeStored } from '../state/session.jsx';
+import { tourKey } from '../utils/tour.js';
+import Tour from './Tour.jsx';
 import CommandPalette from './CommandPalette.jsx';
 import { PageTransition } from './motion.jsx';
 import { ConnectionIndicator, Modal, Notice } from './ui.jsx';
 import { SaherMark } from './brand/SaherLogo.jsx';
+import Avatar from './Avatar.jsx';
 
 export const SHORTCUTS = [
   ['Ctrl K', 'Palette de commandes : aller à une page, ouvrir une alerte'],
@@ -44,12 +55,20 @@ export const SHORTCUTS = [
 ];
 
 const PAGES = [
-  { to: '/plateforme', label: 'Tableau de bord', icon: LayoutDashboard, end: true, keywords: 'carte file accueil' },
+  { to: '/plateforme', label: 'Tableau de bord', icon: LayoutDashboard, end: true, keywords: 'carte file accueil', tour: 'nav-dashboard' },
   { to: '/plateforme/alertes', label: 'Alertes', icon: ListChecks, keywords: 'historique csv export' },
+  { to: '/plateforme/missions', label: 'Missions terrain', icon: Truck, keywords: 'équipe qr code pompiers', tour: 'nav-missions' },
+  { to: '/plateforme/rejeu', label: 'Rejeu', icon: History, keywords: 'replay temps lecture', tour: 'nav-replay' },
+  { to: '/plateforme/rapport-de-garde', label: 'Rapport de garde', icon: FileText, keywords: 'pdf période imprimer' },
   { to: '/plateforme/cameras', label: 'Caméras', icon: Camera, keywords: 'tours réseau' },
-  { to: '/plateforme/tunisie', label: 'Tunisie', icon: MapPinned, keywords: 'forêts zones étude' },
+  { to: '/plateforme/tunisie', label: 'Tunisie', icon: MapPinned, keywords: 'forêts zones étude tour virtuelle' },
   { to: '/plateforme/analyse', label: 'Analyse', icon: LineChart, admin: true, keywords: 'statistiques motifs' },
-  { to: '/plateforme/utilisateurs', label: 'Utilisateurs', icon: Users, admin: true, keywords: 'comptes rôles validation' },
+  { to: '/plateforme/labo-seuil', label: 'Labo du seuil', icon: FlaskConical, admin: true, keywords: 'figlib fausses alarmes rappel précision', tour: 'nav-lab' },
+  { to: '/plateforme/couverture', label: 'Couverture', icon: Radar, admin: true, keywords: 'cônes portée zones non couvertes' },
+  { to: '/plateforme/sante', label: 'Santé du système', icon: Activity, admin: true, keywords: 'latence websocket uptime', tour: 'nav-health' },
+  { to: '/plateforme/journal', label: "Journal d'audit", icon: ScrollText, admin: true, keywords: 'audit traces connexions csv' },
+  { to: '/plateforme/utilisateurs', label: 'Utilisateurs', icon: Users, admin: true, keywords: 'comptes rôles validation', tour: 'nav-users' },
+  { to: '/plateforme/profil', label: 'Mon profil', icon: UserRound, hidden: true, keywords: 'photo mot de passe téléphone compte' },
 ];
 
 function pageTitle(pathname) {
@@ -70,11 +89,12 @@ function useNarrow(query = '(max-width: 1200px) and (min-width: 821px)') {
   return narrow;
 }
 
-function NavItem({ to, icon: Icon, children, count, end, collapsed }) {
+function NavItem({ to, icon: Icon, children, count, end, collapsed, tour }) {
   return (
     <NavLink
       to={to}
       end={end}
+      data-tour={tour}
       className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
       title={collapsed ? children : undefined}
     >
@@ -96,6 +116,8 @@ export default function AppLayout() {
   const [openOnNarrow, setOpenOnNarrow] = useState(false);
   const { connection, alerts, error } = useLive();
   const [help, setHelp] = useState(false);
+  const [drawer, setDrawer] = useState(false);
+  const [tour, setTour] = useState(false);
   const [palette, setPalette] = useState(false);
   const [permission, setPermission] = useState(() =>
     typeof Notification === 'undefined' ? 'denied' : Notification.permission,
@@ -112,6 +134,30 @@ export default function AppLayout() {
   const pending = pendingAlerts.length;
   const pages = PAGES.filter((p) => !p.admin || isAdmin);
   const [section, detail] = pageTitle(pathname);
+
+  // guided tour at the first login of this account (on the dashboard), unless turned off
+  useEffect(() => {
+    if (!user || readStored(tourKey(user.username), null) || pathname !== '/plateforme') return undefined;
+    const id = setTimeout(() => setTour(true), 1200);
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.username]);
+  const closeTour = useCallback(
+    (off) => {
+      setTour(false);
+      if (off && user) writeStored(tourKey(user.username), 'off');
+    },
+    [user],
+  );
+
+  // phone and small tablet: the menu is a drawer, closed after each navigation
+  useEffect(() => setDrawer(false), [pathname]);
+  useEffect(() => {
+    if (!drawer) return undefined;
+    const onKey = (e) => e.key === 'Escape' && setDrawer(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [drawer]);
 
   const signOut = () => {
     logout();
@@ -177,6 +223,11 @@ export default function AppLayout() {
         run: toggleSidebar,
       },
       { id: 'help', group: 'Actions', label: 'Raccourcis clavier', icon: Keyboard, hint: '?', run: () => setHelp(true) },
+      { id: 'tour', group: 'Actions', label: 'Relancer la visite guidée', icon: CircleHelp, keywords: 'aide visite tutoriel', run: () => {
+          navigate('/plateforme');
+          setTimeout(() => setTour(true), 400);
+        },
+      },
       { id: 'home', group: 'Actions', label: "Page d'accueil publique", icon: Home, run: () => navigate('/') },
       { id: 'logout', group: 'Actions', label: 'Se déconnecter', icon: LogOut, keywords: 'quitter', run: signOut },
     ],
@@ -185,11 +236,12 @@ export default function AppLayout() {
   );
 
   return (
-    <div className={`app${collapsed ? ' collapsed' : ''}`}>
+    <div className={`app${collapsed ? ' collapsed' : ''}${drawer ? ' drawer-open' : ''}`}>
       <a href="#contenu" className="skip-link">
         Aller au contenu
       </a>
-      <nav className="sidebar" aria-label="Navigation principale">
+      <div className="drawer-backdrop" onClick={() => setDrawer(false)} aria-hidden="true" />
+      <nav className="sidebar" id="menu-principal" aria-label="Navigation principale">
         <div className="sidebar-head">
           <NavLink to="/" className="brand" title="Saher : page d'accueil">
             <SaherMark size={30} className="brand-svg" />
@@ -206,16 +258,16 @@ export default function AppLayout() {
             {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
           </button>
         </div>
-        <button type="button" className="cmdk-trigger" onClick={() => setPalette(true)} title="Rechercher (Ctrl K)">
+        <button type="button" className="cmdk-trigger" data-tour="search" onClick={() => setPalette(true)} title="Rechercher (Ctrl K)">
           <Search size={16} aria-hidden="true" />
           <span className="nav-label">Rechercher…</span>
           <kbd>Ctrl K</kbd>
         </button>
         <span className="nav-section">Surveillance</span>
         {pages
-          .filter((p) => !p.admin)
+          .filter((p) => !p.admin && !p.hidden)
           .map((p) => (
-            <NavItem key={p.to} to={p.to} icon={p.icon} end={p.end} collapsed={collapsed} count={p.end ? pending : 0}>
+            <NavItem key={p.to} to={p.to} icon={p.icon} end={p.end} collapsed={collapsed} count={p.end ? pending : 0} tour={p.tour}>
               {p.label}
             </NavItem>
           ))}
@@ -226,14 +278,14 @@ export default function AppLayout() {
             {pages
               .filter((p) => p.admin)
               .map((p) => (
-                <NavItem key={p.to} to={p.to} icon={p.icon} collapsed={collapsed}>
+                <NavItem key={p.to} to={p.to} icon={p.icon} collapsed={collapsed} tour={p.tour}>
                   {p.label}
                 </NavItem>
               ))}
           </>
         )}
         <div className="sidebar-foot">
-          <button type="button" className="nav-link as-button" onClick={() => setHelp(true)} title={collapsed ? 'Aide (?)' : undefined}>
+          <button type="button" className="nav-link as-button" data-tour="help" onClick={() => setHelp(true)} title={collapsed ? 'Aide (?)' : undefined}>
             <CircleHelp size={18} aria-hidden="true" />
             <span className="nav-label">Aide et raccourcis</span>
           </button>
@@ -245,6 +297,16 @@ export default function AppLayout() {
       </nav>
       <div className="main">
         <header className="topbar">
+          <button
+            type="button"
+            className="icon-btn menu-btn"
+            onClick={() => setDrawer((d) => !d)}
+            aria-label={drawer ? 'Fermer le menu' : 'Ouvrir le menu'}
+            aria-expanded={drawer}
+            aria-controls="menu-principal"
+          >
+            <Menu size={20} />
+          </button>
           <span className="topbar-title">
             {detail ? (
               <>
@@ -290,15 +352,13 @@ export default function AppLayout() {
           >
             {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
           </button>
-          <span className="user-chip">
-            <span className="avatar" aria-hidden="true">
-              {initials(user?.name)}
-            </span>
+          <NavLink to="/plateforme/profil" className="user-chip" title="Mon profil" data-tour="profile">
+            <Avatar user={user} />
             <span className="user-meta">
               <strong>{user?.name}</strong>
               <span className="muted">{isAdmin ? 'Administration' : 'Opérateur'}</span>
             </span>
-          </span>
+          </NavLink>
         </header>
         <main className="content" id="contenu" tabIndex={-1}>
           {USE_MOCKS && (
@@ -313,8 +373,25 @@ export default function AppLayout() {
         </main>
       </div>
       {palette && <CommandPalette commands={commands} onClose={() => setPalette(false)} />}
+      {tour && <Tour role={user?.role} onClose={closeTour} />}
       {help && (
         <Modal title="Aide et raccourcis clavier" onClose={() => setHelp(false)}>
+          <div className="actions" style={{ marginBottom: '0.8rem' }}>
+            <button
+              type="button"
+              className="btn btn-primary btn-sm"
+              onClick={() => {
+                setHelp(false);
+                navigate('/plateforme');
+                setTimeout(() => setTour(true), 400);
+              }}
+            >
+              Relancer la visite guidée
+            </button>
+            <span className="muted small">
+              {isAdmin ? 'Visite administrateur' : 'Visite opérateur'} : les zones de l'écran, une par une.
+            </span>
+          </div>
           <table className="shortcuts">
             <tbody>
               {SHORTCUTS.map(([key, text]) => (

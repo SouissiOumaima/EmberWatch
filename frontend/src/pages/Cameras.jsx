@@ -150,7 +150,7 @@ export default function Cameras() {
         </div>
       ) : (
         <div className="table-wrap">
-          <table>
+          <table className="cards-on-mobile">
             <thead>
               <tr>
                 <th>Caméra</th>
@@ -169,27 +169,27 @@ export default function Cameras() {
             <tbody>
               {rows.slice(0, shown).map((c) => (
                 <tr key={c.camera_id}>
-                  <td>
+                  <td data-label="Caméra">
                     <strong>{c.camera_id}</strong>
                     <div className="muted small">{c.viewpoint ?? '—'}</div>
                   </td>
-                  <td className="small">
+                  <td className="small" data-label="Position">
                     {c.lat.toFixed(4)}, {c.lon.toFixed(4)} · {Math.round(c.height_m)} m
                   </td>
-                  <td className="small">
+                  <td className="small" data-label="Cap · champ">
                     {c.heading_deg}° · {c.hfov_deg}°{c.orientation_uncertain ? ' (cap incertain)' : ''}
                   </td>
-                  <td className="small">
+                  <td className="small" data-label="Image">
                     {c.image_width} × {c.image_height}
                   </td>
-                  <td>
+                  <td data-label="État">
                     <span className="badge badge-dismissed" title="Aucun signal de vie remonté par le prototype">
                       Non remonté
                     </span>
                   </td>
-                  <td className="small">{lastAlert[c.camera_id] ? formatDateTime(lastAlert[c.camera_id].t_first_detection) : '—'}</td>
+                  <td className="small" data-label="Dernière alerte">{lastAlert[c.camera_id] ? formatDateTime(lastAlert[c.camera_id].t_first_detection) : '—'}</td>
                   {isAdmin && (
-                    <td>
+                    <td data-label="">
                       <button type="button" className="btn btn-sm" onClick={() => setEditing({ camera: c, isNew: false })}>
                         <Pencil size={14} aria-hidden="true" /> Modifier
                       </button>

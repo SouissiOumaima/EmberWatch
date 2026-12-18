@@ -101,7 +101,7 @@ export default function Alerts() {
         </div>
       ) : (
         <div className="table-wrap">
-          <table>
+          <table className="cards-on-mobile">
             <thead>
               <tr>
                 <th>Détection (UTC)</th>
@@ -119,16 +119,16 @@ export default function Alerts() {
                 const loc = describeLocation(a.location);
                 return (
                   <tr key={a.alert_id}>
-                    <td>{formatDateTime(a.t_first_detection)}</td>
-                    <td>{a.camera_id}</td>
-                    <td>{formatPercent(a.confidence)}</td>
-                    <td className="small">
+                    <td data-label="Détection">{formatDateTime(a.t_first_detection)}</td>
+                    <td data-label="Caméra">{a.camera_id}</td>
+                    <td data-label="Confiance">{formatPercent(a.confidence)}</td>
+                    <td className="small" data-label="Position">
                       {loc.text} {loc.uncertainty}
                     </td>
-                    <td>
+                    <td data-label="Statut">
                       <StatusBadge status={a.status} />
                     </td>
-                    <td>
+                    <td data-label="">
                       <Link to={`/plateforme/alertes/${a.alert_id}`}>Ouvrir</Link>
                     </td>
                   </tr>
