@@ -1,10 +1,12 @@
 """Routes of the operator platform, next to the alerts API (outside the I3 contract).
 
-- `POST /auth/login`, `GET /auth/me`, `GET /users`: demonstration accounts with two roles,
-  operator and admin. They are fixed in this file and documented in docs/demo.md: a
-  prototype login for the defence, not an authentication system for production. Tokens live
-  in memory and are lost when the API restarts. The I3 routes stay open, as before, so the
-  worker keeps publishing without an account.
+- `POST /auth/register`, `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`: accounts
+  stored in a database with bcrypt hashes (`accounts.py`). A new account waits for an admin.
+  Tokens live in memory and are lost when the API restarts (the user logs in again). The I3
+  routes stay open, as before, so the worker keeps publishing without an account.
+- `GET /users`, `PATCH /users/{username}` (admin): validate, refuse, disable an account or
+  change its role.
+- `POST /auth/password-reset`: answers honestly that no e-mail can be sent from this server.
 - `GET /alerts/{id}/history`, `GET /decisions`: audit trail (reception, decision, operator,
   times) kept by the alert service.
 - `GET /alerts/{id}/evidence-box`: the alert box in the pixels of the preprocessed evidence
@@ -15,15 +17,22 @@
 
 from __future__ import annotations
 
-import hmac
 import secrets
 from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Header, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
+from backend.app.alerts.accounts import (
+    Account,
+    AccountError,
+    AccountStore,
+    Role,
+    Status,
+    get_account_store,
+)
 from backend.app.alerts.cameras import _cameras_or_503, set_camera
 from backend.app.alerts.service import AlertService, get_alert_service
 from emberwatch.common.contracts import CameraMeta
@@ -31,17 +40,6 @@ from emberwatch.temporal_detection.data.figlib import CROP_TOP, RESIZE
 
 router = APIRouter(tags=["platform"])
 
-Role = Literal["operator", "admin"]
-
-# Demonstration accounts (docs/demo.md). Not for production.
-DEMO_USERS: dict[str, dict[str, str]] = {
-    "operateur": {
-        "password": "emberwatch-operateur",
-        "name": "Opérateur de démo",
-        "role": "operator",
-    },
-    "admin": {"password": "emberwatch-admin", "name": "Administratrice de démo", "role": "admin"},
-}
 _tokens: dict[str, str] = {}
 
 
@@ -50,10 +48,23 @@ class Credentials(BaseModel):
     password: str
 
 
+class Registration(BaseModel):
+    name: str = Field(max_length=120)
+    email: str = Field(max_length=254)
+    password: str = Field(max_length=256)
+    requested_role: Role = "operator"
+
+
 class User(BaseModel):
     username: str
     name: str
     role: Role
+    email: str | None = None
+    status: Status = "active"
+    requested_role: Role | None = None
+    created_at: datetime | None = None
+    reviewed_by: str | None = None
+    reviewed_at: datetime | None = None
 
 
 class Session(BaseModel):
@@ -61,27 +72,61 @@ class Session(BaseModel):
     user: User
 
 
-def _user(username: str) -> User:
-    entry = DEMO_USERS[username]
-    return User(username=username, name=entry["name"], role=entry["role"])
+class Review(BaseModel):
+    status: Literal["active", "rejected", "disabled"] | None = None
+    role: Role | None = None
+
+
+class PasswordReset(BaseModel):
+    email: str = Field(max_length=254)
+
+
+def _user(account: Account) -> User:
+    return User.model_validate(account, from_attributes=True)
+
+
+def _refuse(error: AccountError) -> HTTPException:
+    return HTTPException(status_code=error.status_code, detail=error.detail)
+
+
+@router.post("/auth/register", response_model=User, status_code=201)
+def register(registration: Registration, store: AccountStore = Depends(get_account_store)) -> User:
+    try:
+        account = store.register(
+            registration.name,
+            registration.email,
+            registration.password,
+            registration.requested_role,
+        )
+    except AccountError as error:
+        raise _refuse(error) from error
+    return _user(account)
 
 
 @router.post("/auth/login", response_model=Session)
-def login(credentials: Credentials) -> Session:
-    entry = DEMO_USERS.get(credentials.username)
-    if entry is None or not hmac.compare_digest(entry["password"], credentials.password):
-        raise HTTPException(status_code=401, detail="identifiant ou mot de passe incorrect")
+def login(credentials: Credentials, store: AccountStore = Depends(get_account_store)) -> Session:
+    try:
+        account = store.authenticate(credentials.username, credentials.password)
+    except AccountError as error:
+        raise _refuse(error) from error
     token = secrets.token_urlsafe(32)
-    _tokens[token] = credentials.username
-    return Session(token=token, user=_user(credentials.username))
+    _tokens[token] = account.username
+    return Session(token=token, user=_user(account))
 
 
-def current_user(authorization: str | None = Header(default=None)) -> User:
-    token = (authorization or "").removeprefix("Bearer ").strip()
-    username = _tokens.get(token)
-    if username is None:
+def _token(authorization: str | None) -> str:
+    return (authorization or "").removeprefix("Bearer ").strip()
+
+
+def current_user(
+    authorization: str | None = Header(default=None),
+    store: AccountStore = Depends(get_account_store),
+) -> User:
+    username = _tokens.get(_token(authorization))
+    account = store.get(username) if username else None
+    if account is None or account.status != "active":
         raise HTTPException(status_code=401, detail="connexion requise")
-    return _user(username)
+    return _user(account)
 
 
 def admin_user(user: User = Depends(current_user)) -> User:
@@ -90,14 +135,48 @@ def admin_user(user: User = Depends(current_user)) -> User:
     return user
 
 
+@router.post("/auth/logout", status_code=204)
+def logout(authorization: str | None = Header(default=None)) -> None:
+    _tokens.pop(_token(authorization), None)
+
+
 @router.get("/auth/me", response_model=User)
 def me(user: User = Depends(current_user)) -> User:
     return user
 
 
+@router.post("/auth/password-reset", status_code=503)
+def password_reset(_: PasswordReset) -> None:
+    """No mail server is configured: say so rather than pretend a link was sent."""
+    raise HTTPException(
+        status_code=503,
+        detail="l'envoi d'e-mails n'est pas configuré sur ce serveur : "
+        "demandez à un administrateur de la plateforme",
+    )
+
+
 @router.get("/users", response_model=list[User])
-def list_users(_: User = Depends(admin_user)) -> list[User]:
-    return [_user(name) for name in DEMO_USERS]
+def list_users(
+    _: User = Depends(admin_user), store: AccountStore = Depends(get_account_store)
+) -> list[User]:
+    return [_user(account) for account in store.list()]
+
+
+@router.patch("/users/{username}", response_model=User)
+def review_user(
+    username: str,
+    review: Review,
+    admin: User = Depends(admin_user),
+    store: AccountStore = Depends(get_account_store),
+) -> User:
+    try:
+        account = store.review(username, admin.username, status=review.status, role=review.role)
+    except AccountError as error:
+        raise _refuse(error) from error
+    if account.status != "active":
+        for token in [t for t, name in _tokens.items() if name == username]:
+            del _tokens[token]
+    return _user(account)
 
 
 class HistoryEvent(BaseModel):

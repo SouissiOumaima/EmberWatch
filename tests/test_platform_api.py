@@ -1,4 +1,4 @@
-"""Routes of the operator platform: demo login, audit trail, evidence box, admin camera edits."""
+"""Routes of the operator platform: accounts, audit trail, evidence box, admin camera edits."""
 
 from uuid import uuid4
 
@@ -6,6 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from backend.app.alerts import service as alert_service
+from backend.app.alerts.accounts import get_account_store
 from backend.app.alerts.cameras import clear_camera_edits, load_cameras
 from backend.app.alerts.platform import box_in_evidence_frame
 from backend.app.config import get_settings
@@ -19,13 +20,17 @@ EXAMPLE_ID = "5c2e8f4a-1b7d-4c3e-9a26-3f0d8e7b6a51"  # contract example, camera 
 @pytest.fixture
 def client(monkeypatch):
     monkeypatch.setenv("ALERTS_BACKEND", "memory")
+    monkeypatch.setenv("ACCOUNTS_DATABASE_URL", "sqlite://")
+    monkeypatch.setenv("EMBERWATCH_BCRYPT_ROUNDS", "4")
     get_settings.cache_clear()
+    get_account_store.cache_clear()
     alert_service._service = None
     clear_camera_edits()
     with TestClient(app) as client:
         yield client
     alert_service._service = None
     clear_camera_edits()
+    get_account_store.cache_clear()
     get_settings.cache_clear()
 
 
@@ -47,11 +52,13 @@ def test_demo_accounts_log_in_with_their_role(client):
     response = client.post(
         "/auth/login", json={"username": "admin", "password": "emberwatch-admin"}
     )
-    assert response.json()["user"] == {
-        "username": "admin",
-        "name": "Administratrice de démo",
-        "role": "admin",
-    }
+    user = response.json()["user"]
+    assert (user["username"], user["name"], user["role"], user["status"]) == (
+        "admin",
+        "Administratrice de démo",
+        "admin",
+        "active",
+    )
     assert client.get("/auth/me", headers=operator(client)).json()["role"] == "operator"
 
 
@@ -67,7 +74,7 @@ def test_users_are_listed_for_admins_only(client):
     assert client.get("/users", headers=operator(client)).status_code == 403
     users = client.get("/users", headers=admin(client)).json()
     assert {u["username"]: u["role"] for u in users} == {"operateur": "operator", "admin": "admin"}
-    assert all("password" not in u for u in users)
+    assert all(not any("password" in key for key in u) for u in users)
 
 
 def test_history_keeps_reception_then_decision_with_operator(client):
