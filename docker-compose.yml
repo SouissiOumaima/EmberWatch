@@ -45,6 +45,8 @@ services:
     # Demo configuration (model card of M3): baseline encoder in ONNX FP32 + calibrated alert
     # rule at its best-F1 operating point. Expected in ./models: baseline_best.pt,
     # alert_rules.json (calibrate_alert_rule) and onnx/ (export_onnx).
+    # --dated-calibrations: heading and tilt of the day for the sequences listed in
+    # camera_calibrations.json (Whittier 2017 on syp-n); the other cameras keep cameras.json.
     command: >-
       --frames-root /app/data/interim/figlib_1040x1856
       --encoder /app/models/baseline_best.pt
@@ -54,6 +56,7 @@ services:
       --speed ${WORKER_SPEED:-2}
       --api-url http://backend:8000
       --report /app/data/replay_report.json
+      --dated-calibrations
     volumes:
       - ./data:/app/data
       - ./models:/app/models
