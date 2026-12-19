@@ -45,3 +45,19 @@ def test_mock_alert_ids_are_stable():
     first = build_demo_mocks.mock_alert_id("20180718_FIRE_syp-w-mobo-c")
     assert first == build_demo_mocks.mock_alert_id("20180718_FIRE_syp-w-mobo-c")
     assert first != build_demo_mocks.mock_alert_id("20200614_DrumCanyon_syp-w-mobo-c")
+
+
+def test_mock_forecasts_have_a_grid_with_the_raster_bounds():
+    forecasts = json.loads((MOCKS / "forecasts.json").read_text(encoding="utf-8"))
+    grids = json.loads((MOCKS / "forecast_grids.json").read_text(encoding="utf-8"))
+    assert {f["forecast_id"] for f in forecasts} == set(grids)
+    for grid in grids.values():
+        (south, west), (north, east) = grid["bounds"]
+        assert south < north and west < east
+        values = [v for row in grid["probabilities"] for v in row]
+        assert values and all(0.0 <= v <= 1.0 for v in values)
+
+
+def test_mock_grid_rounds_probabilities():
+    grid = {"bounds": [[0, 0], [1, 1]], "probabilities": [[0.123456, 0.9]]}
+    assert build_demo_mocks.mock_grid(grid)["probabilities"] == [[0.123, 0.9]]

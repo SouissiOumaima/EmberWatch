@@ -1,16 +1,20 @@
-"""Rebuild the dashboard mock data (frontend/src/mocks) from real FIgLib cameras and alerts.
+"""Rebuild the dashboard mock data (frontend/src/mocks) for the demo video scenario.
 
-The mock mode of the dashboard (VITE_USE_MOCKS=true) used to show invented Tunisian cameras
-(CAM-01 to CAM-07) that are not in the I5 camera file. This script replaces them with the two
-Santa Ynez Peak cameras of FIgLib (syp-n, syp-w, values copied from cameras.json) and with
-alerts produced by the real demo pipeline on their FIgLib test sequences: cached M2 detections
-(predict_figlib.py), the k-of-n rule chosen on val, build_alert() and locate() with the DEM.
-Nothing is typed by hand except the statuses, which are display states of the mock (one
-alert shown as confirmed, the others pending).
+Scenario: « Whittier 2017 (détection) / Alisal 2021 (prévision) » around Santa Ynez Peak.
 
-Needs data/ (not in Git): the cached detections, the preprocessed FIgLib frames index and the
-DEM tiles (scripts/geolocation/download_dem.py); without the DEM, locate() falls back to the
-camera position and the mock shows it.
+- Cameras: the two Santa Ynez Peak cameras of FIgLib (syp-n, syp-w), copied from cameras.json
+  (they replace the invented Tunisian CAM-01 to CAM-07, which are not in the I5 file).
+- Alert: the real demo pipeline on the FIgLib test sequence of the Whittier fire (syp-n):
+  cached M2 detections (predict_figlib.py), the k-of-n rule chosen on val, build_alert() and
+  locate() with the DEM, with the dated calibration of that sequence (member 3's
+  camera_calibrations.json, as `demo_replay.py --dated-calibrations` and the worker). Only the
+  status is set by hand (pending).
+- Forecast: member 3's calibrated I6 forecast of the Alisal Fire (fire_25639187, 2021-10-13)
+  from data/forecasts/, and its coarse grid computed by the API's own reader (block means).
+
+Needs data/ (not in Git): the cached detections, the preprocessed FIgLib frames index, the DEM
+tiles (scripts/geolocation/download_dem.py) and the forecast (i6_calibrated_santa_barbara.zip
+unzipped into data/forecasts/).
 
     python scripts/frame_detection/build_demo_mocks.py
 """
@@ -37,12 +41,11 @@ CAMERA_FIELDS = (
     "image_height",
     "tilt_deg",
 )
-# FIgLib test sequences of the two Santa Ynez Peak cameras, and the display state of each mock
-SEQUENCES = {
-    "20170708_Whittier_syp-n-mobo-c": "PENDING_CONFIRMATION",
-    "20200614_DrumCanyon_syp-w-mobo-c": "PENDING_CONFIRMATION",
-    "20180718_FIRE_syp-w-mobo-c": "CONFIRMED",
-}
+# FIgLib test sequence of the scenario and the display state of its mock alert
+SEQUENCES = {"20170708_Whittier_syp-n-mobo-c": "PENDING_CONFIRMATION"}
+FORECAST_JSON = REPO / "data/forecasts/fire_25639187_2021-10-13_forecast.json"
+CALIBRATIONS = REPO / "src/emberwatch/geolocation/camera_calibrations.json"
+GRID_DECIMALS = 3
 CAMERAS = ("syp-n-mobo-c", "syp-w-mobo-c")
 # stable ids, so a rebuild does not change the mock file when nothing else changes
 ID_NAMESPACE = uuid.UUID("7d0d6b0e-5a43-4f0b-9d0c-2f1c0e0a5e11")
@@ -83,15 +86,38 @@ def first_alert(sequence_id: str, start_offset: int = -600) -> dict | None:
     for step in replay(frames, cached_detector(demo.DEFAULT_CACHE), rule):
         seen.append(f"{sequence_id}/{Path(step.frame['path']).name}")
         if step.fired:
+            camera = demo.camera_for_sequence(
+                cameras, str(step.frame["camera_id"]), sequence_id, CALIBRATIONS
+            )
             alert = build_alert(
                 step,
                 seen[-4:],
-                cameras.get(str(step.frame["camera_id"])),
+                camera,
                 locate=locate,
                 frame_size=load_frame_sizes().get(sequence_id),
             )
             return json.loads(alert.model_dump_json())
     return None
+
+
+def mock_grid(grid: dict, decimals: int = GRID_DECIMALS) -> dict:
+    """Coarse grid of the API ({bounds, probabilities}) with rounded probabilities."""
+    rows = grid["probabilities"]
+    return {
+        "bounds": grid["bounds"],
+        "probabilities": [[round(float(v), decimals) for v in row] for row in rows],
+    }
+
+
+def forecast_mocks(forecast_json: Path) -> tuple[list[dict], dict]:
+    """The I6 record and its map grid, read as the API reads them."""
+    sys.path.insert(0, str(REPO / "backend"))
+    from app.forecasts.raster import coarse_grid, read_probability_geotiff
+
+    record = json.loads(forecast_json.read_text(encoding="utf-8"))
+    raster_path = forecast_json.parent.parent / record["raster"]
+    grid = coarse_grid(read_probability_geotiff(raster_path))
+    return [record], {record["forecast_id"]: mock_grid(grid)}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -119,7 +145,15 @@ def main(argv: list[str] | None = None) -> int:
             f"{location.get('method')} +/- {location.get('uncertainty_m')} m"
         )
 
-    for name, payload in (("cameras.json", cameras), ("alerts.json", alerts)):
+    forecasts, grids = forecast_mocks(FORECAST_JSON)
+    print(f"forecast {forecasts[0]['fire_event_id']} for {forecasts[0]['issued_for']}")
+
+    for name, payload in (
+        ("cameras.json", cameras),
+        ("alerts.json", alerts),
+        ("forecasts.json", forecasts),
+        ("forecast_grids.json", grids),
+    ):
         (args.out / name).write_text(
             json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
         )
