@@ -1,68 +1,104 @@
 [
   {
     "schema_version": "1.0",
-    "alert_id": "5c2e8f4a-1b7d-4c3e-9a26-3f0d8e7b6a51",
-    "camera_id": "CAM-03",
-    "sequence_id": "20240718_FIRE_cam03",
-    "t_first_detection": "2024-07-18T16:24:10Z",
-    "confidence": 0.92,
-    "box": [1810, 942, 2075, 1180],
-    "tiles": [41, 42, 57],
-    "evidence_frames": ["t-3min.jpg", "t-2min.jpg", "t-1min.jpg", "t0.jpg"],
-    "bearing_deg": 212.4,
-    "elevation_deg": -1.8,
+    "alert_id": "eb04e83b-91a5-5689-9c3e-b9ce5cb9b11e",
+    "camera_id": "syp-n-mobo-c",
+    "sequence_id": "20170708_Whittier_syp-n-mobo-c",
+    "t_first_detection": "2017-07-08T20:41:43Z",
+    "confidence": 0.6462,
+    "box": [
+      1489.8,
+      984.7,
+      1763.1,
+      1079.9
+    ],
+    "tiles": [],
+    "evidence_frames": [
+      "20170708_Whittier_syp-n-mobo-c/1499546323_+00060.jpg",
+      "20170708_Whittier_syp-n-mobo-c/1499546383_+00120.jpg",
+      "20170708_Whittier_syp-n-mobo-c/1499546443_+00180.jpg",
+      "20170708_Whittier_syp-n-mobo-c/1499546503_+00240.jpg"
+    ],
+    "bearing_deg": null,
+    "elevation_deg": null,
     "location": {
-      "lat": 36.7421,
-      "lon": 10.1284,
-      "uncertainty_m": 850,
+      "lat": 34.68871423954521,
+      "lon": -119.96734566182019,
+      "uncertainty_m": 2259.6560928765443,
       "method": "DEM_RAY"
     },
     "status": "PENDING_CONFIRMATION",
     "models": {
-      "M3": "st-smoke@1.2",
-      "M5": "locate@0.1"
+      "M2": "yolo-smoke-sahi-k2of5@0.1",
+      "M5": "locate (I2)"
     }
   },
   {
     "schema_version": "1.0",
-    "alert_id": "8d4b1e7c-2f9a-4c56-a3e8-5b0f6d9c2a17",
-    "camera_id": "CAM-07",
-    "sequence_id": "20240718_FIRE_cam07",
-    "t_first_detection": "2024-07-18T13:02:45Z",
-    "confidence": 0.81,
-    "box": [920, 610, 1104, 788],
-    "tiles": [22, 23],
-    "evidence_frames": ["t-3min.jpg", "t-2min.jpg", "t-1min.jpg", "t0.jpg"],
-    "bearing_deg": 64.9,
-    "elevation_deg": -0.7,
+    "alert_id": "b8349b35-b813-5f88-a7c2-eb10336b11df",
+    "camera_id": "syp-w-mobo-c",
+    "sequence_id": "20200614_DrumCanyon_syp-w-mobo-c",
+    "t_first_detection": "2020-06-14T19:55:49Z",
+    "confidence": 0.4925,
+    "box": [
+      1352.3,
+      772.3,
+      1400.8,
+      814.5
+    ],
+    "tiles": [],
+    "evidence_frames": [
+      "20200614_DrumCanyon_syp-w-mobo-c/1592164369_+00120.jpg",
+      "20200614_DrumCanyon_syp-w-mobo-c/1592164429_+00180.jpg",
+      "20200614_DrumCanyon_syp-w-mobo-c/1592164489_+00240.jpg",
+      "20200614_DrumCanyon_syp-w-mobo-c/1592164549_+00300.jpg"
+    ],
+    "bearing_deg": null,
+    "elevation_deg": null,
     "location": {
-      "lat": 36.8835,
-      "lon": 10.3127,
-      "uncertainty_m": 1200,
-      "method": "DEM_RAY"
+      "lat": 34.52707,
+      "lon": -119.97887,
+      "uncertainty_m": 10000.0,
+      "method": "CAMERA_POSITION"
+    },
+    "status": "PENDING_CONFIRMATION",
+    "models": {
+      "M2": "yolo-smoke-sahi-k2of5@0.1",
+      "M5": "locate (I2)"
+    }
+  },
+  {
+    "schema_version": "1.0",
+    "alert_id": "724a4548-3a22-545e-9584-bae9e99ace92",
+    "camera_id": "syp-w-mobo-c",
+    "sequence_id": "20180718_FIRE_syp-w-mobo-c",
+    "t_first_detection": "2018-07-18T19:03:49Z",
+    "confidence": 0.4174,
+    "box": [
+      629.3,
+      753.3,
+      694.0,
+      839.7
+    ],
+    "tiles": [],
+    "evidence_frames": [
+      "20180718_FIRE_syp-w-mobo-c/1531940449_-00120.jpg",
+      "20180718_FIRE_syp-w-mobo-c/1531940509_-00060.jpg",
+      "20180718_FIRE_syp-w-mobo-c/1531940569_+00000.jpg",
+      "20180718_FIRE_syp-w-mobo-c/1531940629_+00060.jpg"
+    ],
+    "bearing_deg": null,
+    "elevation_deg": null,
+    "location": {
+      "lat": 34.52707,
+      "lon": -119.97887,
+      "uncertainty_m": 10000.0,
+      "method": "CAMERA_POSITION"
     },
     "status": "CONFIRMED",
     "models": {
-      "M3": "st-smoke@1.2",
-      "M5": "locate@0.1"
-    }
-  },
-  {
-    "schema_version": "1.0",
-    "alert_id": "e2a7c9d1-6b3f-4e08-9c45-7f1d2b8a6e93",
-    "camera_id": "CAM-01",
-    "sequence_id": null,
-    "t_first_detection": "2024-07-18T11:47:20Z",
-    "confidence": 0.58,
-    "box": [2410, 1320, 2530, 1415],
-    "tiles": [63],
-    "evidence_frames": ["t-1min.jpg", "t0.jpg"],
-    "bearing_deg": null,
-    "elevation_deg": null,
-    "location": null,
-    "status": "DISMISSED",
-    "models": {
-      "M3": "st-smoke@1.2"
+      "M2": "yolo-smoke-sahi-k2of5@0.1",
+      "M5": "locate (I2)"
     }
   }
 ]
