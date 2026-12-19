@@ -83,6 +83,7 @@ Other results:
 | ONNX FP32 against PyTorch | identical scores (difference 0.0) | [8] |
 | ONNX INT8 | 4 times smaller; 2 of 100 decisions flip at 0.95 | [8] |
 | 10 cameras at 2 times the real load, CPU, API and dashboard on the same PC | decision <= 8.5 s after the frame, alert on the dashboard feed <= 0.1 s | [7] |
+| Alert card painted in the browser, from the end of the frame's processing (M2 demo, member 2) | 99 to 305 ms | [7] |
 | 10 cameras at 5 times the real load | worker behind; with the degraded mode, delay bounded at 22 s | [7] |
 
 Specification (section 10): decision <= 10 s after a frame on a reference GPU and alert visible
@@ -127,6 +128,13 @@ embeddings. The late detections (delay > 10 min) come from the same kinds of smo
   cameras or a Tunisian camera.
 - **After a camera moves**, the bearing and location of the alerts are wrong until the camera is
   calibrated again (M5); the worker only signals it.
+- **The alert box is a whole tile** (224 px, 370 x 330 px in a 3072 x 2048 frame), not a tight box
+  on the smoke. `locate()` aims at the bottom centre of the box, so when the bottom of the tile falls
+  below the base of the plume, on nearer terrain, the location is too close to the camera. Whittier
+  fire (member 3's quasi-independent test, M5): the bottom of the tile hits the near ridge 1.4 km
+  from the camera while the fire is 5.0 km away; the error goes from 8.1 km with the nominal camera
+  parameters to 3.6 km once the camera is calibrated, mostly an error in distance. Options: aim at
+  the lowest smoke point inside the tile, or triangulate with a second camera (phase 2).
 - **Speed** was measured on one Windows laptop (CPU), with up to 2.7 times variation between runs.
 
 ## Responsible use

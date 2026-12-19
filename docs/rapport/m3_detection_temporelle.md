@@ -263,8 +263,9 @@ caméra), 810 images. Le worker mesure deux délais :
   modèles, règle). L'attente d'une image derrière celles des autres caméras y est comprise ;
 - **délai jusqu'au tableau de bord** (option `--watch-dashboard`) : de la fin du traitement de l'image qui
   déclenche l'alerte jusqu'à la réception de l'alerte sur `/ws/alerts`, par un client WebSocket comme le tableau
-  de bord. L'affichage de la carte dans le navigateur s'y ajoute (quelques millisecondes, mesuré pour la démo M2 par
-  `frontend/e2e/latency.spec.js`).
+  de bord. L'affichage de la carte dans le navigateur n'est pas compris dans ce délai. Le membre 2 l'a mesuré pour
+  la démo M2 avec `frontend/e2e/latency.spec.js`, de la fin du traitement de l'image jusqu'à la carte affichée
+  (envoi de l'alerte et diffusion WebSocket compris) : de 99 à 305 ms, soit bien moins que les 10 s demandées.
 
 Le test a été fait à deux vitesses de rejeu, plus exigeantes que le cahier : la vitesse 2 donne 2 fois la charge
 de 10 vraies caméras, la vitesse 5 la donne 5 fois.
@@ -400,6 +401,14 @@ PC de Hadil, CPU, une exécution (encodeur + M3, par image) :
   donne l'ordre de grandeur du bruit.
 - **Géolocalisation dans le worker** : sans les dalles du MNT montées dans le conteneur, toutes les alertes
   donnent la position de la caméra (voir M5).
+- **La boîte d'une alerte est une tuile entière** (224 px, soit 370 × 330 px dans une image de 3072 × 2048), pas
+  une boîte serrée sur la fumée. `locate()` vise le bas-centre de la boîte : quand le bas de la tuile tombe sous la
+  base du panache, sur un relief plus proche, la position calculée est trop près de la caméra. Sur le feu de
+  Whittier (test quasi indépendant du membre 3, chapitre M5), le bas de la tuile est environ 100 px sous la base
+  visible du panache et touche la crête du premier plan à 1,4 km de la caméra, alors que le feu est à 5,0 km :
+  l'erreur passe de 8,1 km avec les paramètres nominaux de la caméra à 3,6 km après son étalonnage, et c'est
+  surtout une erreur de distance. Pistes : viser le point de fumée le plus bas dans la tuile (carte des scores ou
+  différence d'images), ou trianguler avec une deuxième caméra (phase 2).
 
 Prédictions I4 de référence (2026-12-10) :
 
