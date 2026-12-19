@@ -166,7 +166,20 @@ Tout tourne aussi sans Docker, en stockage mémoire. Sous Windows, utiliser `127
 ```
 uvicorn backend.app.main:app --port 8000
 cd frontend; $env:VITE_USE_MOCKS="false"; npm run dev
-python -m backend.app.workers.inference_worker --frames-root data/interim/figlib_1040x1856 --encoder models/baseline_best.pt --alert-rule models/alert_rules.json --onnx models/onnx --cameras 10 --speed 2 --api-url http://127.0.0.1:8000
+python -m backend.app.workers.inference_worker --frames-root data/interim/figlib_1040x1856 --encoder models/baseline_best.pt --alert-rule models/alert_rules.json --onnx models/onnx --cameras 10 --speed 2 --api-url http://127.0.0.1:8000 --dated-calibrations
+```
+
+`--dated-calibrations` applique le cap et l'inclinaison du jour aux séquences listées dans
+`src/emberwatch/geolocation/camera_calibrations.json` (membre 3, PR #44). Aujourd'hui, seule
+Whittier (2017, `syp-n`) y figure : sans cette option, son alerte part plein nord (cap 0° de
+`cameras.json`) et tombe à 8,1 km du feu ; avec, elle part au cap 22,43° et tombe à 3,6 km, sur la
+crête proche (la boîte est une tuile entière, voir le chapitre M3, section 9). Ces distances
+supposent les dalles du MNT dans `data/raw/dem`. Les autres caméras gardent `cameras.json`. Le rapport du rejeu liste les séquences étalonnées (`dated_calibrations`).
+
+Pour la vidéo, Whittier seule :
+
+```
+python -m backend.app.workers.inference_worker --frames-root data/interim/figlib_1040x1856 --encoder models/baseline_best.pt --alert-rule models/alert_rules.json --onnx models/onnx --sequences 20170708_Whittier_syp-n-mobo-c --speed 60 --api-url http://127.0.0.1:8000 --dated-calibrations --report data/interim/whittier_report.json
 ```
 
 Ou la démo M2 de Wiem, autonome : `python scripts/frame_detection/demo_replay.py` (voir

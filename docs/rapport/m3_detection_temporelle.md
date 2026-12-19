@@ -1,6 +1,6 @@
 # M3 : détection temporelle de la fumée, règle d'alerte et mise en service
 
-Brouillon du chapitre du membre 1 : modèle de référence image seule, modèle spatio-temporel M3, règle
+Chapitre du membre 1 : modèle de référence image seule, modèle spatio-temporel M3, règle
 d'alerte calibrée (lot 1.7), caméras jamais vues (lot 1.8), worker de rejeu (lot 1.6) et export ONNX
 (lot 1.9). Les données et le découpage sont décrits dans `m1_figlib.md`. Les prédictions de référence sont
 les fichiers I4 du 2026-12-10 (empreintes SHA-256 dans la section 9).
@@ -263,8 +263,9 @@ caméra), 810 images. Le worker mesure deux délais :
   modèles, règle). L'attente d'une image derrière celles des autres caméras y est comprise ;
 - **délai jusqu'au tableau de bord** (option `--watch-dashboard`) : de la fin du traitement de l'image qui
   déclenche l'alerte jusqu'à la réception de l'alerte sur `/ws/alerts`, par un client WebSocket comme le tableau
-  de bord. L'affichage de la carte dans le navigateur s'y ajoute (quelques millisecondes, mesuré pour la démo M2 par
-  `frontend/e2e/latency.spec.js`).
+  de bord. L'affichage de la carte dans le navigateur n'est pas compris dans ce délai. Le membre 2 l'a mesuré pour
+  la démo M2 avec `frontend/e2e/latency.spec.js`, de la fin du traitement de l'image jusqu'à la carte affichée
+  (envoi de l'alerte et diffusion WebSocket compris) : de 99 à 305 ms, soit bien moins que les 10 s demandées.
 
 Le test a été fait à deux vitesses de rejeu, plus exigeantes que le cahier : la vitesse 2 donne 2 fois la charge
 de 10 vraies caméras, la vitesse 5 la donne 5 fois.
@@ -294,8 +295,8 @@ Lecture :
   worker par groupe de caméras.
 - **À 5 fois la charge, un seul processus ne suit plus.** Il traite 810 images en 1 454 s, soit 33 par minute avec
   l'API, le tableau de bord et le navigateur sur le même processeur, moins que les 50,6 demandées. Les images
-  s'accumulent et le délai monte jusqu'à 8 min. Le worker n'a pas encore de mode dégradé pour ce cas (ne garder que
-  la dernière image de chaque caméra et le signaler) : c'est l'objet du test de robustesse du lot 1.8. Les
+  s'accumulent et le délai monte jusqu'à 8 min. Le mode dégradé ajouté ensuite (lot 1.8, sous-section suivante)
+  traite ce cas : il ne garde que la dernière image de chaque caméra, le signale, et borne le délai à 22 s. Les
   latences des modèles y sont aussi plus fortes (1,59 s contre 0,61 s pour les mêmes graphes), car le processeur
   est saturé.
 - Les 2 s jusqu'au tableau de bord de la vitesse 5 venaient de l'adresse `http://localhost:8000` : sous Windows,
@@ -322,7 +323,8 @@ spectre croisé est gardée, si bien qu'un changement de lumière ne déplace pa
 la scène le déplace. Une caméra passe en **mode dégradé** au premier statut anormal et en sort quand son historique
 est de nouveau rempli. Chaque changement est affiché (`DEGRADED caméra : raison`, `RECOVERED caméra`), gardé dans le
 rapport (périodes, nombre d'images par statut) et écrit dans un fichier JSON (`--status-file`) que l'API ou le
-tableau de bord peuvent lire. Le tableau de bord ne l'affiche pas encore (membre 2).
+tableau de bord peuvent lire. Le tableau de bord ne l'affiche pas : c'est une perspective, décidée avec le
+membre 2 pour garder le temps de la soutenance.
 
 *Seuils.* Sur les 2 312 images propres de validation présentes sur le disque (30 séquences), aucune image n'est
 signalée. La luminosité minimale est de 79,6 (seuil 25), l'écart-type minimal de 46,9 (seuil 4), le décalage
@@ -400,6 +402,14 @@ PC de Hadil, CPU, une exécution (encodeur + M3, par image) :
   donne l'ordre de grandeur du bruit.
 - **Géolocalisation dans le worker** : sans les dalles du MNT montées dans le conteneur, toutes les alertes
   donnent la position de la caméra (voir M5).
+- **La boîte d'une alerte est une tuile entière** (224 px, soit 370 × 330 px dans une image de 3072 × 2048), pas
+  une boîte serrée sur la fumée. `locate()` vise le bas-centre de la boîte : quand le bas de la tuile tombe sous la
+  base du panache, sur un relief plus proche, la position calculée est trop près de la caméra. Sur le feu de
+  Whittier (test quasi indépendant du membre 3, chapitre M5), le bas de la tuile est environ 100 px sous la base
+  visible du panache et touche la crête du premier plan à 1,4 km de la caméra, alors que le feu est à 5,0 km :
+  l'erreur passe de 8,1 km avec les paramètres nominaux de la caméra à 3,6 km après son étalonnage, et c'est
+  surtout une erreur de distance. Pistes : viser le point de fumée le plus bas dans la tuile (carte des scores ou
+  différence d'images), ou trianguler avec une deuxième caméra (phase 2).
 
 Prédictions I4 de référence (2026-12-10) :
 

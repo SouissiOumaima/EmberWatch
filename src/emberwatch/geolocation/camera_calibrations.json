@@ -1,0 +1,41 @@
+{
+  "schema_version": "1.0",
+  "description": "Dated per-sequence camera calibrations. They complement cameras.json (I5), which keeps the current HPWREN heading, tilt and field of view. An entry overrides heading_deg and tilt_deg for the sequence (or the days) it lists. locate() does not read this file: see calibrations.py.",
+  "calibrations": [
+    {
+      "camera_id": "syp-n-mobo-c",
+      "sequence_id": "20170708_Whittier_syp-n-mobo-c",
+      "valid_from": "2017-07-08",
+      "valid_to": "2017-07-08",
+      "validity_note": "Fitted on one frame of this sequence. The camera may have been re-aimed before or after: nothing is claimed beyond that day.",
+      "heading_deg": 22.43,
+      "tilt_deg": -10.19,
+      "roll_deg": 0.0,
+      "uncertainty": {
+        "heading_deg": 1.5,
+        "tilt_deg": 1.0
+      },
+      "lens": {
+        "model": "equisolid",
+        "f_px": 1701,
+        "principal_point_px": [1536, 1024],
+        "note": "Fitted lens of the raw frame (3072 x 2048). locate() is a pinhole model: only heading_deg and tilt_deg are applied, lens, roll_deg and principal_point_px are recorded for reference. The principal point is assumed at the image centre; a fit of the dark rim of the image circle gives (1552, 977)."
+      },
+      "fit": {
+        "source": "DEM skyline fit",
+        "method": "Skyline extracted from the frame (2180 columns), compared with the skyline of the Copernicus GLO-30 DEM rendered from the camera position and height (curvature and refraction coefficient 0.13). Heading, tilt and focal length fitted with a robust loss; the fire position was not used.",
+        "frame": "1499546623_+00360.jpg",
+        "frame_time_utc": "2017-07-08T20:43:43Z",
+        "frame_size_px": [3072, 2048],
+        "rms_px": 5.7,
+        "rms_deg": 0.19,
+        "roll_free_fit": "roll -0.18 deg, rms 5.5 px: roll not needed",
+        "pinhole_rms_px": "18 to 22 at any heading (a 90 degree pinhole cannot follow the skyline)",
+        "checks_not_used_in_the_fit": [
+          "Bradbury Dam (34.58278, -119.98056): predicted pixel (844, 1048), observed about (780, 1022)",
+          "Bee Rock Quarry (34.55361, -119.97778, coordinates approximate): predicted pixel (952, 1188), observed (950, 1190)"
+        ]
+      }
+    }
+  ]
+}
