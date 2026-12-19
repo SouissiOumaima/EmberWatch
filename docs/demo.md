@@ -235,11 +235,12 @@ l'alerte affiche la date de l'image d'origine, lue dans le nom du fichier.
 
 ### Couche de prévision (Oumaima)
 
-La prévision calibrée d'Oumaima (`i6_calibrated.zip` : `fire_25410483_2021-08-15_forecast.json`
-et `fire_25410483_2021-08-15_prob.tif`, feu WildfireSpreadTS du nord de la Californie) se
-décompresse dans `data/forecasts/` (hors Git, `FORECASTS_DIR`). L'API la lit au démarrage ; la
-carte l'affiche dans la couche « Prévision de propagation » (zoomer sur le nord de la Californie,
-vers 41° N, 123° O).
+La prévision de la démo est celle de l'Alisal Fire (`i6_calibrated_santa_barbara.zip`, voir
+« Scénario de la vidéo d'équipe » plus bas) : ses deux fichiers vont dans `data/forecasts/`
+(hors Git, `FORECASTS_DIR`). L'API la lit au démarrage ; la carte l'affiche dans la couche
+« Prévision de propagation », autour de Santa Ynez Peak. L'ancienne prévision
+(`i6_calibrated.zip`, `fire_25410483`, nord de la Californie) est rangée dans
+`data/forecasts_archive/`.
 
 ## Options utiles
 
@@ -307,38 +308,60 @@ La vidéo est écrite dans `data/interim/video/demo_emberwatch.webm` (hors Git).
 
 ### Scénario de la vidéo d'équipe : Santa Ynez Peak et l'Alisal Fire
 
-**Ce qui est réel et ce qui ne l'est pas.** FIgLib ne contient aucune séquence de l'Alisal Fire
-(ni `contracts/figlib_splits.csv`, ni l'index FIgLib en ligne), et l'archive d'images HPWREN
-n'était pas accessible (404 / 403, 20 décembre 2026). Aucune image de ce feu ne passe donc dans
-M2. La vidéo montre de **vraies alertes** des caméras de Santa Ynez Peak (syp-n, syp-w) sur leurs
-séquences FIgLib, et l'Alisal Fire comme **contexte géographique** seulement.
+**Le scénario : « Whittier 2017 (détection) / Alisal 2021 (prévision) ».** La carte mélange deux
+feux différents, et l'écran le dit (légende de la carte) :
+
+- **détection** : le rejeu de la séquence FIgLib `20170708_Whittier_syp-n-mobo-c` (caméra syp-n),
+  vraie alerte M2 ;
+- **prévision** : la prévision calibrée d'Oumaima pour l'**Alisal Fire** (`fire_25639187`, pour le
+  2021-10-13, modèle `convlstm-spread@convlstm-v1-cal`), affichée dans la couche « Prévision de
+  propagation ». 2021 est l'année de test de son pli 1 : le modèle n'a pas vu ce feu.
+
+FIgLib ne contient aucune image de l'Alisal Fire (ni `contracts/figlib_splits.csv`, ni l'index
+FIgLib en ligne), et l'archive HPWREN n'était pas accessible (20 décembre 2026) : ce feu n'est
+**jamais présenté comme une détection**.
 
 | Élément | Valeur | Source |
 |---|---|---|
 | Origine de l'Alisal Fire | 34,553 N, −120,136 ; départ 2021-10-11 21:30:12 UTC (14 h 30, heure du Pacifique) ; 16 970 acres | CAL FIRE (page de l'incident et API des incidents) |
-| Distance depuis Santa Ynez Peak | 14,71 km, azimut 281,3° | `python scripts/frame_detection/alisal_scenario.py` |
-| Caméra qui voit l'origine | **syp-w** (cap 270°, champ 90° : 11,3° à droite du centre, colonne 1 844 sur 3 072) ; syp-n (cap 0°) ne la voit pas | idem, depuis `cameras.json` (cap et champ nominaux) |
+| Distance depuis Santa Ynez Peak | 14,71 km, azimut 281,3° ; dans le champ de **syp-w**, pas de syp-n | `python scripts/frame_detection/alisal_scenario.py` (`cameras.json` nominal) |
+| Prévision | raster 287 × 293 cellules (≈ 375 m), probabilité max 0,937 ; grille de la carte 64 × 64, max 0,818 | `README.txt` d'Oumaima, relu avec `backend/app/forecasts/raster.py` |
 
-**Rejeu à lancer pour la vidéo** (4 séquences de test FIgLib des deux caméras) :
+**Installer la prévision** (hors Git) : décompresser `i6_calibrated_santa_barbara.zip` et mettre
+`fire_25639187_2021-10-13_forecast.json` et `fire_25639187_2021-10-13_prob.tif` dans
+`data/forecasts/` (`FORECASTS_DIR`). Retirer de ce dossier les autres prévisions pour que la carte
+ne montre que celle-ci (l'ancienne, `fire_25410483`, est rangée dans `data/forecasts_archive/`).
+L'API lit le dossier au démarrage.
+
+**Rejeu à lancer pour la vidéo** :
 
 ```powershell
-python -u scripts/frame_detection/demo_replay.py --wait --pause 2 --sequence 20170708_Whittier_syp-n-mobo-c 20180718_FIRE_syp-w-mobo-c 20180720_FIRE_syp-w-mobo-c 20200614_DrumCanyon_syp-w-mobo-c
+python -u scripts/frame_detection/demo_replay.py --wait --dated-calibrations --sequence 20170708_Whittier_syp-n-mobo-c
 ```
 
-**Position affichée.** Avec le MNT (`scripts/geolocation/download_dem.py`), l'alerte syp-n de
-Whittier est placée sur le relief (`DEM_RAY`, ± 2,3 km avec les détections en cache). Les alertes
-syp-w restent à la position de la caméra, ± 10 km : avec l'inclinaison nominale de 0° de
-`cameras.json`, le bas de la fumée est au-dessus de l'horizon (+6,8° et +7,8°) et le rayon ne
-touche pas le sol. Ce n'est pas un défaut du MNT mais de la calibration de syp-w (Oumaima a mesuré
-−10,2° d'inclinaison pour syp-n en 2017, PR #44) : à dire tel quel dans la vidéo (« position
-approximative, cercle de 10 km »).
+`--dated-calibrations` applique le cap et l'inclinaison mesurés par Oumaima pour cette séquence
+(22,43° et −10,19° au lieu de 0° et 0°, PR #44), comme l'option du même nom du worker de Hadil
+(PR #46). Avec le MNT et les détections en cache, l'alerte Whittier tombe à 34,5627 N,
+−119,9581 (± 724 m, `DEM_RAY`), à 4,4 km de la caméra : 0,67 km du point B et 1,52 km du point
+CAL FIRE du chapitre M5 (calcul du 20 décembre). C'est une seule séquence ; sans l'option, la même
+alerte est placée à 18 km au nord.
 
-**Mode maquette.** Sans API (`VITE_USE_MOCKS=true`), le tableau de bord montre les mêmes caméras
-syp-n et syp-w et 3 alertes produites par le vrai pipeline (détections M2 en cache, règle 2 sur 5,
-`locate()` avec le MNT), régénérées par `python scripts/frame_detection/build_demo_mocks.py`.
-Les anciennes caméras tunisiennes CAM-01 à CAM-07 ne restent que dans l'exemple du contrat
-(`contracts/examples/`, non modifié) ; sur l'accueil, l'illustration de la Tunisie porte la mention
-« Caméras simulées ».
+**Crédit des images.** Les images de preuve sont des images FIgLib (CC BY-NC 4.0) : la plateforme
+affiche sous chacune « Data courtesy of HPWREN, University of California San Diego
+(https://www.hpwren.ucsd.edu/) » ; la vidéo et les slides doivent le garder visible.
+
+**Mode maquette.** Sans API (`VITE_USE_MOCKS=true`), le tableau de bord montre le même scénario :
+caméras syp-n et syp-w, l'alerte Whittier produite par le vrai pipeline (détections M2 en cache,
+règle 2 sur 5, calibration datée, `locate()` avec le MNT) et la grille de la prévision Alisal,
+calculée par le lecteur de raster de l'API ; tout est régénéré par
+`python scripts/frame_detection/build_demo_mocks.py`. Les anciennes caméras tunisiennes CAM-01 à
+CAM-07 ne restent que dans l'exemple du contrat (`contracts/examples/`, non modifié) ; sur
+l'accueil, l'illustration de la Tunisie porte la mention « Caméras simulées ».
+
+**Autres caméras syp.** Les séquences syp-w (`20180718_FIRE`, `20180720_FIRE`,
+`20200614_DrumCanyon`) restent à la position de la caméra, ± 10 km : avec l'inclinaison nominale
+de 0°, le bas de la fumée est au-dessus de l'horizon et le rayon ne touche pas le sol (syp-w n'a
+pas de calibration datée).
 
 ## Vérification automatique
 
