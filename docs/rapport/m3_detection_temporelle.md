@@ -75,6 +75,36 @@ La configuration à 5 images est retenue sur l'AUC de validation (seuil optimal 
   sur l'autre (`--train-half`) est dans le code mais n'a pas été lancée.
 - Le seuil optimal de M3 est 0,95 pour toutes les configurations : ses scores sont trop sûrs d'eux (section 5).
 
+**Différences d'images (lot 1.5).** Le cahier des charges demande une ablation avec et sans différences
+d'images. Avec l'option `differences`, chaque tuile reçoit, en plus de son embedding, la différence avec son
+embedding dans l'image précédente (zéro pour l'image la plus ancienne). La différence est prise sur les
+embeddings du cache et non sur les pixels, ce qui évite un nouveau passage de l'encodeur sur les 37 845 images.
+Configuration retenue (5 images, LSTM, transformeur), mêmes réglages, **3 graines** par variante
+(`python -m emberwatch.temporal_detection.ablate_differences`, Kaggle T4, 18 décembre 2026, environ 7 min par
+entraînement), seuil choisi sur la validation, moyenne ± écart-type sur les graines :
+
+| Variante | AUC val / test | F1 séq. val / test | Détectées val / test | Délai val / test (min) | Fausses alarmes/jour val / test |
+|---|---|---|---|---|---|
+| sans différences | 0,847 ± 0,007 / 0,869 ± 0,007 | 0,873 ± 0,002 / 0,884 ± 0,007 | 87,8 ± 3,6 / 92,3 ± 3,1 % | 8,7 ± 0,9 / 8,5 ± 1,0 | 7,1 ± 3,0 / 8,3 ± 2,8 |
+| avec différences | 0,848 ± 0,003 / 0,871 ± 0,007 | 0,874 ± 0,009 / 0,890 ± 0,011 | 86,0 ± 1,6 / 91,0 ± 0,8 % | 9,1 ± 1,1 / 8,5 ± 0,6 | 5,8 ± 0,8 / 7,4 ± 1,9 |
+| référence image seule (mêmes images) | 0,820 / 0,858 | 0,869 / 0,893 | 85,1 / 90,5 % | 9,8 / 8,1 | 8,0 / 7,8 |
+
+Lecture :
+
+- **Les différences n'apportent pas de gain mesurable.** Tous les écarts entre les deux variantes sont plus
+  petits que l'écart-type entre graines. Le LSTM voit déjà les embeddings successifs d'une même tuile et peut
+  calculer lui-même ce changement : le donner explicitement ne l'aide pas. Les différences rendent les fausses
+  alarmes un peu moins variables d'une graine à l'autre, sans que la baisse moyenne (8,3 → 7,4 par jour en test)
+  dépasse le bruit.
+- Le modèle retenu reste donc **sans différences**, plus simple, et c'est celui qui est exporté en ONNX et
+  utilisé par le worker.
+- Les 3 graines donnent aussi l'ordre de grandeur du bruit d'un entraînement : ± 3 points de séquences détectées
+  et ± 2 à 3 fausses alarmes par jour. Les écarts de 1 ou 2 feux du tableau précédent sont dans ce bruit. Sur 3
+  graines, M3 reste au niveau du modèle image seule en test (F1 séquence 0,884 contre 0,893).
+- Limite : des différences de pixels, ou un flot optique, verraient des changements fins que l'encodeur (entraîné
+  sur des images seules) ne garde peut-être pas dans ses embeddings. Elles demanderaient un nouvel encodeur
+  entraîné sur ces entrées, hors du temps du projet.
+
 ## 4. Comparaison avec le détecteur image M2 (M4, membre 2)
 
 Calculée par le membre 2 avec notre `evaluate.py`, sans modification, sur les 74 séquences de test ; les seuils
@@ -366,7 +396,8 @@ PC de Hadil, CPU, une exécution (encodeur + M3, par image) :
 - **Fausses alarmes mesurées sur peu de temps** : 2,0 et 1,8 jours-caméra avant ignition en validation et en test.
 - **Heure d'ignition** : de la fumée visible avant l'heure FIgLib dans 7 séquences (galerie M4, section 10) ;
   l'effet sur nos chiffres est mesuré ci-dessous.
-- **Une seule graine** pour chaque entraînement.
+- **Une seule graine** pour chaque entraînement, sauf l'ablation des différences (3 graines, section 3), qui
+  donne l'ordre de grandeur du bruit.
 - **Géolocalisation dans le worker** : sans les dalles du MNT montées dans le conteneur, toutes les alertes
   donnent la position de la caméra (voir M5).
 

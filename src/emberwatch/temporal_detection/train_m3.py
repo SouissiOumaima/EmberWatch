@@ -112,12 +112,13 @@ def train(
     aux_weight: float = 0.5,
     workers: int = 2,
     seed: int = 0,
+    differences: bool = False,
 ) -> dict:
     import torch
     import torch.nn.functional as F
     from torch.utils.data import DataLoader
 
-    from emberwatch.temporal_detection.models.st_model import build_st_model
+    from emberwatch.temporal_detection.models.st_model import build_st_model, model_version
 
     random.seed(seed)
     np.random.seed(seed)
@@ -154,6 +155,7 @@ def train(
         "noise": noise,
         "seed": seed,
         "encoder_train_half": cache.meta.get("train_half"),
+        "differences": differences,
     }
     model = build_st_model(
         embedding_size=settings["embedding_size"],
@@ -162,6 +164,7 @@ def train(
         temporal=temporal,
         spatial=spatial,
         layers=layers,
+        differences=differences,
     ).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=weight_decay)
     loader = DataLoader(
@@ -216,7 +219,7 @@ def train(
 
     saved = torch.load(out / "best.pt", map_location=device)
     model.load_state_dict(saved["state_dict"])
-    version = f"m3-{temporal}-{spatial}-t{n_frames}@0.1"
+    version = model_version(settings)
     m3, baseline = {}, {}
     for split in ("val", "test"):
         scores = predict(model, data[split], 256, workers, device)
@@ -276,6 +279,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--noise", type=float, default=0.1)
     parser.add_argument("--workers", type=int, default=2)
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument(
+        "--differences", action="store_true", help="Add the embedding differences between frames."
+    )
     args = parser.parse_args(argv)
 
     metrics = train(
@@ -293,6 +299,7 @@ def main(argv: list[str] | None = None) -> int:
         noise=args.noise,
         workers=args.workers,
         seed=args.seed,
+        differences=args.differences,
     )
     print(
         f"best epoch {metrics['best_epoch']}, tuned thresholds: baseline "

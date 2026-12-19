@@ -125,11 +125,14 @@ class StreamingDetector:
                     temporal=s["temporal"],
                     spatial=s["spatial"],
                     layers=s["layers"],
+                    differences=s.get("differences", False),
                 )
                 self.head.load_state_dict(saved["state_dict"])
                 self.head.to(self.device).eval()
             self.n_frames = int(s["n_frames"])
-            self.model_version = f"m3-{s['temporal']}-{s['spatial']}-t{self.n_frames}@0.1"
+            from emberwatch.temporal_detection.models.st_model import model_version
+
+            self.model_version = model_version(s)
         if onnx_dir is not None:
             self.onnx = _load_onnx(Path(onnx_dir), m3_settings is not None, onnx_int8, threads)
             name, version = self.model_version.rsplit("@", 1)
