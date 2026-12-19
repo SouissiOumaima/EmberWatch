@@ -130,9 +130,14 @@ Reading:
   observed scores instead of member 1's grid: threshold 0.413, F1 0.851, 7.2 false alarms per
   camera-day for M2 single frame. Member 1's grid is part of his protocol, so the table above
   replaces it.
-- Not comparable with the M2 baseline table (rule 2 of 5 without restart at ignition, threshold
-  0.1534 chosen by frame F1 on val, 23.9 false alarms per camera-day): rule, threshold and
-  criterion all differ.
+- Different operating point from the M2 baseline table (rule 2 of 5, threshold 0.1534 chosen by
+  frame F1 on val, 23.9 false alarms per camera-day): the false alarms are counted the same way
+  (`persistence_baseline.sequence_metrics`, rule restarted at ignition, alerts before ignition
+  over the camera time observed before ignition), but the rule and the threshold differ. With
+  that function, M2 at 2 of 3 and 0.40 gives 7.77 false alarms per camera-day, 63 of 74 fires,
+  median delay 6.0 min; at 2 of 5 and 0.1534, 23.86, 72 of 74, median delay 4.0 min (FIgLib
+  test, recomputed on 2026-12-20 from `figlib_detections_test.csv`): the lower threshold buys
+  9 detected fires and 2 minutes for about 3 times more false alarms.
 
 ## Analysis curves (FIgLib test)
 
