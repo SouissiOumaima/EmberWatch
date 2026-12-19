@@ -19,6 +19,10 @@ with the dated calibration of camera_calibrations.json ("calibrated", only headi
 applied because `locate()` is a pinhole model). The calibration was fitted on the frame itself
 without the fire position, but the box and the nominal result had been seen before the fit.
 
+For an independent sequence the headline figure is the error against reference B (`error_b_m`),
+the point that agrees with the visible plume; the CAL FIRE error (`error_a_m`) is reported next
+to it. The CAL FIRE reference is kept unchanged for the 5 sequences above.
+
 Needs the DEM tiles of data/raw/dem (scripts/geolocation/download_dem.py).
 
     python scripts/geolocation/known_fires.py
@@ -63,6 +67,7 @@ class KnownFire:
     alt_lat: float | None = None  # second reference point, reported in addition
     alt_lon: float | None = None
     alt_source: str = ""
+    note: str = ""  # copied to every row of the independent CSV
 
 
 FIRES = [
@@ -88,6 +93,14 @@ FIRES = [
     ),
 ]  # fmt: skip
 
+WHITTIER_NOTE = (
+    "headline figure: error_b_m (Wikipedia point, consistent with the visible plume; the less "
+    "favourable of the two once calibrated). error_a_m (CAL FIRE) is reported next to it: that "
+    "point is more than 600 px from the plume with a clear line of sight, and the calibrated ray "
+    "points the right way but lands short of the fire (near ridge), so a small error against A "
+    "is partly a coincidence"
+)
+
 # Box of the detector as sent (tile box in original pixels, converted from the 1856 x 1040 tile
 # frame), not drawn by hand: its bottom edge is the edge of a tile, not the base of the smoke.
 INDEPENDENT_FIRES = [
@@ -95,6 +108,7 @@ INDEPENDENT_FIRES = [
         "20170708_Whittier_syp-n-mobo-c", "syp-n-mobo-c", "1499546623_+00360.jpg", (3072, 2048),
         (1350.6, 818.0, 1721.4, 1147.6), 34.55096, -119.9494, f"{CAL_FIRE}/2017/7/8/whittier-fire",
         independent=True, alt_lat=34.567, alt_lon=-119.953, alt_source="Wikipedia, Whittier Fire",
+        note=WHITTIER_NOTE,
     ),
 ]  # fmt: skip
 
@@ -115,7 +129,7 @@ INDEPENDENT_COLUMNS = [
     "sequence_id", "camera_id", "frame", "box_px", "calibration", "heading_deg", "tilt_deg",
     "shift", "shift_px", "ray_azimuth_deg", "ray_elevation_deg", "method", "lat", "lon",
     "uncertainty_m", "impact_distance_km", "error_a_m", "error_b_m", "camera_to_a_km",
-    "camera_to_b_km", "bearing_error_a_deg", "bearing_error_b_deg", "source_a", "source_b",
+    "camera_to_b_km", "bearing_error_a_deg", "bearing_error_b_deg", "source_a", "source_b", "note",
 ]  # fmt: skip
 
 
@@ -161,7 +175,7 @@ def evaluate_independent(fire: KnownFire, camera: CameraMeta, dem) -> list[dict]
                     "camera_to_b_km": f"{truth['b'][2] / 1000:.2f}",
                     "bearing_error_a_deg": f"{((azimuth - truth['a'][0] + 180) % 360) - 180:+.2f}",
                     "bearing_error_b_deg": f"{((azimuth - truth['b'][0] + 180) % 360) - 180:+.2f}",
-                    "source_a": fire.source, "source_b": fire.alt_source,
+                    "source_a": fire.source, "source_b": fire.alt_source, "note": fire.note,
                 }
             )  # fmt: skip
     return rows
@@ -240,8 +254,8 @@ def main() -> None:
         if row["shift"] == "bottom" and row["shift_px"] == 0:
             print(
                 f"{row['sequence_id']:34s} {row['calibration']:<10s} {row['method']:<15s} "
-                f"A {row['error_a_m']:>6s} m  B {row['error_b_m']:>6s} m  "
-                f"bearing A {row['bearing_error_a_deg']:>7s} B {row['bearing_error_b_deg']:>7s}"
+                f"B (headline) {row['error_b_m']:>6s} m  A {row['error_a_m']:>6s} m  "
+                f"bearing B {row['bearing_error_b_deg']:>7s} A {row['bearing_error_a_deg']:>7s}"
             )
     print(f"-> {OUT_INDEPENDENT}")
 
