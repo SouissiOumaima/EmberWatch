@@ -93,6 +93,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--keep-example", action="store_true", help="Keep the example alert of contracts/."
     )
     parser.add_argument(
+        "--dated-calibrations",
+        nargs="?",
+        type=Path,
+        const=Path("src/emberwatch/geolocation/camera_calibrations.json"),
+        default=None,
+        help="Use the heading and tilt of the day (member 3's camera_calibrations.json) for the "
+        "sequences it lists, as the worker's option of the same name (Whittier 2017 on syp-n).",
+    )
+    parser.add_argument(
         "--exit-when-done",
         action="store_true",
         help="Stop the servers at the end (default: keep them for the operator, Ctrl+C).",
@@ -104,6 +113,17 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--log", type=Path, default=DEFAULT_LOG)
     return parser.parse_args(argv)
+
+
+def camera_for_sequence(cameras: dict, camera_id: str, sequence_id: str, calibrations=None):
+    """Camera of an alert; with `calibrations`, the heading and tilt of the entry that lists
+    exactly this sequence replace those of cameras.json (other sequences are unchanged)."""
+    camera = cameras.get(camera_id)
+    if camera is None or calibrations is None:
+        return camera
+    from emberwatch.geolocation.calibrations import calibrated_camera
+
+    return calibrated_camera(camera, sequence_id=sequence_id, path=Path(calibrations))
 
 
 def start_api(host: str, port: int) -> asyncio.AbstractEventLoop:
@@ -220,7 +240,9 @@ def main(argv: list[str] | None = None) -> int:
                 alert = build_alert(
                     step,
                     seen[-args.evidence :],
-                    cameras.get(str(step.frame["camera_id"])),
+                    camera_for_sequence(
+                        cameras, str(step.frame["camera_id"]), seq, args.dated_calibrations
+                    ),
                     locate=locate,
                     frame_size=frame_sizes.get(seq),
                 )
