@@ -149,3 +149,54 @@ def test_train_leaves_out_the_sequences_seen_by_the_encoder(cache, tmp_path, cap
             "emberwatch.temporal_detection.train_m3", fromlist=["THRESHOLDS"]
         ).THRESHOLDS
     ]
+
+
+def test_differences_add_the_change_since_the_previous_frame():
+    torch.manual_seed(0)
+    model = build_st_model(embedding_size=DIM, n_tiles=TILES, hidden=16, layers=1,
+                           differences=True)  # fmt: skip
+    assert model.project[0].in_features == 2 * DIM
+    seen = []
+    model.project.register_forward_hook(lambda module, inputs, output: seen.append(inputs[0]))
+    x = torch.randn(2, 3, TILES, DIM)
+    tile_logits, frame_logits = model(x, torch.full((2, 2), 60.0))
+    assert tile_logits.shape == (2, TILES) and frame_logits.shape == (2,)
+    inputs = seen[0]
+    assert torch.equal(inputs[..., :DIM], x)
+    assert torch.equal(inputs[:, 0, :, DIM:], torch.zeros(2, TILES, DIM))  # oldest frame
+    assert torch.allclose(inputs[:, 2, :, DIM:], x[:, 2] - x[:, 1])
+    # a single frame: no difference, the model still runs
+    assert model(x[:, :1])[1].shape == (2,)
+
+
+def test_train_with_differences_records_it(cache, tmp_path):
+    from emberwatch.temporal_detection.models.st_model import model_version
+
+    metrics = train(cache, tmp_path / "m3d", n_frames=3, hidden=16, layers=1, epochs=2,
+                    batch_size=8, workers=0, differences=True)  # fmt: skip
+    assert metrics["settings"]["differences"] is True
+    test = pd.read_csv(tmp_path / "m3d" / "predictions_test.csv")
+    assert test["model_version"].iloc[0] == "m3-lstm-transformer-t3-diff@0.1"
+    saved = torch.load(tmp_path / "m3d" / "best.pt", map_location="cpu")
+    model = build_st_model(embedding_size=DIM, n_tiles=TILES, hidden=16, layers=1,
+                           differences=saved["settings"]["differences"])  # fmt: skip
+    model.load_state_dict(saved["state_dict"])  # the checkpoint reloads with its setting
+    old = {"temporal": "lstm", "spatial": "transformer", "n_frames": 5}  # before the option
+    assert model_version(old) == "m3-lstm-transformer-t5@0.1"
+
+
+def test_ablation_runs_both_variants_and_summarizes(cache, tmp_path):
+    from emberwatch.temporal_detection.ablate_differences import main
+
+    out = tmp_path / "ablation"
+    assert main(["--cache", str(cache), "--out", str(out), "--seeds", "0", "1", "--n-frames",
+                 "2", "--epochs", "1", "--batch-size", "8", "--workers", "0"]) == 0  # fmt: skip
+    runs = pd.read_csv(out / "ablation_runs.csv")
+    assert len(runs) == 2 * 2 * 2 * 2  # variants x seeds x models x splits
+    table = pd.read_csv(out / "ablation_summary.csv")
+    assert set(table["variant"]) == {"without_differences", "with_differences",
+                                     "baseline (top tile)"}  # fmt: skip
+    assert (table.loc[table["variant"] != "baseline (top tile)", "seeds"] == 2).all()
+    text = (out / "ablation_summary.md").read_text(encoding="utf-8")
+    assert "| with_differences | test | 2 |" in text and " ± " in text
+    assert (out / "with_differences_seed1" / "best.pt").exists()
