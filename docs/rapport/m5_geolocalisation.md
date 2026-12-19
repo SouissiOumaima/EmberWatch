@@ -57,7 +57,7 @@ la comparaison (`anchor="centre"`).
 **MNT.** Copernicus GLO-30, 30 m, modèle de surface (arbres et bâtiments inclus). Le lecteur garde au plus six
 dalles de 1° en mémoire à la fois (cache en mémoire, les plus anciennes sont libérées), avec une interpolation bilinéaire.
 Sur disque, le script `download_dem.py` récupère toutes les dalles couvrant les caméras plus 60 km :
-24 dalles au total, dont 22 sur disque (652 Mo) et 2 dalles de mer ouverte lues comme 0 m.
+24 dalles au total, dont 22 sur disque, soit 650 Mio (683 Mo), et 2 dalles de mer ouverte lues comme 0 m.
 
 **Lancer de rayon.** Le rayon part de la caméra à `height_m` et est échantillonné tous les 25 m jusqu'à
 40 km. La hauteur du rayon à la distance `d` est :
@@ -201,11 +201,13 @@ L'étalonnage est enregistré dans `src/emberwatch/geolocation/camera_calibratio
 
 ![Image de la séquence Whittier avec la boîte du détecteur et la position attendue des points A et B](figures/m5_whittier_image.png)
 
-*Image : HPWREN / UC San Diego, FIgLib. Les positions de A et de B sont calculées avec l'étalonnage de cette image.*
+*Data courtesy of HPWREN, University of California San Diego (https://www.hpwren.ucsd.edu/). FIgLib : Dewangan et al. (2022). Les positions de A et de B sont calculées avec l'étalonnage de cette image.*
+
+*HPWREN data are not intended to be used as a decision-making tool, or as a replacement for such tools.* Cette phrase, que HPWREN demande dans toute publication, vaut pour tout le chapitre : les positions calculées ici sont proposées à un opérateur, qui confirme ou rejette l'alerte.
 
 ![Horizon observé et horizon du MNT projeté avec deux modèles d'objectif](figures/m5_whittier_horizon.png)
 
-*Horizon extrait de l'image HPWREN / UC San Diego (FIgLib) ; MNT Copernicus GLO-30.*
+*Horizon extrait d'une image FIgLib. Data courtesy of HPWREN, University of California San Diego (https://www.hpwren.ucsd.edu/). MNT Copernicus GLO-30.*
 
 **Résultats** (ancrage au bas-centre de la boîte, même MNT, même méthode que le tableau principal).
 
@@ -279,6 +281,8 @@ Cette vérification reste limitée : une seule image, un seul panache lu à l'œ
 
 - HPWREN, liste des sites et calibrations : <https://www.hpwren.ucsd.edu/cameras/sites.js>, <https://www.hpwren.ucsd.edu/cameras/calibration.js>
 - FIgLib : <https://cdn.hpwren.ucsd.edu/HPWREN-FIgLib-Data/index.html>
+- HPWREN, conditions d'utilisation des données (CC BY-NC 4.0, ligne de crédit et phrase demandée dans les publications) : <https://www.hpwren.ucsd.edu/cc.html>
+- Dewangan, A. et al. (2022). FIgLib & SmokeyNet: Dataset and Deep Learning Model for Real-Time Wildland Fire Smoke Detection. *Remote Sensing*, 14(4), 1007. <https://doi.org/10.3390/rs14041007>
 - Copernicus DEM GLO-30 (© DLR e.V. 2010-2014 et © Airbus Defence and Space GmbH 2014-2018, fourni sous licence COPERNICUS par l'Union européenne et l'ESA) : <https://registry.opendata.aws/copernicus-dem/>
 - CAL FIRE, fiches d'incendie : <https://www.fire.ca.gov/incidents/2020/9/5/valley-fire>, <https://www.fire.ca.gov/incidents/2024/7/29/nixon-fire>, <https://www.fire.ca.gov/incidents/2025/6/10/cahuilla-fire>, <https://www.fire.ca.gov/incidents/2017/7/8/whittier-fire>, <https://www.fire.ca.gov/incidents/2017/7/6/alamo-fire>
 - NASA FIRMS, détections actives VIIRS S-NPP à 375 m (traitement standard), 8 juillet 2017 : <https://firms.modaps.eosdis.nasa.gov/>
