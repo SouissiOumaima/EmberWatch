@@ -9,7 +9,7 @@ Owner: member 1 (Hadil). Two models share one encoder:
 
 Every number below comes from a script of this repository; the report chapter
 `docs/rapport/m3_detection_temporelle.md` (section numbers in brackets) gives the commands, the
-full tables and the reading (sections 7 to 11 are completed by PRs #37, #38, #39 and #40).
+full tables and the reading.
 Reference predictions: I4 files of 2026-12-10, SHA-256 in section 9 of the chapter.
 
 ## Intended use
