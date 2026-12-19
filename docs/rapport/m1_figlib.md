@@ -1,6 +1,6 @@
 # M1 : données FIgLib, prétraitement et découpage sans fuite
 
-Brouillon de la partie FIgLib du module M1 (membre 1). Interface I1 : `contracts/figlib_splits.csv`
+Partie FIgLib du module M1 (membre 1). Interface I1 : `contracts/figlib_splits.csv`
 (`sequence_id`, `fire_id`, `camera_id`, `split`). Sauf mention contraire, les chiffres viennent de
 `docs/figlib_splits_report.md` (produit par `scripts/temporal_detection/make_figlib_splits.py`), de
 `configs/temporal_detection/figlib_sequences.txt` et de `configs/temporal_detection/figlib_frame_sizes.csv`.
