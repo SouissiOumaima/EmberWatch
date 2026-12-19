@@ -42,13 +42,16 @@ services:
     build:
       context: .
       dockerfile: docker/worker.Dockerfile
+    # Demo configuration (model card of M3): baseline encoder in ONNX FP32 + calibrated alert
+    # rule at its best-F1 operating point. Expected in ./models: baseline_best.pt,
+    # alert_rules.json (calibrate_alert_rule) and onnx/ (export_onnx).
     command: >-
       --frames-root /app/data/interim/figlib_1040x1856
       --encoder /app/models/baseline_best.pt
-      --m3 /app/models/m3_t5_best.pt
-      --metrics /app/models/m3_t5_metrics.json
-      --cameras ${WORKER_CAMERAS:-3}
-      --speed ${WORKER_SPEED:-20}
+      --alert-rule /app/models/alert_rules.json
+      --onnx /app/models/onnx
+      --cameras ${WORKER_CAMERAS:-10}
+      --speed ${WORKER_SPEED:-2}
       --api-url http://backend:8000
       --report /app/data/replay_report.json
     volumes:
