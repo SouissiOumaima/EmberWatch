@@ -11,8 +11,11 @@ are in `data/interim/figlib_1040x1856/`.
   Sequences of fixed tower cameras in Southern California, one frame per minute, around the
   ignition of a fire. Paper: Dewangan et al., "FIgLib & SmokeyNet: Dataset and Deep Learning
   Model for Real-Time Wildland Fire Smoke Detection", *Remote Sensing*, 2022.
-- **Licence / terms of use**: **[À VÉRIFIER: the HPWREN terms of use for FIgLib images and the
-  credit line they require, before showing frames in the report or the slides.]**
+- **Licence / terms of use**: CC BY-NC 4.0 (HPWREN Data Use and Licensing,
+  <https://www.hpwren.ucsd.edu/cc.html>, checked by member 1 on 19 December 2026). Credit line
+  for any frame shown: "Data courtesy of HPWREN, University of California San Diego
+  (https://www.hpwren.ucsd.edu/)", with the citation of Dewangan et al. (2022). Details, and the
+  statement HPWREN requires in publications: `docs/dataset_cards/figlib_m1.md`.
 
 ## Splits (I1, member 1)
 
