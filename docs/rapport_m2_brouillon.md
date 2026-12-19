@@ -37,6 +37,14 @@ Le jeu FIgLib (HPWREN) sert uniquement à l'évaluation, selon la partition I1 d
 séquences de validation et 74 de test, prétraitées en 1 040 × 1 856 pixels
 [docs/model_cards/m2_frame_detector.md]. Les séquences de test représentent 5 611 images
 [data/processed/frame_detection/figlib_persistence_report.json].
+Les images de FIgLib sont sous licence CC BY-NC 4.0 (usage non commercial, dont la recherche et
+l'évaluation de modèles) et toute image montrée porte la ligne de crédit demandée par HPWREN
+[https://www.hpwren.ucsd.edu/cc.html, lu le 20 décembre 2026 ; docs/dataset_cards/figlib_m1.md].
+Comme le demande HPWREN pour toute publication de résultats : « HPWREN data are not intended to
+be used as a decision-making tool, or as a replacement for such tools. » FIgLib : Dewangan et
+al., « FIgLib & SmokeyNet », *Remote Sensing* 14(4), 1007, 2022.
+
+*Data courtesy of HPWREN, University of California San Diego (https://www.hpwren.ucsd.edu/).*
 
 ### 2.2 Modèle et entraînement
 
@@ -414,6 +422,10 @@ issue de `locate()` (`03`), formulaire de rejet (`04`), alerte rejetée (`05`), 
 et retour en direct (`07`). **[À COMPLÉTER : choix des captures pour le rapport final.]** Les
 images de preuve affichées dans ces captures sont de vraies images FIgLib, substituées aux noms
 de fichiers de l'alerte d'exemple par le test.
+Sous chaque capture qui montre une image FIgLib, et dans la plateforme sous chaque image de
+preuve FIgLib, figure la ligne de crédit :
+
+*Data courtesy of HPWREN, University of California San Diego (https://www.hpwren.ucsd.edu/).*
 
 Une démonstration rejoue trois séquences de FIgLib test image par image, à une image par
 seconde, à travers YOLO + SAHI et la règle 2 sur 5 figée sur la validation ; au déclenchement,
