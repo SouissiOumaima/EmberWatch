@@ -18,6 +18,7 @@ import { usePrefs } from '../state/session.jsx';
 import { viewPoints } from '../utils/mapView.js';
 import { MIN_DISPLAYED_PROBABILITY, PROBABILITY_BINS, probabilityColor } from '../utils/probability.js';
 import { STATUS_LABELS } from '../utils/platform.js';
+import { scenarioCaption } from '../utils/scenario.js';
 
 const METRES_PER_DEGREE = 111320;
 
@@ -145,6 +146,8 @@ export default function LiveMap({
   const points = forcedPoints ?? viewPoints(located, cameras);
   const cameraById = useMemo(() => Object.fromEntries(cameras.map((c) => [c.camera_id, c])), [cameras]);
   const withGrid = forecasts.filter((f) => grids[f.forecast_id]);
+  // « Whittier 2017 (détection) / Alisal 2021 (prévision) »: what the map mixes, said on screen
+  const caption = scenarioCaption(alerts, withGrid);
   const base = theme === 'dark' ? BASEMAPS.dark : BASEMAPS.light;
   const cameraColor = theme === 'dark' ? '#4caf7d' : '#1f5f3f';
 
@@ -256,6 +259,7 @@ export default function LiveMap({
       </MapContainer>
       {showLegend && (
         <div className="map-legend">
+          {caption && <div className="map-scenario">{caption}</div>}
           <ul className="legend-statuses" aria-label="Légende de la carte">
             {STATUS_LEGEND.map(([label, color]) => (
               <li key={label}>
