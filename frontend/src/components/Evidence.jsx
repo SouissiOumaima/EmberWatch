@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ImageOff, Pause, Play } from 'lucide-react';
 import { evidenceSrc } from '../utils/alertDisplay.js';
+import { HPWREN_CREDIT_TEXT, HPWREN_URL, isFigLibFrame } from '../utils/credits.js';
 
 export const EVIDENCE_BASE_URL = import.meta.env.VITE_EVIDENCE_BASE_URL ?? '';
 
@@ -43,6 +44,20 @@ export function EvidenceFrame({ frame, box, dashed = false, label }) {
   );
 }
 
+// Credit line HPWREN requires under every FIgLib image (CC BY-NC 4.0); nothing for other images.
+export function HpwrenCredit({ frame }) {
+  if (!isFigLibFrame(frame)) return null;
+  return (
+    <p className="hpwren-credit">
+      {HPWREN_CREDIT_TEXT} (
+      <a href={HPWREN_URL} target="_blank" rel="noreferrer">
+        {HPWREN_URL}
+      </a>
+      )
+    </p>
+  );
+}
+
 // Time-lapse of the evidence frames (oldest first); the box is the one of the last frame, the
 // frame that raised the alert, and is drawn dashed on the earlier frames as a guide.
 export default function EvidenceViewer({ frames, box, index, onIndex }) {
@@ -67,6 +82,7 @@ export default function EvidenceViewer({ frames, box, index, onIndex }) {
           label={`Image ${index + 1} sur ${frames.length}${index === last ? ", celle qui déclenche l'alerte" : ''}`}
         />
       </div>
+      <HpwrenCredit frame={frames[index]} />
       <div className="actions" style={{ marginTop: '0.5rem', alignItems: 'center' }}>
         <button type="button" className="btn btn-sm" onClick={() => setPlaying((p) => !p)}>
           {playing ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}

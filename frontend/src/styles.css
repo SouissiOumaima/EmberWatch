@@ -3663,3 +3663,24 @@ label.btn:focus-within {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* HPWREN credit under FIgLib images (licence CC BY-NC 4.0) */
+.hpwren-credit {
+  margin: 0.3rem 0 0;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.hpwren-credit a {
+  color: inherit;
+}
+
+/* what the map shows when detections and a forecast are mixed */
+.map-scenario {
+  font-weight: 600;
+  font-size: 0.8rem;
+  margin-bottom: 0.35rem;
+  color: var(--text);
+}

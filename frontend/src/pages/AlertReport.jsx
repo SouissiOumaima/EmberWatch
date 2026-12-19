@@ -1,6 +1,6 @@
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Printer } from 'lucide-react';
-import { EvidenceFrame } from '../components/Evidence.jsx';
+import { EvidenceFrame, HpwrenCredit } from '../components/Evidence.jsx';
 import { EmptyState, Loading, StatusBadge } from '../components/ui.jsx';
 import { useLive } from '../state/live.jsx';
 import { describeLocation } from '../utils/alertDisplay.js';
@@ -48,7 +48,10 @@ export default function AlertReport() {
               <div className="timelapse">
                 <EvidenceFrame frame={f} box={box} dashed={i !== frames.length - 1} />
               </div>
-              <figcaption className="muted small">{f.split('/').pop()}</figcaption>
+              <figcaption className="muted small">
+                {f.split('/').pop()}
+                <HpwrenCredit frame={f} />
+              </figcaption>
             </figure>
           ))}
         </div>
