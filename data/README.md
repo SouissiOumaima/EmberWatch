@@ -19,7 +19,7 @@ The content of this folder is git-ignored. Only this README and the empty `raw/`
 | Next Day Wildfire Spread | M6 | https://www.kaggle.com/datasets/fantineh/next-day-wildfire-spread | `scripts/forecasting/download_ndws.py` | `raw/ndws/` |
 | WildfireSpreadTS | M6 | https://doi.org/10.5281/zenodo.8006177 | `scripts/forecasting/download_wildfirespreadts.py` | `raw/wildfirespreadts/` |
 | Mesogeos (Stage 2) | M6 danger | https://github.com/Orion-AI-Lab/mesogeos | manual | `raw/mesogeos/` |
-| Copernicus DEM GLO-30 | M5 | https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM | manual | `raw/dem/` |
+| Copernicus DEM GLO-30 | M5 | https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM | `scripts/geolocation/download_dem.py` | `raw/dem/` |
 
 Check the license of each dataset before redistributing anything derived from it.
 Model weights go to `models/` (also git-ignored); experiment runs go to `mlruns/`.

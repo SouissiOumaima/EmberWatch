@@ -31,7 +31,7 @@ package except `emberwatch.geolocation.locate` (I2) from member 1's worker.
 | ID | From → to | Frozen | Mock until then |
 |---|---|---|---|
 | I1 FIgLib splits | 1 → 2 | end of week 2 | `contracts/figlib_splits.example.csv` |
-| I2 `locate()` | 3 → 1 | signature week 2, final week 6 | stub in `src/emberwatch/geolocation/locate.py` |
+| I2 `locate()` | 3 → 1 | signature week 2, final week 6 | none: final version in `src/emberwatch/geolocation/locate.py` (ray / DEM) |
 | I3 alerts OpenAPI | 2 → 1 and frontend | end of week 2 | `frontend/src/mocks/alerts.json` |
 | I4 YOLO + persistence predictions, weights | 2 → 1 | week 4 | `contracts/m3_predictions.example.csv` (format) |
 | I5 camera metadata | 3 → 1 and 2 | end of week 2 | `contracts/examples/camera.json` |
