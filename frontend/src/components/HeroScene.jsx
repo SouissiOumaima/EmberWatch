@@ -46,6 +46,7 @@ export default function HeroScene() {
   return (
     <figure className="hero-figure">
       <div className="hero-scene">
+      <span className="hero-sim-badge">Caméras simulées</span>
       <motion.svg
         viewBox={still ? ZOOM_VIEW : FULL_VIEW}
         initial={still ? false : { viewBox: FULL_VIEW }}
@@ -58,7 +59,8 @@ export default function HeroScene() {
         <title id="hero-scene-title">
           Illustration : la carte de la Tunisie se dessine, les forêts du nord-ouest (Jendouba,
           Béja, Bizerte, Aïn Draham) apparaissent en vert, une colonne de fumée monte, une
-          caméra de tour la repère et une alerte s'affiche.
+          caméra de tour simulée la repère et une alerte s'affiche. Aucune caméra n'est installée
+          en Tunisie : les résultats viennent des caméras FIgLib de Californie.
         </title>
         <defs>
           <radialGradient id="hs-cone" cx="0" cy="0.5" r="1">
@@ -283,6 +285,7 @@ export default function HeroScene() {
         </li>
         <li>
           <span className="legend-dot cone" aria-hidden="true" /> Champ de vision d'une caméra
+          simulée
         </li>
         <li>
           <span className="legend-dot alert" aria-hidden="true" /> Fumée détectée
