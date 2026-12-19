@@ -79,6 +79,7 @@ import pandas as pd
 
 from emberwatch.common.contracts import Alert, Box, CameraMeta
 from emberwatch.geolocation import locate, pixel_to_bearing, pixel_to_elevation, rescale_box
+from emberwatch.geolocation.calibrations import CALIBRATIONS_JSON, calibrated_camera
 from emberwatch.temporal_detection.data.figlib import load_frame
 from emberwatch.temporal_detection.data.sequences import frame_table
 from emberwatch.temporal_detection.frame_checks import MESSAGES, FrameCheckConfig, FrameGuard
@@ -100,6 +101,26 @@ def load_cameras(path: str | Path = CAMERAS_JSON) -> dict[str, CameraMeta]:
     """Camera metadata (I5) by camera id."""
     data = json.loads(Path(path).read_text(encoding="utf-8"))
     return {cid: CameraMeta.model_validate(entry) for cid, entry in data["cameras"].items()}
+
+
+def camera_for_sequence(
+    cameras: dict[str, CameraMeta],
+    camera_id: str,
+    sequence_id: str,
+    calibrations: Path | None = None,
+) -> CameraMeta | None:
+    """Camera of an alert, with the dated calibration of its sequence when one is listed.
+
+    `cameras.json` keeps today's heading and tilt; a camera may have been aimed differently on
+    the day of a recorded sequence (Whittier 2017: heading 22.43 deg, tilt -10.19 deg instead of
+    0 and 0). With `calibrations` (camera_calibrations.json, member 3), the heading and tilt of
+    the entry of this sequence replace those of cameras.json. Only an entry listing this exact
+    sequence is used. Without `calibrations`, or without an entry, the camera is unchanged.
+    """
+    camera = cameras.get(camera_id)
+    if camera is None or calibrations is None:
+        return camera
+    return calibrated_camera(camera, sequence_id=sequence_id, path=calibrations)
 
 
 def choose_sequences(frames: pd.DataFrame, n_cameras: int, split: str | None) -> list[str]:
@@ -470,6 +491,7 @@ def run(
     guard: FrameGuard | None = None,
     max_lag_s: float | None = None,
     status_file: Path | None = None,
+    calibrations: Path | None = None,
 ) -> dict:
     """Replay `frames` (from `frame_table`) through `detector`; return the report.
 
@@ -504,6 +526,7 @@ def run(
     else:
         roots = [Path(r) for r in frames_root]
     missing = sorted(set(frames["camera_id"]) - set(cameras))
+    calibrated: set[str] = set()  # sequences whose alerts used a dated calibration
     for camera_id in missing:
         print(
             f"WARNING: camera {camera_id} is not in cameras.json: its alert boxes assume "
@@ -591,9 +614,12 @@ def run(
         seen.append(name)
         entry["max_score"] = max(entry["max_score"], round(result.score, 4))
         if result.alert:
+            camera = camera_for_sequence(cameras, frame.camera_id, frame.sequence_id, calibrations)
+            if camera is not None and camera is not cameras.get(frame.camera_id):
+                calibrated.add(frame.sequence_id)
             alert = build_alert(
                 result,
-                cameras.get(frame.camera_id),
+                camera,
                 detector.corners,
                 detector.tile_size,
                 frame.sequence_id,
@@ -667,6 +693,7 @@ def run(
         "dashboard": dashboard,
         "frames_late_over_1s": late_frames,
         "cameras_missing_from_cameras_json": missing,
+        "dated_calibrations": sorted(calibrated),
         "sequences_without_frame_size": no_size,
         "alerts_not_published": sum(
             a["status"] in ("rejected", "failed") for e in report.values() for a in e["alerts"]
@@ -732,6 +759,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--status-file", type=Path, help="JSON of the degraded cameras.")
     parser.add_argument("--cameras-json", type=Path, default=CAMERAS_JSON)
+    parser.add_argument(
+        "--dated-calibrations",
+        nargs="?",
+        type=Path,
+        const=CALIBRATIONS_JSON,
+        help="Apply the dated heading and tilt of camera_calibrations.json (member 3) to the "
+        "alerts of the sequences it lists. Without a path: the file of the package.",
+    )
     parser.add_argument(
         "--frame-sizes",
         type=Path,
@@ -829,6 +864,7 @@ def main(argv: list[str] | None = None) -> int:
             guard=frame_guard(args),
             max_lag_s=args.max_lag or None,
             status_file=args.status_file,
+            calibrations=args.dated_calibrations,
         )
     finally:
         if watch is not None:

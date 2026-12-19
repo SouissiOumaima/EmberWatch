@@ -105,3 +105,33 @@ def test_alert_box_uses_the_original_frame_size():
     assert old.box == pytest.approx(expected, abs=0.05)
     assert old.bearing_deg == pytest.approx(same.bearing_deg, abs=0.01)  # x unchanged
     assert old.elevation_deg < same.elevation_deg  # low rows sit lower in a 4:3 frame
+
+
+def test_dated_calibration_turns_the_whittier_alert_to_the_fire():
+    from backend.app.workers.inference_worker import camera_for_sequence
+    from emberwatch.geolocation.calibrations import CALIBRATIONS_JSON
+
+    cameras = load_cameras()
+    sequence = "20170708_Whittier_syp-n-mobo-c"
+    nominal = camera_for_sequence(cameras, "syp-n-mobo-c", sequence)
+    assert nominal is cameras["syp-n-mobo-c"]  # no calibration asked: cameras.json unchanged
+    calibrated = camera_for_sequence(cameras, "syp-n-mobo-c", sequence, CALIBRATIONS_JSON)
+    assert (calibrated.heading_deg, calibrated.tilt_deg) == (22.43, -10.19)
+    other = camera_for_sequence(cameras, "syp-n-mobo-c", "20190610_FIRE_syp-n", CALIBRATIONS_JSON)
+    assert other is cameras["syp-n-mobo-c"]  # the entry is valid for its own sequence only
+    assert camera_for_sequence(cameras, "nope", sequence, CALIBRATIONS_JSON) is None
+
+    # Tile (y 204, x 816) of the 1040 x 1856 frame: the box of the Whittier alert,
+    # [1350.6, 818.0, 1721.4, 1147.6] in the 3072 x 2048 frame; its bottom centre is column 1536.
+    result = SimpleNamespace(
+        camera_id="syp-n-mobo-c", score=0.9, tile_scores=np.array([0.9]), alert=True
+    )
+
+    def alert(camera):
+        return build_alert(result, camera, [(204, 816)], 224, sequence, ["f.jpg"], "m@1", 0.7)
+
+    before, after = alert(nominal), alert(calibrated)
+    assert before.box == pytest.approx([1350.6, 818.0, 1721.4, 1147.6], abs=0.05)
+    assert before.bearing_deg == pytest.approx(0.0, abs=0.01)  # due north, 10 km off
+    assert after.bearing_deg == pytest.approx(22.43, abs=0.01)  # towards the fire
+    assert after.elevation_deg < before.elevation_deg  # the camera looked down that day
