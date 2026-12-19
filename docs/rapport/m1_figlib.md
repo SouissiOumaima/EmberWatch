@@ -17,6 +17,20 @@ Chaque image s'appelle `<horodatage unix>_<décalage>.jpg`. Le décalage est le 
 « fumée » quand son décalage est positif ou nul.** FIgLib ne donne pas la position de la fumée dans l'image :
 l'étiquette porte sur l'image entière.
 
+**Licence et crédit** (vérifiés le 19 décembre 2026 sur <https://www.hpwren.ucsd.edu/cc.html>, la page de
+licence à laquelle renvoie celle de FIgLib). Les données archivées de HPWREN, dont FIgLib, sont sous licence
+**Creative Commons Attribution - Pas d'utilisation commerciale 4.0 (CC BY-NC 4.0)** : elles peuvent être
+copiées, redistribuées et adaptées pour un usage non commercial, ce qui comprend la recherche,
+l'enseignement et l'entraînement de modèles. EmberWatch est un projet étudiant, non commercial. Toute
+image FIgLib montrée dans ce rapport, les slides ou la vidéo porte le crédit demandé par HPWREN :
+
+> Data courtesy of HPWREN, University of California San Diego (https://www.hpwren.ucsd.edu/).
+
+avec la citation de Dewangan et al. (2022). HPWREN demande aussi que les publications rappellent que
+« HPWREN data are not intended to be used as a decision-making tool, or as a replacement for such tools » :
+les alertes d'EmberWatch sont proposées à un opérateur, qui les confirme ou les rejette. Fiche du jeu de
+données : `docs/dataset_cards/figlib_m1.md`.
+
 ## 2. Sélection des séquences
 
 La liste des séquences est figée dans `configs/temporal_detection/figlib_sequences.txt` (525 noms HPWREN,
@@ -106,5 +120,6 @@ sur plusieurs jours, est `docs/figlib_splits_report.md`.
 ## Références
 
 - FIgLib, HPWREN : <https://cdn.hpwren.ucsd.edu/HPWREN-FIgLib-Data/index.html>
+- HPWREN, Data Use and Licensing (CC BY-NC 4.0, crédit) : <https://www.hpwren.ucsd.edu/cc.html>
 - Dewangan, A. et al. (2022). FIgLib & SmokeyNet: Dataset and Deep Learning Model for Real-Time Wildland Fire
   Smoke Detection. *Remote Sensing*, 14(4), 1007. <https://doi.org/10.3390/rs14041007>
