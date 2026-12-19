@@ -305,6 +305,41 @@ $env:RECORD_VIDEO="1"; $env:DEMO_CACHED="1"; npx playwright test e2e/demo_video.
 La vidéo est écrite dans `data/interim/video/demo_emberwatch.webm` (hors Git). Sans MNT dans
 `data/raw/dem`, elle montre la position de la caméra, ± 10 km.
 
+### Scénario de la vidéo d'équipe : Santa Ynez Peak et l'Alisal Fire
+
+**Ce qui est réel et ce qui ne l'est pas.** FIgLib ne contient aucune séquence de l'Alisal Fire
+(ni `contracts/figlib_splits.csv`, ni l'index FIgLib en ligne), et l'archive d'images HPWREN
+n'était pas accessible (404 / 403, 20 décembre 2026). Aucune image de ce feu ne passe donc dans
+M2. La vidéo montre de **vraies alertes** des caméras de Santa Ynez Peak (syp-n, syp-w) sur leurs
+séquences FIgLib, et l'Alisal Fire comme **contexte géographique** seulement.
+
+| Élément | Valeur | Source |
+|---|---|---|
+| Origine de l'Alisal Fire | 34,553 N, −120,136 ; départ 2021-10-11 21:30:12 UTC (14 h 30, heure du Pacifique) ; 16 970 acres | CAL FIRE (page de l'incident et API des incidents) |
+| Distance depuis Santa Ynez Peak | 14,71 km, azimut 281,3° | `python scripts/frame_detection/alisal_scenario.py` |
+| Caméra qui voit l'origine | **syp-w** (cap 270°, champ 90° : 11,3° à droite du centre, colonne 1 844 sur 3 072) ; syp-n (cap 0°) ne la voit pas | idem, depuis `cameras.json` (cap et champ nominaux) |
+
+**Rejeu à lancer pour la vidéo** (4 séquences de test FIgLib des deux caméras) :
+
+```powershell
+python -u scripts/frame_detection/demo_replay.py --wait --pause 2 --sequence 20170708_Whittier_syp-n-mobo-c 20180718_FIRE_syp-w-mobo-c 20180720_FIRE_syp-w-mobo-c 20200614_DrumCanyon_syp-w-mobo-c
+```
+
+**Position affichée.** Avec le MNT (`scripts/geolocation/download_dem.py`), l'alerte syp-n de
+Whittier est placée sur le relief (`DEM_RAY`, ± 2,3 km avec les détections en cache). Les alertes
+syp-w restent à la position de la caméra, ± 10 km : avec l'inclinaison nominale de 0° de
+`cameras.json`, le bas de la fumée est au-dessus de l'horizon (+6,8° et +7,8°) et le rayon ne
+touche pas le sol. Ce n'est pas un défaut du MNT mais de la calibration de syp-w (Oumaima a mesuré
+−10,2° d'inclinaison pour syp-n en 2017, PR #44) : à dire tel quel dans la vidéo (« position
+approximative, cercle de 10 km »).
+
+**Mode maquette.** Sans API (`VITE_USE_MOCKS=true`), le tableau de bord montre les mêmes caméras
+syp-n et syp-w et 3 alertes produites par le vrai pipeline (détections M2 en cache, règle 2 sur 5,
+`locate()` avec le MNT), régénérées par `python scripts/frame_detection/build_demo_mocks.py`.
+Les anciennes caméras tunisiennes CAM-01 à CAM-07 ne restent que dans l'exemple du contrat
+(`contracts/examples/`, non modifié) ; sur l'accueil, l'illustration de la Tunisie porte la mention
+« Caméras simulées ».
+
 ## Vérification automatique
 
 Le test Playwright [frontend/e2e/demo.spec.js](../frontend/e2e/demo.spec.js) lance le rejeu en
