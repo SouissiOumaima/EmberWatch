@@ -14,9 +14,24 @@ the YOLO dataset in `data/processed/smoke_boxes/`.
   (the `data.yaml` of the archive points to a Kaggle working directory). The three splits are
   kept as published; no split is carved by our script because the archive has a `val` folder
   (`scripts/frame_detection/prepare_dfire.py`).
-- **Licence**: **[À VÉRIFIER: the licence stated in the README of gaiasd/DFireDataset, and the
-  terms of the repackaged copy, before redistributing anything derived from it.]**
-  `data/README.md` asks to check the licence of each dataset before any redistribution.
+- **Licence**: **CC0 1.0 Universal** for the D-Fire collection. The `LICENSE` file of the
+  official repository (now <https://github.com/gaia-solutions-on-demand/DFireDataset>, redirected
+  from `gaiasd/DFireDataset`; file last changed on 2020-12-10, read on 2026-12-20) states: "a
+  collection of images in the public domain which we do not have copyrights over. However, the
+  image collection is the result of our work and will be made available to the public domain
+  under the Creative Commons Zero v1.0 Universal license". GitHub shows the licence as "Other"
+  because of this preamble. Two conditions come with it, from the same repository's README:
+  - the authors ask to **cite** the paper above when the image collection is used;
+  - images whose file names start with `PublicDataset` come from third-party sources (HPWREN /
+    FIgLib, the FESB wildfire databases of the University of Split, FireNet) and **remain subject
+    to the terms of their original providers**; FESB asks users to credit the Center for Wildfire
+    Research.
+- **Licence of the copy used**: the README links a ready-to-use Kaggle copy,
+  `sayedgamal99/smoke-fire-detection-yolo`, whose Kaggle licence is "CC0: Public Domain". That
+  our archive is this copy is likely (same `train/val/test` YOLO layout, Kaggle working
+  directory in its `data.yaml`) but not proven: the archive carries no source URL.
+  `data/README.md` asks to check the licence of each dataset before any redistribution; we
+  redistribute neither the images nor the archive.
 
 ## Content and size
 
