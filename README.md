@@ -121,6 +121,55 @@ cp .env.example .env
 docker compose up --build
 ```
 
+## Temporal detection (M3) and the replay worker
+
+Member 1's part: from a FIgLib sequence to an alert on the dashboard. Details:
+[model card](docs/model_cards/m3_temporal_detector.md),
+[report chapter](docs/rapport/m3_detection_temporelle.md),
+[FIgLib dataset card](docs/dataset_cards/figlib_m1.md),
+[integration guide](docs/integration.md).
+
+**Models.** A ResNet-34 tile encoder scores the 45 tiles (224 px) of each 1040 × 1856 frame; the
+baseline takes the best tile, M3 adds an LSTM per tile over the last 5 frames and a transformer
+across the tiles. An alert rule with hysteresis, calibrated on validation, turns the frame scores
+into alerts. The demo uses the baseline encoder in ONNX FP32 with the best-F1 calibrated rule
+(2 of 4 frames, on 0.75, re-armed below 0.55), because M3 does not beat it on test.
+
+**Results on the FIgLib test split** (74 sequences of fires not seen in training, 32 of them from cameras not seen in training):
+
+| Model, rule | Detected | Sequence F1 | False alarms / camera-day | Mean / median delay |
+|---|---|---|---|---|
+| Baseline, 2 of 3 at 0.70 | 67 / 74 | 0.893 | 7.8 | 8.1 / 5.0 min |
+| **Baseline, calibrated rule (demo)** | 67 / 74 | 0.893 | 5.5 | 8.1 / 5.0 min |
+| M3 (5 frames), 2 of 3 at 0.95 | 67 / 74 | 0.876 | 8.3 | 8.1 / 5.0 min |
+
+Specification: sequence F1 ≥ 0.80 met; mean delay ≤ 5 min **not met** (8.1 min; half of the
+detected fires within 5 min). 10 cameras replayed at twice the real load on a laptop CPU: decision
+≤ 8.5 s after a frame, alert card painted in the browser 0.1 to 0.3 s later (limits 10 s and 10 s).
+
+**Files needed in `models/`** (not in Git): `baseline_best.pt` (Kaggle dataset
+`ljhadil/emberwatch-baseline-v1`, `baseline/best.pt`), `alert_rules.json`
+(`python -m emberwatch.temporal_detection.calibrate_alert_rule`) and `onnx/`
+(`python -m emberwatch.temporal_detection.export_onnx`). Preprocessed frames in
+`data/interim/figlib_1040x1856/` (Kaggle `ljhadil/figlib-1040x1856-part1` and `-part2`).
+
+**Replay 10 test cameras into the API and the dashboard** (API and dashboard started as in Quick
+start; on Windows use `127.0.0.1`, `localhost` adds about 2 s per request):
+
+```bash
+python -m backend.app.workers.inference_worker \
+    --frames-root data/interim/figlib_1040x1856 \
+    --encoder models/baseline_best.pt --alert-rule models/alert_rules.json --onnx models/onnx \
+    --cameras 10 --speed 2 --api-url http://127.0.0.1:8000 --dated-calibrations
+```
+
+`--speed 2` replays at twice real time, `--dry-run alerts.jsonl` writes the alerts to a file
+instead of the API, `--m3 models/m3_t5_best.pt` switches M3 on, `--dated-calibrations` applies the
+camera aim of the day where member 3 measured it (Whittier 2017). With Docker, the `worker`
+service of `docker-compose.yml` runs the same configuration (`docker compose --profile demo up`).
+The worker checks every frame (missing, dark, uniform, gap, camera moved), signals a degraded
+camera instead of scoring it, and writes a report with the decision delays.
+
 ## Team & branches
 
 | Member | Branch | Scope |
@@ -150,3 +199,9 @@ request reviewed by the whole team. See [docs/contributing.md](docs/contributing
 
 FIgLib (HPWREN), D-Fire, HPWREN smoke boxes, Next Day Wildfire Spread, WildfireSpreadTS, Mesogeos
 and Copernicus DEM. Download instructions in [data/README.md](data/README.md).
+
+FIgLib frames are under CC BY-NC 4.0 (non-commercial use):
+*Data courtesy of HPWREN, University of California San Diego (https://www.hpwren.ucsd.edu/).*
+FIgLib: Dewangan et al. (2022), *Remote Sensing* 14(4), 1007. HPWREN data are not intended to be
+used as a decision-making tool, or as a replacement for such tools: EmberWatch alerts are
+confirmed or dismissed by an operator. Dataset cards: [docs/dataset_cards/](docs/dataset_cards/).
