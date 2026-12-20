@@ -211,12 +211,26 @@ L'étalonnage est enregistré dans `src/emberwatch/geolocation/camera_calibratio
 
 **Résultats** (ancrage au bas-centre de la boîte, même MNT, même méthode que le tableau principal).
 
-| Paramètres de la caméra | Méthode | Impact (km) | **Erreur / B, principale (km)** | Erreur / A, CAL FIRE (km) | Erreur de cap / B (°) | Erreur de cap / A (°) | Incertitude (km) |
+| Boîte et paramètres de la caméra | Méthode | Impact (km) | **Erreur / B, principale (km)** | Erreur / A, CAL FIRE (km) | Erreur de cap / B (°) | Erreur de cap / A (°) | Incertitude (km) |
 |---|---|---|---|---|---|---|---|
-| Nominaux de `cameras.json` (cap 0°, inclinaison 0°) | DEM_RAY | 12,2 | **8,1** | 10,0 | −28,2 | −45,6 | 1,6 |
-| Étalonnés (cap 22,43°, inclinaison −10,19°) | DEM_RAY | 1,4 | **3,6** | 2,5 | −5,8 | −23,2 | 1,2 |
+| Tuile du détecteur M3 (+360 s), nominaux de `cameras.json` (cap 0°, inclinaison 0°) | DEM_RAY | 12,2 | **8,1** | 10,0 | −28,2 | −45,6 | 1,6 |
+| Tuile du détecteur M3 (+360 s), étalonnés (cap 22,43°, inclinaison −10,19°) | DEM_RAY | 1,4 | **3,6** | 2,5 | −5,8 | −23,2 | 1,2 |
+| Boîte YOLO M2 de la démo (+240 s), étalonnés (mêmes cap et inclinaison), hors protocole | DEM_RAY | 4,4 | 0,67 | 1,5 | −2,4 | −19,8 | 0,7 |
 
 Un déplacement de la boîte de ±1 ou ±2 pixels (bord bas) ou de ±2 pixels en horizontal change l'erreur de 40 m au plus avec les paramètres nominaux et de 5 m au plus avec les paramètres étalonnés (le détail est dans le fichier CSV).
+
+**Une seconde boîte, celle de la démo (ligne ajoutée après coup, hors protocole).** La plateforme du membre 2 affiche une alerte Whittier produite par son propre pipeline : détecteur YOLO M2 (`yolo-smoke-sahi-k2of5@0.1`) et règle de persistance, sur les images FIgLib de la séquence (`scripts/frame_detection/build_demo_mocks.py`, sur la branche `feature/ui-platform` du membre 2, pas encore dans `develop` au 20 décembre). L'alerte se déclenche à +240 s (image `1499546503_+00240.jpg`, 20:41:43 UTC) avec la boîte [1489,8 ; 984,7 ; 1763,1 ; 1079,9] en pixels de l'image de 3072 × 2048, soit 273 × 95 px : une boîte serrée, et non une tuile. Elle n'a pas été choisie par nous et n'a servi à régler aucun paramètre (ni l'étalonnage, ni l'ancrage, ni les grilles ci-dessous) : nous l'avons lue après coup, avec le même étalonnage daté et le même `locate()`. Le chiffre principal reste celui de la tuile ; cette ligne s'y ajoute sans le remplacer. Elle et sa sensibilité sont calculées avec `locate()` et `camera_calibrations.json`, hors du script `known_fires.py` : elles ne sont pas dans le fichier CSV.
+
+Avec le cap 22,43° et l'inclinaison −10,19°, `locate()` place cette alerte en (34,5627 ; −119,9581), à **4,4 km** de la caméra, à **0,67 km** de B et à **1,5 km** de A, avec une incertitude de ± 724 m : B est dans le cercle d'incertitude, A à 0,8 km de son bord. L'azimut de la boîte est à −2,4° de B et à −19,8° de A. Le bas de la boîte (ligne 1080) est environ 30 px sous la base du panache lue à l'œil (ligne 1048 environ, ± 15 px, sur l'image à +360 s), contre 100 px pour la tuile. Avec les paramètres nominaux de `cameras.json`, la même boîte donne une position à 18 km de la caméra, à 13,6 km de B.
+
+Sensibilité de cette ligne :
+
+- **étalonnage, grille de la tuile** (cap 20,5° à 24,0°, inclinaison −9,4° à −11,1°, 15 cas) : erreur de 0,22 à 0,97 km par rapport à B et de 1,37 à 2,35 km par rapport à A (tuile : 1,6 à 3,7 km et 1,4 à 2,6 km) ;
+- **incertitude complète de l'ajustement** (cap ± 1,5°, inclinaison ± 1,0°, grille de 5 × 5) : B de 0,12 à 0,94 km, A de 1,36 à 2,41 km, impact de 4,1 à 5,6 km ; B est dans le cercle d'incertitude dans 12 cas sur 25 ;
+- **bord bas déplacé de −60 et de +30 px** (étalonnage central) : B de 0,67 à 1,26 km (1,26 km à −60 px, 0,98 km à +30 px), A de 1,38 à 3,00 km, impact de 4,1 à 6,3 km ;
+- **les deux ensemble** (cap, inclinaison et bord bas à trois valeurs chacun, 27 cas) : B de 0,25 à 3,66 km, A de 1,35 à 3,70 km. Le pire cas (inclinaison −11,19° avec le bord bas 30 px plus bas) repose le rayon sur la crête proche à 1,4 km, comme la tuile ; 18 cas sur 27 restent à moins de 1 km de B.
+
+**Conclusion.** Avec la caméra étalonnée, c'est la boîte qui limite la distance (le bas de la tuile touche la crête proche à 1,4 km, celui de la boîte YOLO la dépasse et atteint 4,4 km), ce qui rejoint la limite du chapitre M3 (section 9) ; c'est une seule séquence, dont le résultat dépend de quelques dizaines de pixels et de l'inclinaison, et non une précision de `locate()`.
 
 **À lire avec ces réserves.**
 
