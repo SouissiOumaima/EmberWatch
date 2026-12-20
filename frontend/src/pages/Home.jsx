@@ -19,6 +19,7 @@ import { Counter, EASE, Reveal, Typewriter } from '../components/motion.jsx';
 import { usePrefs } from '../state/session.jsx';
 import { SaherMark } from '../components/brand/SaherLogo.jsx';
 import GhabaTeam from '../components/brand/GhabaTeam.jsx';
+import { LATENCY_REFERENCE, latencySourceText } from '../utils/latency.js';
 
 const decimal = (digits) => (n) =>
   n.toLocaleString('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -42,14 +43,14 @@ const KEY_FIGURES = [
     source: 'FIgLib test, 85,5 → 23,9 fausses alarmes par caméra-jour',
   },
   {
-    value: 305,
-    format: (n) => `≤ ${Math.round(n)}`,
+    value: LATENCY_REFERENCE.maxMs,
+    format: (n) => `${Math.round((n * LATENCY_REFERENCE.minMs) / LATENCY_REFERENCE.maxMs)}–${Math.round(n)}`,
     suffix: ' ms',
     unit: 'de latence',
     label: "entre l'image traitée et l'alerte à l'écran",
     source:
-      "Démo du 18/12, 9 alertes sur 3 essais : de 99 à 305 ms, la 1re alerte d'un essai est la plus lente (exigence : 10 s). " +
-      "La page Santé affiche moins car elle part de la réception par le serveur, sur un écran déjà ouvert.",
+      latencySourceText() +
+      " La page Santé affiche aussi, en direct, la seule partie serveur → écran, plus courte.",
   },
 ];
 

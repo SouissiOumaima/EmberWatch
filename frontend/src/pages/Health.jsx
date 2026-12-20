@@ -4,6 +4,7 @@ import { Activity, Bell, Clock, Gauge, Radio } from 'lucide-react';
 import { getSystemHealth } from '../api/client.js';
 import { Loading, Notice, PageHeader, StatCard } from '../components/ui.jsx';
 import { formatDateTime } from '../utils/platform.js';
+import { LATENCY_REFERENCE, latencyRangeText } from '../utils/latency.js';
 
 export function formatUptime(seconds) {
   const s = Math.floor(seconds);
@@ -66,7 +67,13 @@ export default function Health() {
         <StatCard icon={Bell} label="Alertes, dernière heure" value={health.alerts_last_hour} hint={`${health.alerts_total} depuis le démarrage · ${health.pending} en attente`} />
         <StatCard
           icon={Gauge}
-          label="Latence alerte → écran"
+          label="Latence image → écran (mesurée)"
+          value={latencyRangeText()}
+          hint={`démo du ${LATENCY_REFERENCE.date}, ${LATENCY_REFERENCE.alerts} alertes sur ${LATENCY_REFERENCE.trials} essais · exigence ${LATENCY_REFERENCE.limitMs / 1000} s`}
+        />
+        <StatCard
+          icon={Gauge}
+          label="Serveur → écran, en direct"
           value={lat ? ms(lat.median) : '—'}
           hint={lat ? `médiane sur ${lat.count} affichage(s) · max ${ms(lat.max)} · dernière ${ms(lat.last)}` : 'aucune alerte affichée depuis le démarrage'}
         />
@@ -102,8 +109,10 @@ export default function Health() {
         </div>
       </div>
       <p className="muted small">
-        Latence = heure où le tableau de bord a peint la nouvelle alerte − heure de réception par le
-        serveur ; mesurée quand l'écran et le serveur tournent sur la même machine (même horloge).
+        Latence mesurée = affichage de l'alerte dans le navigateur − fin du traitement de l'image qui
+        la déclenche (démo du {LATENCY_REFERENCE.date}, même machine, même horloge) ; c'est le chiffre
+        de l'accueil et des slides. La valeur en direct n'en couvre que la fin : heure où le tableau
+        de bord a peint la nouvelle alerte − heure de réception par le serveur.
         Le mode mémoire repart de zéro à chaque démarrage.
       </p>
     </>
