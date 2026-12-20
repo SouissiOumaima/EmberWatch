@@ -11,6 +11,7 @@ import { EmptyState, Loading, Notice, StatusBadge } from '../components/ui.jsx';
 import { DISMISS_REASONS, dismissalPayload, reasonLabel } from '../constants/dismissReasons.js';
 import { useLive } from '../state/live.jsx';
 import { describeLocation } from '../utils/alertDisplay.js';
+import { formatKm, measuredErrors } from '../utils/referenceFires.js';
 import { imageDateFromFrame } from '../utils/missions.js';
 import { alertSummary, formatDateTime, formatPercent } from '../utils/platform.js';
 
@@ -199,6 +200,7 @@ export default function AlertDetail() {
     );
   }
   const loc = describeLocation(alert.location);
+  const errors = measuredErrors(alert);
 
   return (
     <>
@@ -297,6 +299,17 @@ export default function AlertDetail() {
                 {loc.text} {loc.uncertainty}
                 <div className="muted small">{loc.method}</div>
               </dd>
+              {errors.length > 0 && (
+                <>
+                  <dt>Erreur mesurée</dt>
+                  <dd data-testid="measured-error">
+                    {errors.map((e) => `${formatKm(e.km)} du ${e.label}`).join(' · ')}
+                    <div className="muted small">
+                      position connue du feu (scripts/geolocation/known_fires.py) ; une seule séquence, pas une précision générale
+                    </div>
+                  </dd>
+                </>
+              )}
               {alert.bearing_deg != null && (
                 <>
                   <dt>Azimut</dt>
