@@ -26,6 +26,11 @@ qu'aucune image n'appartienne à deux partitions [data/processed/smoke_boxes/rep
 Certaines boîtes de D-Fire débordent de l'image : 8 boîtes de test de largeur ou de hauteur
 supérieure à 1, et 220 autres boîtes de fumée dont un coin sort de l'image ; leurs coins ont été
 ramenés dans l'image et les boîtes devenues vides supprimées [docs/model_cards/m2_frame_detector.md].
+D-Fire est publié sous licence CC0 1.0 (domaine public), avec deux conditions données par le
+dépôt officiel : citer l'article de de Venâncio et al. (2022), et respecter les conditions
+d'origine des images dont le nom commence par `PublicDataset` (dont des images HPWREN / FIgLib)
+[docs/dataset_cards/dfire_smoke.md, fichier `LICENSE` lu le 20 décembre 2026]. Ni les images ni
+l'archive ne sont redistribuées.
 
 Une recherche de quasi-doublons par empreinte perceptuelle (pHash 64 bits, distance de Hamming
 inférieure ou égale à 4) montre que 1 973 des 4 306 images de test, soit 45,8 %, ont un
@@ -91,7 +96,9 @@ Le fichier I4 transmis au membre 1 contient le score de persistance « 2 sur 5 �
 de test (5 611 lignes, version `yolo-smoke-sahi-k2of5@0.1`, SHA-256
 `41b2b71fe4c50110d98d0646d46ec685738daea6e97848bdc06f5b6ef86d86c3`)
 [data/processed/frame_detection/figlib_persistence_report.json]. **[À COMPLÉTER : date d'envoi
-au membre 1 et confirmation de réception. Note : aucune trace de l'envoi dans le dépôt.]**
+au membre 1 et confirmation de réception. Note : date inconnue, aucune trace de l'envoi dans le
+dépôt ; le chapitre M3 indique que la comparaison avec M2 a été calculée par le membre 2 avec le
+`evaluate.py` du membre 1 (docs/rapport/m3_detection_temporelle.md, section 4).]**
 
 ### 2.5 Résultats
 
@@ -159,10 +166,12 @@ Le cahier des charges demande de réduire de 30 % les fausses alarmes par camér
 Neuf catégories ont été proposées à l'équipe : `cloud`, `fog_low_cloud`, `haze`, `dust`,
 `sun_glare`, `lens_obstruction`, `industrial_agricultural_smoke`, `vehicle_dust` et `other`
 [docs/model_cards/m4_false_alarms.md]. Elles sont regroupées dans une seule constante du tableau
-de bord. Sur la branche `feature/m4-taxonomy-v2`, ces neuf codes remplacent la liste provisoire
-du contrat comme valeurs de `Decision.reason_code` [contracts/openapi.yaml], et le backend
-utilise les mêmes codes [backend/app/alerts/service.py]. **[À COMPLÉTER : accord de l'équipe sur
-ce changement du contrat, à obtenir à la revue de la PR.]**
+de bord. Ces neuf codes remplacent la liste provisoire du contrat comme valeurs de
+`Decision.reason_code` [contracts/openapi.yaml], et le backend utilise les mêmes codes
+[backend/app/alerts/service.py]. Ce changement du contrat a été accepté à la revue de la PR #35
+(branche `feature/m4-taxonomy-v2`) : approuvée par le membre 1 le 17 décembre, puis par le
+membre 3 le 18 décembre après une première demande de modifications, et fusionnée dans `develop`
+le 18 décembre [PR #35 sur GitHub, commit de fusion 19ec57d].
 
 ### 3.3 Niveau de référence
 
@@ -321,6 +330,27 @@ moins) n'est pas atteint.** Plusieurs causes sont possibles, sans avoir été te
 peu de tuiles (264 pour 14 122 images D-Fire), un seul essai avec une seule graine, et un tri des
 tuiles fait par un agent IA plutôt que par une revue humaine.
 
+### 3.5 bis Comparaison avec la règle calibrée du membre 1
+
+Le membre 1 réduit les fausses alarmes de sa référence ResNet-34 par un autre levier : une règle
+d'alerte calibrée avec hystérésis (2 sur 4, seuils 0,75 / 0,55), qui les fait passer de 7,8 à
+5,5 par jour-caméra sur le test FIgLib, soit de 14 à 10 alarmes, sans perte de détection ni de
+délai [docs/rapport/m3_detection_temporelle.md, section 5]. En nombre d'alarmes, c'est −28,6 %
+(calculé : 4 sur 14) ; l'intervalle à 95 % de 5,5 va de 2,3 à 9,6.
+
+| Levier | Modèle | Avant | Après | Variation |
+|---|---|---|---|---|
+| Réentraînement sur négatifs difficiles (section 3.5) | M2 (YOLOv8s, D-Fire), 2 sur 5 | 23,9 | 24,4 | +2,3 % |
+| Règle calibrée avec hystérésis (membre 1) | Référence ResNet-34 (FIgLib) | 7,8 (14 alarmes) | 5,5 (10 alarmes) | −28,6 % des alarmes |
+
+**Ces deux variations ne sont pas comparables** : les modèles diffèrent, les leviers aussi (un
+réentraînement contre une règle d'alerte), et les points de fonctionnement ne sont pas les mêmes
+(rappel image par image fixé pour M2, F1 de séquence pour le membre 1). Le test ne contient que
+1,8 jour-caméra avant l'ignition [docs/rapport/m3_detection_temporelle.md, section 5] : quelques
+alarmes changent fortement ces taux. Réglé comme le membre 1 (2 sur 3, seuil 0,40), M2 fait aussi
+7,8 fausses alarmes par caméra-jour, mais ne détecte plus que 63 séquences sur 74 (section 3.3 ter).
+L'hystérésis n'a pas été essayée sur M2.
+
 ### 3.6 Limites
 
 - L'objectif de −30 % n'est pas atteint : le modèle affiné sur les négatifs difficiles donne
@@ -351,10 +381,12 @@ motif de rejet au journal [notes personnelles, hors dépôt]. Le moteur Docker D
 [tests/test_alerts_create_postgres.py] ont été exécutés par le membre 1 sur son poste : ils
 réussissent tous les deux [résultat transmis par le membre 1, sans journal dans le dépôt].
 
-État des fusions au 17 décembre : la préparation de D-Fire (PR #17), la correction des modèles
-de base de données (PR #21), les corrections de relecture (PR #33) et la persistance avec
-l'analyse M4 (PR #34) sont dans `develop`. La taxonomie dans le contrat et `POST /alerts`
-(PR #35, branche `feature/m4-taxonomy-v2`) attendent l'accord de l'équipe sur `contracts/`.
+État des fusions au 18 décembre : la préparation de D-Fire (PR #17), la correction des modèles
+de base de données (PR #21), les corrections de relecture (PR #33), la persistance avec
+l'analyse M4 (PR #34), puis la taxonomie dans le contrat et `POST /alerts` (PR #35, branche
+`feature/m4-taxonomy-v2`, fusionnée le 18 décembre après l'approbation des deux autres membres)
+sont dans `develop`. La plateforme Saher (branche `feature/ui-platform`) n'est pas encore
+proposée à la fusion.
 
 Trois services complètent l'API, hors du contrat I3 et sans modifier le fichier partagé
 `backend/app/main.py` [docs/api.md] :
@@ -369,8 +401,8 @@ Trois services complètent l'API, hors du contrat I3 et sans modifier le fichier
   systèmes de coordonnées avec le code 422 [docs/api.md]. Le chapitre M6 indique que ce lecteur
   lit le fichier exporté [docs/rapport/m6_prevision.md, section 7].
 - **Création d'alertes.** Le worker du membre 1 s'exécute dans un processus séparé. Une route
-  `POST /alerts`, spécifiée avec lui, a donc été préparée sur la branche `feature/m4-taxonomy-v2`
-  (version 1.1 de l'API, en attente de l'accord de l'équipe à la revue de la PR). Le worker,
+  `POST /alerts`, spécifiée avec lui, a donc été ajoutée sur la branche `feature/m4-taxonomy-v2`
+  (version 1.1 de l'API, fusionnée dans `develop` avec la PR #35). Le worker,
   déjà fusionné dans `develop` (PR #20), publie vers cette route : sans elle, sa première alerte
   reçoit une erreur 404 ou 405 [backend/app/workers/inference_worker.py]. Elle renvoie 201 à la création,
   200 avec l'alerte existante pour un nouvel essai identique (ni doublon ni nouvelle diffusion),
@@ -442,6 +474,28 @@ preuves et incertitude, rejet avec un motif M4, reconnexion après un redémarra
 puis une seconde alerte, sur la séquence 4:3 [frontend/e2e/demo_video.spec.js ; vidéo hors dépôt].
 Elle a été enregistrée sans MNT : les alertes y montrent la position de la caméra, ± 10 km.
 
+**Scénario de la démonstration finale : « Whittier 2017 (détection) / Alisal 2021 (prévision) ».**
+La carte montre deux feux différents, et la légende le dit
+[frontend/src/utils/scenario.js, docs/demo.md] :
+
+- **détection** : le rejeu de la séquence FIgLib `20170708_Whittier_syp-n-mobo-c` (caméra
+  syp-n de Santa Ynez Peak), avec le MNT et la calibration datée de la caméra mesurée par le
+  membre 3 pour cette séquence (cap 22,43°, inclinaison −10,19°, au lieu de 0° et 0°)
+  [src/emberwatch/geolocation/camera_calibrations.json, PR #44 ; option `--dated-calibrations`
+  du rejeu, comme celle du worker du membre 1, PR #46]. Avec les détections en cache, l'alerte
+  est placée à 34,5627 N, −119,9581 (± 724 m, `DEM_RAY`), à 0,67 km du point B et à 1,52 km du
+  point CAL FIRE du chapitre M5 [calcul du 20 décembre, `scripts/frame_detection/build_demo_mocks.py`].
+  C'est une seule séquence, dont la boîte est une tuile : ce n'est pas une mesure de précision
+  (le chapitre M5 rapporte 3,6 km pour sa boîte de test) ;
+- **prévision** : la prévision calibrée du membre 3 pour l'**Alisal Fire** (`fire_25639187`,
+  pour le 13 octobre 2021), dans la couche de prévision. L'origine du feu (CAL FIRE) est à
+  14,71 km de Santa Ynez Peak, dans le champ nominal de syp-w
+  [scripts/frame_detection/alisal_scenario.py]. FIgLib ne contient aucune image de ce feu : il
+  n'est jamais présenté comme une détection.
+
+Les alertes de syp-w (autres séquences de Santa Ynez Peak) restent à la position de la caméra,
+± 10 km : sans calibration, l'inclinaison nominale de 0° place la fumée au-dessus de l'horizon.
+
 **Position des boîtes pour les séquences en 4:3.** Les images de FIgLib sont stockées
 redimensionnées, sans garder leurs proportions. Pour une séquence enregistrée en 4:3, comme
 `20180728_FIRE_rm-w-mobo-c` (2 048 × 1 536, alors que la caméra est aujourd'hui en 3 072 × 2 048)
@@ -463,7 +517,9 @@ donnaient 38 à 137 ms (plateforme précédente), 46 à 60 ms (première version
 [data/interim/frame_detection/latency_e2e_trials_2026-12-18.json, hors dépôt ;
 frontend/e2e/latency.spec.js, 18 décembre]. La page Santé de la plateforme mesure une autre
 latence, plus courte : de la réception de l'alerte par le serveur à son affichage sur un tableau
-de bord déjà ouvert (24 ms de médiane sur 8 alertes du rejeu de démonstration). Le temps de traitement de l'image lui-même (0,32 à 0,34 s sur GPU) n'est pas
+de bord déjà ouvert (24 ms de médiane sur 8 alertes du rejeu de démonstration). L'accueil et la
+page Santé affichent tous deux la mesure de référence, 99 à 305 ms, la page Santé gardant à côté
+la valeur en direct, étiquetée « serveur → écran » [frontend/src/utils/latency.js]. Le temps de traitement de l'image lui-même (0,32 à 0,34 s sur GPU) n'est pas
 compté dans cette latence.
 
 
@@ -475,15 +531,17 @@ dans `develop` :
 - **Worker (membre 1).** Le worker de rejeu est fusionné dans `develop` (PR #20, puis PR #29
   pour la règle d'alerte calibrée et l'exécution ONNX). Il réessaie désormais les réponses trop
   lentes (`TimeoutError`), point bloquant relevé à la relecture [notes personnelles, hors dépôt ;
-  backend/app/workers/inference_worker.py]. Il crée les alertes par `POST /alerts`, qui arrive
-  avec la branche `feature/m4-taxonomy-v2` (section 4). La session d'intégration est décrite pas
+  backend/app/workers/inference_worker.py]. Il crée les alertes par `POST /alerts`, fusionnée avec la
+  PR #35 (section 4), et peut appliquer la calibration datée des caméras
+  (`--dated-calibrations`, PR #46). La session d'intégration est décrite pas
   à pas [docs/integration.md], et le lancement du worker à côté du rejeu M2 dans
   [docs/demo.md].
 - **`locate()` (membre 3).** La version finale intersecte le rayon de visée avec le modèle
   numérique de terrain (méthode `DEM_RAY`) et revient à la position de la caméra
   (`CAMERA_POSITION`) quand ce n'est pas possible [src/emberwatch/geolocation/locate.py]. Le
   tableau de bord affiche ce second cas comme une position grossière
-  [frontend/e2e/dashboard.spec.js].
+  [frontend/e2e/dashboard.spec.js]. Depuis la PR #44, une calibration datée (cap et inclinaison
+  du jour) existe pour la séquence Whittier 2017 ; la démonstration l'utilise (section 5).
 - **Caméras (I5).** Le fichier existe et est servi par l'API.
 - **Prévisions (I6).** Le format du GeoTIFF est fixé par l'export du membre 3 et correspond au
   lecteur du backend [docs/rapport/m6_prevision.md, section 7].
@@ -510,8 +568,10 @@ dans `develop` :
 - Le réentraînement sur négatifs difficiles n'atteint pas l'objectif de −30 % (section 3.5).
 - La cohérence de position entre images améliorerait la règle de persistance (section 2.7).
 - La taxonomie M4 est alignée dans le tableau de bord, le module `false_alarms.py`, le contrat
-  et le backend sur la branche `feature/m4-taxonomy-v2`, en attente de fusion
+  et le backend, fusionnés dans `develop` avec la PR #35
   [contracts/openapi.yaml, docs/model_cards/m4_false_alarms.md].
+- La position n'est fiable que pour les caméras calibrées : seule la séquence Whittier 2017 a une
+  calibration datée ; syp-w reste à ± 10 km (section 5).
 - **[À COMPLÉTER : perspectives retenues avec l'équipe.]**
 
 ## Annexe : reproduction
@@ -532,6 +592,8 @@ dans `develop` :
 | Scores image seule au format I4 | `python scripts/frame_detection/export_frame_i4.py` |
 | Comparaison des quatre détecteurs (protocole du membre 1) | `python scripts/frame_detection/m4_protocol_compare.py --hadil-dir ../data/interim/hadil_m3 --check-metrics ../data/interim/hadil_m3/m3_t5_metrics.json` |
 | Démonstration | `python scripts/frame_detection/demo_replay.py --wait` (voir `docs/demo.md`) |
+| Démonstration Whittier calibrée | `python -u scripts/frame_detection/demo_replay.py --wait --dated-calibrations --sequence 20170708_Whittier_syp-n-mobo-c` |
+| Données du mode maquette (Whittier / Alisal) | `python scripts/frame_detection/build_demo_mocks.py` |
 | Jeu de réentraînement (lot 2.8) | `python scripts/frame_detection/build_hn_dataset.py` (après la revue des tuiles) |
 | Choix du point de contrôle sur la validation (lot 2.8) | `python scripts/frame_detection/eval_hn_figlib.py --select-on-val ep1=<caches> --out data/interim/frame_detection/hn_ia_val_choice.json` |
 | Comparaison à rappel égal (lot 2.8) | `python scripts/frame_detection/eval_hn_figlib.py --candidate <caches du modèle>` |
