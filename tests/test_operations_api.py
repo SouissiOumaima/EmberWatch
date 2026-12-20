@@ -38,6 +38,7 @@ def client(monkeypatch, tmp_path):
     monkeypatch.setenv("EMBERWATCH_BCRYPT_ROUNDS", "4")
     monkeypatch.setenv("PROFILE_PHOTOS_DIR", str(tmp_path / "photos"))
     monkeypatch.delenv("SMTP_HOST", raising=False)
+    monkeypatch.delenv("WORKER_STATUS_FILE", raising=False)
     get_settings.cache_clear()
     get_account_store.cache_clear()
     alert_service._service = None
@@ -248,6 +249,51 @@ def test_health_counts_alerts_and_display_latency(client):
     assert len(health["alerts_per_hour"]) == 24
     assert health["display_latency_ms"]["last"] == pytest.approx(42, abs=1)
     assert health["uptime_s"] >= 0
+    assert health["worker_status"]["configured"] is False
+
+
+def test_worker_status_file_is_read_as_it_is(tmp_path):
+    assert operations.read_worker_status(None)["configured"] is False
+    path = tmp_path / "worker_status.json"
+    missing = operations.read_worker_status(path)
+    assert missing["configured"] and not missing["present"] and missing["cameras"] == []
+    path.write_text(
+        json.dumps(
+            {
+                "syp-w-mobo-c": {
+                    "mode": "degraded",
+                    "reason": "dark",
+                    "message": "frame too dark (night): detection suspended",
+                    "since": "2018-07-18T03:00:00+00:00",
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    status = operations.read_worker_status(path)
+    assert status["present"] and "updated_at" in status
+    assert status["cameras"] == [
+        {
+            "camera_id": "syp-w-mobo-c",
+            "mode": "degraded",
+            "reason": "dark",
+            "message": "frame too dark (night): detection suspended",
+            "since": "2018-07-18T03:00:00+00:00",
+        }
+    ]
+    path.write_text("{}", encoding="utf-8")
+    assert operations.read_worker_status(path)["cameras"] == []
+    path.write_text("not json", encoding="utf-8")
+    assert "error" in operations.read_worker_status(path)
+
+
+def test_health_reports_the_worker_status_file(client, monkeypatch, tmp_path):
+    path = tmp_path / "status.json"
+    path.write_text('{"hp-n-mobo-c": {"mode": "degraded", "reason": "moved"}}', encoding="utf-8")
+    monkeypatch.setenv("WORKER_STATUS_FILE", str(path))
+    headers = login(client)
+    status = client.get("/health/system", headers=headers).json()["worker_status"]
+    assert status["present"] and status["cameras"][0]["camera_id"] == "hp-n-mobo-c"
 
 
 # ---------- threshold lab ----------

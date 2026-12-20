@@ -386,6 +386,43 @@ def report_display(
         _display_latencies.append((time.time(), latency))
 
 
+def read_worker_status(path: Path | None) -> dict:
+    """Degraded cameras written by the replay worker (`--status-file`, PR #38): one entry per
+    camera in degraded mode, `{"mode", "reason", "message", "since"}`. The file is read as it
+    is; nothing is made up when it is missing or unreadable."""
+    if path is None:
+        return {"configured": False, "file": None, "present": False, "cameras": []}
+    out = {"configured": True, "file": str(path), "present": path.is_file(), "cameras": []}
+    if not out["present"]:
+        return out
+    out["updated_at"] = datetime.fromtimestamp(path.stat().st_mtime, UTC).isoformat()
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        out["error"] = f"unreadable: {exc.__class__.__name__}"
+        return out
+    if not isinstance(data, dict):
+        out["error"] = "unexpected format: an object per camera is expected"
+        return out
+    out["cameras"] = [
+        {
+            "camera_id": str(camera),
+            "mode": str(entry.get("mode", "")),
+            "reason": str(entry.get("reason", "")),
+            "message": str(entry.get("message", "")),
+            "since": entry.get("since"),
+        }
+        for camera, entry in sorted(data.items())
+        if isinstance(entry, dict)
+    ]
+    return out
+
+
+def worker_status_path() -> Path | None:
+    value = os.getenv("WORKER_STATUS_FILE", "").strip()
+    return Path(value) if value else None
+
+
 class Health(BaseModel):
     uptime_s: float
     started_at: datetime
@@ -396,6 +433,7 @@ class Health(BaseModel):
     alerts_per_hour: list[dict]
     display_latency_ms: dict | None
     pending: int
+    worker_status: dict
 
 
 @router.get("/health/system", response_model=Health)
@@ -431,6 +469,7 @@ def system_health(
         alerts_per_hour=hours,
         display_latency_ms=stats,
         pending=sum(1 for a in alerts if a.status == AlertStatus.PENDING_CONFIRMATION),
+        worker_status=read_worker_status(worker_status_path()),
     )
 
 
