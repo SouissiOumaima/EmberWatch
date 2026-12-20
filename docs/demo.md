@@ -291,6 +291,14 @@ python -m backend.app.workers.inference_worker --frames-root data/interim/figlib
 Ces commandes reprennent les exemples et les options du code du worker. Elles n'ont pas été
 exécutées sur le poste du membre 2, faute des modèles du membre 1.
 
+**Caméras en mode dégradé dans la page Santé.** Le worker signale une caméra dégradée (image
+absente, trop sombre, uniforme, trou, vue déplacée, retard ; PR #38) et, avec
+`--status-file data/interim/worker_status.json`, écrit l'état courant dans ce fichier. Démarrer
+l'API avec `$env:WORKER_STATUS_FILE = "data/interim/worker_status.json"` : la page Santé
+(Administration) lit le fichier à chaque rafraîchissement et liste les caméras dégradées, leur
+motif et depuis quand. Sans la variable, ou tant que le worker n'a pas écrit le fichier, la page
+le dit, sans rien afficher d'autre.
+
 ## Vidéo de soutenance
 
 Le test [frontend/e2e/demo_video.spec.js](../frontend/e2e/demo_video.spec.js) enregistre la vidéo :
