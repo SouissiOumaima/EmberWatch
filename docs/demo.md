@@ -27,7 +27,7 @@ petit serveur des images FIgLib (port 8001), qui sert les images de preuve.
 | Règle figée sur val | `data/processed/frame_detection/persistence_selection.json` | `k = 2`, `n = 5`, `threshold = 0.1534` |
 | Cache des détections (secours sans GPU) | `data/interim/frame_detection/figlib_detections_test.csv` | fichier présent |
 | Dépendances du frontend | `frontend/node_modules` | `cd frontend; npm install` une fois |
-| MNT (facultatif, pour une position calculée sur le terrain) | `data/raw/dem` | `python scripts/geolocation/download_dem.py --dry-run` (liste des dalles et tailles), puis sans `--dry-run` ; environ 652 Mo d'après le chapitre M5 (`docs/rapport/m5_geolocalisation.md`) |
+| MNT (facultatif, pour une position calculée sur le terrain) | `data/raw/dem` | `python scripts/geolocation/download_dem.py --dry-run` (liste des dalles et tailles), puis sans `--dry-run` ; environ 650 Mio (683 Mo) d'après le chapitre M5 (`docs/rapport/m5_geolocalisation.md`) |
 | Connexion Internet | | les fonds de carte viennent d'OpenStreetMap |
 
 ## Séquences choisies

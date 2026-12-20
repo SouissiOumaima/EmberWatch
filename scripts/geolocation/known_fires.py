@@ -23,6 +23,16 @@ For an independent sequence the headline figure is the error against reference B
 the point that agrees with the visible plume; the CAL FIRE error (`error_a_m`) is reported next
 to it. The CAL FIRE reference is kept unchanged for the 5 sequences above.
 
+Whittier has two boxes: the tile sent by the temporal detector (the headline) and, outside the
+protocol, the box of the alert that the M2 YOLO demo pipeline of the platform (member 2) raises
+earlier in the same sequence. That box was not chosen by us and tunes nothing; it is run with the
+same dated calibration.
+
+Around the dated calibration of each independent box, four grids move the heading, the tilt and
+the bottom edge of the box (`grid_cases`). Every case, then one SUMMARY row per grid (minimum and
+maximum errors, how often B is inside the uncertainty circle), is written to
+reports/geolocation/known_fires_independent_grids.csv and the summaries are printed.
+
 Needs the DEM tiles of data/raw/dem (scripts/geolocation/download_dem.py).
 
     python scripts/geolocation/known_fires.py
@@ -33,7 +43,7 @@ from __future__ import annotations
 import csv
 import json
 import statistics
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from pyproj import Geod
@@ -41,13 +51,16 @@ from pyproj import Geod
 from emberwatch.common.contracts import CameraMeta
 from emberwatch.common.geo import haversine_m
 from emberwatch.geolocation import pixel_to_bearing, pixel_to_elevation, rescale_box
-from emberwatch.geolocation.calibrations import calibrated_camera
+from emberwatch.geolocation.calibrations import calibrated_camera, find_calibration
 from emberwatch.geolocation.dem import default_dem
 from emberwatch.geolocation.locate import CAMERAS_JSON, locate_with_dem
 
 OUT = Path(__file__).resolve().parents[2] / "reports/geolocation/known_fires.csv"
 OUT_INDEPENDENT = (
     Path(__file__).resolve().parents[2] / "reports/geolocation/known_fires_independent.csv"
+)
+OUT_GRIDS = (
+    Path(__file__).resolve().parents[2] / "reports/geolocation/known_fires_independent_grids.csv"
 )
 CAL_FIRE = "https://www.fire.ca.gov/incidents"
 GEOD = Geod(ellps="WGS84")
@@ -101,16 +114,33 @@ WHITTIER_NOTE = (
     "is partly a coincidence"
 )
 
+WHITTIER_YOLO_NOTE = (
+    "second box of the same sequence, outside the protocol: the box of the alert that the M2 YOLO "
+    "demo pipeline of the platform (member 2) raises at +240 s, tight on the smoke. It was not "
+    "chosen by us and tunes nothing. The dated calibration was fitted on the +360 s frame and is "
+    "applied to this earlier frame of the same sequence (same aim assumed). The headline of the "
+    "Whittier test stays the tile box"
+)
+
 # Box of the detector as sent (tile box in original pixels, converted from the 1856 x 1040 tile
 # frame), not drawn by hand: its bottom edge is the edge of a tile, not the base of the smoke.
-INDEPENDENT_FIRES = [
-    KnownFire(
-        "20170708_Whittier_syp-n-mobo-c", "syp-n-mobo-c", "1499546623_+00360.jpg", (3072, 2048),
-        (1350.6, 818.0, 1721.4, 1147.6), 34.55096, -119.9494, f"{CAL_FIRE}/2017/7/8/whittier-fire",
-        independent=True, alt_lat=34.567, alt_lon=-119.953, alt_source="Wikipedia, Whittier Fire",
-        note=WHITTIER_NOTE,
-    ),
-]  # fmt: skip
+WHITTIER_TILE = KnownFire(
+    "20170708_Whittier_syp-n-mobo-c", "syp-n-mobo-c", "1499546623_+00360.jpg", (3072, 2048),
+    (1350.6, 818.0, 1721.4, 1147.6), 34.55096, -119.9494, f"{CAL_FIRE}/2017/7/8/whittier-fire",
+    independent=True, alt_lat=34.567, alt_lon=-119.953, alt_source="Wikipedia, Whittier Fire",
+    note=WHITTIER_NOTE,
+)  # fmt: skip
+
+# Box of the M2 YOLO alert of the demo (scripts/frame_detection/build_demo_mocks.py, member 2),
+# already in the pixels of the 3072 x 2048 camera image; same references as the tile box.
+WHITTIER_YOLO = replace(
+    WHITTIER_TILE,
+    frame="1499546503_+00240.jpg",
+    box=(1489.8, 984.7, 1763.1, 1079.9),
+    note=WHITTIER_YOLO_NOTE,
+)
+
+INDEPENDENT_FIRES = [WHITTIER_TILE, WHITTIER_YOLO]
 
 SHIFTS = [
     ("bottom", -2), ("bottom", -1), ("bottom", 0), ("bottom", 1), ("bottom", 2),
@@ -124,6 +154,21 @@ COLUMNS = [
     "true_lat", "true_lon", "source",
 ]  # fmt: skip
 
+
+# Spread of the horizon fit of the Whittier calibration (chapter M5, section 7): heading from the
+# lens models and the column windows, tilt from the fit. The row shifts are in image pixels
+# (positive = lower in the image).
+FIT_HEADINGS = (20.5, 21.5, 22.43, 23.3, 24.0)
+FIT_TILTS = (-9.4, -10.19, -11.1)
+ROW_SHIFTS = (-60, 0, 30)
+
+GRID_COLUMNS = [
+    "sequence_id", "frame", "box_px", "row", "grid", "heading_deg", "tilt_deg", "bottom_shift_px",
+    "method", "lat", "lon", "uncertainty_m", "impact_distance_km", "error_a_m", "error_b_m",
+    "b_inside_circle", "n_cases", "error_b_min_m", "error_b_max_m", "error_a_min_m",
+    "error_a_max_m", "impact_min_km", "impact_max_km", "b_inside_count", "b_within_1km_count",
+    "methods_seen",
+]  # fmt: skip
 
 INDEPENDENT_COLUMNS = [
     "sequence_id", "camera_id", "frame", "box_px", "calibration", "heading_deg", "tilt_deg",
@@ -179,6 +224,137 @@ def evaluate_independent(fire: KnownFire, camera: CameraMeta, dem) -> list[dict]
                 }
             )  # fmt: skip
     return rows
+
+
+def grid_cases(entry: dict) -> dict[str, list[tuple[float, float, int]]]:
+    """(heading, tilt, bottom-edge shift) of every case of the four grids of a dated calibration.
+
+    fit_range: the spread of the fit (15 cases). stated_uncertainty: heading and tilt within the
+    stated uncertainty of the entry, 5 x 5 values. bottom_row: the central calibration with the
+    bottom edge of the box moved. combined: heading, tilt and bottom edge at three values each.
+    """
+    heading, tilt = entry["heading_deg"], entry["tilt_deg"]
+    d_heading, d_tilt = entry["uncertainty"]["heading_deg"], entry["uncertainty"]["tilt_deg"]
+    five, three = (-1.0, -0.5, 0.0, 0.5, 1.0), (-1.0, 0.0, 1.0)
+    return {
+        "fit_range": [(h, t, 0) for h in FIT_HEADINGS for t in FIT_TILTS],
+        "stated_uncertainty": [
+            (heading + a * d_heading, tilt + b * d_tilt, 0) for a in five for b in five
+        ],
+        "bottom_row": [(heading, tilt, dy) for dy in ROW_SHIFTS],
+        "combined": [
+            (heading + a * d_heading, tilt + b * d_tilt, dy)
+            for a in three
+            for b in three
+            for dy in ROW_SHIFTS
+        ],
+    }
+
+
+def evaluate_grids(fire: KnownFire, camera: CameraMeta, dem) -> list[dict]:
+    """`locate()` on the box of `fire` for every case of `grid_cases`, bottom-centre anchor.
+
+    Errors and uncertainty are in metres, `impact_km` is None when the ray misses the terrain.
+    """
+    entry = find_calibration(fire.camera_id, sequence_id=fire.sequence_id)
+    calibrated = calibrated_camera(camera, fire.sequence_id)
+    if entry is None or calibrated is camera:
+        raise ValueError(f"no calibration for {fire.sequence_id} in camera_calibrations.json")
+    assert fire.alt_lat is not None and fire.alt_lon is not None
+    x1, y1, x2, y2 = fire.box
+    reference_a, reference_b = (fire.lat, fire.lon), (fire.alt_lat, fire.alt_lon)
+    rows = []
+    for grid, cases in grid_cases(entry).items():
+        for heading, tilt, shift in cases:
+            cam = calibrated.model_copy(update={"heading_deg": heading, "tilt_deg": tilt})
+            box = rescale_box((x1, y1, x2, y2 + shift), fire.frame_size, cam)
+            location = locate_with_dem(box, cam, dem, anchor="bottom")
+            hit = location.method.value == "DEM_RAY"
+            rows.append(
+                {
+                    "grid": grid, "heading_deg": heading, "tilt_deg": tilt, "shift_px": shift,
+                    "method": location.method.value, "lat": location.lat, "lon": location.lon,
+                    "uncertainty_m": location.uncertainty_m,
+                    "impact_km": GEOD.inv(cam.lon, cam.lat, location.lon, location.lat)[2] / 1000
+                    if hit
+                    else None,
+                    "error_a_m": haversine_m(location.lat, location.lon, *reference_a),
+                    "error_b_m": haversine_m(location.lat, location.lon, *reference_b),
+                }
+            )  # fmt: skip
+    return rows
+
+
+def summarise_grid(rows: list[dict]) -> dict:
+    """Minimum and maximum errors of the cases of one grid, and where B sits in the circle."""
+
+    def span(key: str) -> tuple[float | None, float | None]:
+        values = [row[key] for row in rows if row[key] is not None]
+        return (min(values), max(values)) if values else (None, None)
+
+    return {
+        "n_cases": len(rows),
+        "error_b_m": span("error_b_m"),
+        "error_a_m": span("error_a_m"),
+        "impact_km": span("impact_km"),
+        "b_inside_circle": sum(row["error_b_m"] <= row["uncertainty_m"] for row in rows),
+        "b_within_1km": sum(row["error_b_m"] <= 1000 for row in rows),
+        "methods_seen": "+".join(sorted({row["method"] for row in rows})),
+    }
+
+
+def write_grids(fires: list[KnownFire], cameras: dict, dem) -> None:
+    """Write every case and one SUMMARY row per grid of each fire, and print the summaries."""
+    out_rows = []
+    print("independent test, grids around the dated calibration (errors in km):")
+    for fire in fires:
+        cases = evaluate_grids(fire, CameraMeta.model_validate(cameras[fire.camera_id]), dem)
+        common = {
+            "sequence_id": fire.sequence_id, "frame": fire.frame,
+            "box_px": " ".join(f"{v:.1f}" for v in fire.box),
+        }  # fmt: skip
+        for row in cases:
+            impact = row["impact_km"]
+            out_rows.append(
+                {
+                    **common, "row": "case", "grid": row["grid"],
+                    "heading_deg": f"{row['heading_deg']:.2f}",
+                    "tilt_deg": f"{row['tilt_deg']:.2f}",
+                    "bottom_shift_px": row["shift_px"], "method": row["method"],
+                    "lat": f"{row['lat']:.5f}", "lon": f"{row['lon']:.5f}",
+                    "uncertainty_m": f"{row['uncertainty_m']:.0f}",
+                    "impact_distance_km": "" if impact is None else f"{impact:.2f}",
+                    "error_a_m": f"{row['error_a_m']:.0f}", "error_b_m": f"{row['error_b_m']:.0f}",
+                    "b_inside_circle": row["error_b_m"] <= row["uncertainty_m"],
+                }
+            )  # fmt: skip
+        for grid in dict.fromkeys(row["grid"] for row in cases):
+            s = summarise_grid([row for row in cases if row["grid"] == grid])
+            (b_lo, b_hi), (a_lo, a_hi) = s["error_b_m"], s["error_a_m"]
+            i_lo, i_hi = s["impact_km"]
+            out_rows.append(
+                {
+                    **common, "row": "SUMMARY", "grid": grid, "n_cases": s["n_cases"],
+                    "error_b_min_m": f"{b_lo:.1f}", "error_b_max_m": f"{b_hi:.1f}",
+                    "error_a_min_m": f"{a_lo:.1f}", "error_a_max_m": f"{a_hi:.1f}",
+                    "impact_min_km": "" if i_lo is None else f"{i_lo:.2f}",
+                    "impact_max_km": "" if i_hi is None else f"{i_hi:.2f}",
+                    "b_inside_count": s["b_inside_circle"], "b_within_1km_count": s["b_within_1km"],
+                    "methods_seen": s["methods_seen"],
+                }
+            )  # fmt: skip
+            impact = "no hit" if i_lo is None else f"{i_lo:.1f}-{i_hi:.1f}"
+            print(
+                f"{fire.frame:22s} {grid:<19s} n={s['n_cases']:>2d}  "
+                f"B {b_lo / 1000:.2f}-{b_hi / 1000:.2f}  A {a_lo / 1000:.2f}-{a_hi / 1000:.2f}  "
+                f"impact {impact} km  B in circle {s['b_inside_circle']}/{s['n_cases']}  "
+                f"B < 1 km {s['b_within_1km']}/{s['n_cases']}  {s['methods_seen']}"
+            )
+    with OUT_GRIDS.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=GRID_COLUMNS)
+        writer.writeheader()
+        writer.writerows(out_rows)
+    print(f"-> {OUT_GRIDS}")
 
 
 def evaluate(fire: KnownFire, camera: CameraMeta, dem) -> dict:
@@ -253,11 +429,13 @@ def main() -> None:
     for row in independent:
         if row["shift"] == "bottom" and row["shift_px"] == 0:
             print(
-                f"{row['sequence_id']:34s} {row['calibration']:<10s} {row['method']:<15s} "
-                f"B (headline) {row['error_b_m']:>6s} m  A {row['error_a_m']:>6s} m  "
+                f"{row['sequence_id']:34s} {row['frame']:22s} {row['calibration']:<10s} "
+                f"{row['method']:<9s} B (headline) {row['error_b_m']:>6s} m  "
+                f"A {row['error_a_m']:>6s} m  impact {row['impact_distance_km']:>5s} km  "
                 f"bearing B {row['bearing_error_b_deg']:>7s} A {row['bearing_error_a_deg']:>7s}"
             )
     print(f"-> {OUT_INDEPENDENT}")
+    write_grids(INDEPENDENT_FIRES, cameras, dem)
 
 
 if __name__ == "__main__":
