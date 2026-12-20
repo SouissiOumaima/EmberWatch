@@ -350,8 +350,9 @@ python -u scripts/frame_detection/demo_replay.py --wait --dated-calibrations --s
 `--dated-calibrations` applique le cap et l'inclinaison mesurés par Oumaima pour cette séquence
 (22,43° et −10,19° au lieu de 0° et 0°, PR #44), comme l'option du même nom du worker de Hadil
 (PR #46). Avec le MNT et les détections en cache, l'alerte Whittier tombe à 34,5627 N,
-−119,9581 (± 724 m, `DEM_RAY`), à 4,4 km de la caméra : 0,67 km du point B et 1,52 km du point
-CAL FIRE du chapitre M5 (calcul du 20 décembre). C'est une seule séquence ; sans l'option, la même
+−119,9581 (± 724 m, `DEM_RAY`), à 4,4 km de la caméra : 0,67 km du point B et 1,5 km du point
+CAL FIRE du chapitre M5 (calcul du 20 décembre), affichés dans la fiche de l'alerte
+(« Erreur mesurée »). C'est une seule séquence ; sans l'option, la même
 alerte est placée à 18 km au nord.
 
 **Crédit des images.** Les images de preuve sont des images FIgLib (CC BY-NC 4.0) : la plateforme

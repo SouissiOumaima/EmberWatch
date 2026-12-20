@@ -483,8 +483,10 @@ La carte montre deux feux différents, et la légende le dit
   membre 3 pour cette séquence (cap 22,43°, inclinaison −10,19°, au lieu de 0° et 0°)
   [src/emberwatch/geolocation/camera_calibrations.json, PR #44 ; option `--dated-calibrations`
   du rejeu, comme celle du worker du membre 1, PR #46]. Avec les détections en cache, l'alerte
-  est placée à 34,5627 N, −119,9581 (± 724 m, `DEM_RAY`), à 0,67 km du point B et à 1,52 km du
+  est placée à 34,5627 N, −119,9581 (± 724 m, `DEM_RAY`), à 0,67 km du point B et à 1,5 km du
   point CAL FIRE du chapitre M5 [calcul du 20 décembre, `scripts/frame_detection/build_demo_mocks.py`].
+  La fiche de l'alerte affiche cette « erreur mesurée » pour les séquences dont la position du
+  feu est connue [frontend/src/utils/referenceFires.js, points de scripts/geolocation/known_fires.py].
   C'est une seule séquence, dont la boîte est une tuile : ce n'est pas une mesure de précision
   (le chapitre M5 rapporte 3,6 km pour sa boîte de test) ;
 - **prévision** : la prévision calibrée du membre 3 pour l'**Alisal Fire** (`fire_25639187`,
