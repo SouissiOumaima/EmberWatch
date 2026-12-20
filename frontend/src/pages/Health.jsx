@@ -1,10 +1,11 @@
 // Admin – system health: measured values only (server clock and dashboard reports).
 import { useEffect, useState } from 'react';
-import { Activity, Bell, Clock, Gauge, Radio } from 'lucide-react';
+import { Activity, Bell, Clock, Gauge, Radio, TriangleAlert } from 'lucide-react';
 import { getSystemHealth } from '../api/client.js';
 import { Loading, Notice, PageHeader, StatCard } from '../components/ui.jsx';
 import { formatDateTime } from '../utils/platform.js';
 import { LATENCY_REFERENCE, latencyRangeText } from '../utils/latency.js';
+import { reasonText, workerStatusSummary } from '../utils/workerStatus.js';
 
 export function formatUptime(seconds) {
   const s = Math.floor(seconds);
@@ -49,6 +50,7 @@ export default function Health() {
   }
   if (!health) return <Loading variant="cards" />;
   const lat = health.display_latency_ms;
+  const worker = health.worker_status;
   const peak = Math.max(1, ...health.alerts_per_hour.map((h) => h.count));
   const ms = (v) => `${Math.round(v)} ms`;
 
@@ -77,6 +79,37 @@ export default function Health() {
           value={lat ? ms(lat.median) : '—'}
           hint={lat ? `médiane sur ${lat.count} affichage(s) · max ${ms(lat.max)} · dernière ${ms(lat.last)}` : 'aucune alerte affichée depuis le démarrage'}
         />
+      </div>
+      <div className="card" data-testid="worker-status">
+        <h2>
+          <TriangleAlert size={18} aria-hidden="true" /> Caméras en mode dégradé (worker)
+        </h2>
+        <p className="muted">
+          {workerStatusSummary(worker)}
+          {worker?.updated_at && ` Fichier mis à jour le ${formatDateTime(worker.updated_at)}.`}
+        </p>
+        {worker?.cameras?.length > 0 && (
+          <div className="table-wrap">
+          <table className="cards-on-mobile">
+            <thead>
+              <tr>
+                <th scope="col">Caméra</th>
+                <th scope="col">Motif</th>
+                <th scope="col">Depuis</th>
+              </tr>
+            </thead>
+            <tbody>
+              {worker.cameras.map((c) => (
+                <tr key={c.camera_id}>
+                  <td data-label="Caméra">{c.camera_id}</td>
+                  <td data-label="Motif">{reasonText(c)}</td>
+                  <td data-label="Depuis">{c.since ? formatDateTime(c.since) : 'inconnu'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          </div>
+        )}
       </div>
       <div className="card">
         <h2>

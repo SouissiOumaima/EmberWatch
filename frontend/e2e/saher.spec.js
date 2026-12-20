@@ -32,6 +32,7 @@ test.beforeAll(async () => {
         PROFILE_PHOTOS_DIR: path.join(TMP, 'photos'),
         EMBERWATCH_BCRYPT_ROUNDS: '4',
         CORS_ORIGINS: 'http://127.0.0.1:5174',
+        WORKER_STATUS_FILE: path.join(TMP, 'worker_status.json'),
         PYTHONPATH: `${path.join(REPO, 'src')}${path.delimiter}${REPO}`,
       },
       stdio: 'ignore',
@@ -111,6 +112,26 @@ test('admin pages show real data or an honest empty state', async ({ page }) => 
   await expect(page.getByRole('cell', { name: 'connexion' }).first()).toBeVisible();
   await page.goto('/plateforme/sante');
   await expect(page.getByText('Clients WebSocket')).toBeVisible();
+  await expect(page.getByText('99 à 305 ms')).toBeVisible();
+  const worker = page.getByTestId('worker-status');
+  await expect(worker.getByText(/Fichier d.état absent/)).toBeVisible();
+  // Test fixture in the format written by the worker's --status-file (PR #38).
+  fs.writeFileSync(
+    path.join(TMP, 'worker_status.json'),
+    JSON.stringify({
+      'syp-w-mobo-c': {
+        mode: 'degraded',
+        reason: 'dark',
+        message: 'frame too dark (night): detection suspended',
+        since: '2018-07-18T03:00:00+00:00',
+      },
+    }),
+  );
+  await page.reload();
+  await expect(worker.getByText('1 caméra en mode dégradé.')).toBeVisible();
+  await expect(worker.getByRole('cell', { name: 'syp-w-mobo-c' })).toBeVisible();
+  await expect(worker.getByText(/trop sombre/)).toBeVisible();
+  await page.screenshot({ path: path.join(REPO, 'data', 'interim', 'screenshots', 'saher_sante_worker.png'), fullPage: true });
   await page.goto('/plateforme/labo-seuil');
   await expect(page.getByRole('heading', { name: 'Labo du seuil' })).toBeVisible();
   const hasCurve = fs.existsSync(
