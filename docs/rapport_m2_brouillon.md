@@ -243,8 +243,8 @@ confiance supérieure ou égale à 0,05 et reçoivent un score nul, traité comm
 [docs/model_cards/m4_false_alarms.md]. Avec 74 séquences, une séquence représente 1,4 point de
 rappel et aucun test de significativité n'a été mené. La ligne « 2 sur 5 » applique la règle du
 membre 1 à des scores déjà persistants (double persistance) et n'est donnée qu'à titre indicatif.
-Ces valeurs ne se comparent pas au tableau de référence de M2 (règle 2 sur 5 sans relance,
-seuil choisi par F1 image par image). Une première évaluation, qui cherchait le seuil parmi les
+Ces valeurs ne se comparent pas au tableau de référence de M2 (règle 2 sur 5 relancée à
+l'ignition, comme au §2.5, mais seuil choisi par F1 image par image). Une première évaluation, qui cherchait le seuil parmi les
 scores observés plutôt que sur la grille du membre 1, donnait pour M2 image seule un seuil de
 0,413 et un F1 de 0,851 ; elle est remplacée par le tableau ci-dessus.
 
@@ -264,6 +264,26 @@ catégorie) [data/interim/frame_detection/gallery/validation_sample.csv]. Le tau
 calculé séparément pour les deux strates, la strate aléatoire étant repondérée par la taille des
 catégories ; les groupes jugés « vraie fumée » sont exclus de l'accord et listés à part.
 
+**Taux d'accord, strate aléatoire.** Sur les 40 groupes tirés au hasard, la catégorie validée est
+celle proposée par l'IA pour 39 groupes sur 40 (97,5 %). Le seul désaccord est le groupe V33
+(`20231027.145511-FIRE-bh-s-mobo-c`), proposé `cloud` et validé `haze`. Repondéré par le nombre
+de groupes non signalés de chaque catégorie proposée dans la galerie (254 groupes : 112
+`fog_low_cloud`, 79 `other`, 30 `cloud`, 28 `haze`, 3 `sun_glare`, 2 `lens_obstruction`), le taux
+est de 97,6 % (calculé, avec la méthode de `gallery_validation.py agreement` : 4 accords sur 5
+pour `cloud`, tous les groupes des autres catégories en accord)
+[data/interim/frame_detection/gallery/validation_sample.csv,
+data/interim/frame_detection/gallery/propositions_ia.csv].
+
+**Strate signalée, à part.** Les 17 groupes signalés comme ressemblant à une fumée réelle ont été
+jugés ainsi : 12 « vraie fumée » avant l'ignition officielle, 3 incertains, 1 `vehicle_dust` et
+1 `fog_low_cloud`.
+
+**Limites de cette validation.** Une seule annotatrice ; la proposition de l'IA était visible
+pendant la validation, ce qui expose à un effet d'ancrage et peut gonfler l'accord ; les chiffres
+sont repris des notes de la validation du 10 décembre, car le fichier de réponses est introuvable
+(la colonne `categorie_validee` de `validation_sample.csv` est vide) : ils ne peuvent pas être
+recalculés par `gallery_validation.py agreement`.
+
 **Groupes « vraie fumée ».** Parmi les 17 groupes signalés, 12 ont été jugés « vraie fumée » :
 une fumée réelle, visible avant l'heure d'ignition étiquetée. Ils se répartissent en 9 groupes
 de validation et 3 de test, dans 7 séquences (6 de validation, 1 de test) : en test,
@@ -271,11 +291,9 @@ de validation et 3 de test, dans 7 séquences (6 de validation, 1 de test) : en 
 (2), `20230406-FireInMexico-om-s-mobo-c` (2), `20240718_EggStructureFire_bm-s-mobo-c` (1),
 `20240728_Border65Fire_om-e-mobo-c` (1), `20240728_Border65Fire_pi-s-mobo-c` (2) et
 `20260519_TusilFire_mlo-s-mobo-c` (1) [groupes : data/interim/frame_detection/gallery/validation_sample.csv ;
-décisions : validation humaine du 10 décembre, fichier de réponses hors dépôt]. La première boîte
+décisions : notes de la validation humaine du 10 décembre, fichier de réponses introuvable]. La première boîte
 de ces groupes précède l'ignition étiquetée de 1 à 40 minutes
-[data/interim/frame_detection/gallery/false_positives.csv]. **[À COMPLÉTER : taux d'accord par
-strate. Note : le fichier de réponses de la validation n'est pas dans le dépôt ; le joindre, puis
-lancer `gallery_validation.py agreement`.]**
+[data/interim/frame_detection/gallery/false_positives.csv].
 
 **Conclusion.** L'heure d'ignition de FIgLib est parfois tardive : des détections précoces et
 correctes sont comptées comme fausses alarmes, ce qui sous-estime la précision mesurée, pour M2
@@ -359,6 +377,8 @@ L'hystérésis n'a pas été essayée sur M2.
   0,846 contre 0,893 et 0,876, quatre séquences détectées de moins), pour un nombre de fausses
   alarmes par caméra-jour comparable (section 3.3 ter). Sur 74 séquences, ces écarts restent
   de quelques séquences, sans test de significativité.
+- L'accord de 39 sur 40 avec les propositions de l'IA vient d'une seule annotatrice qui voyait la
+  proposition, et ne peut pas être recalculé : le fichier de réponses est introuvable (section 3.4).
 - Les catégories de la galerie restent des propositions automatiques pour les 214 groupes non
   validés (271 moins 57, calculé) ; la taxonomie n'a pas de catégorie pour les plans d'eau, les
   structures ou le terrain, classés en `other`.
@@ -435,10 +455,11 @@ une carte [frontend/]. Les fonctions ajoutées dans la dernière phase sont les 
   backend, la couche de prévision restant désactivée lorsqu'aucun raster n'est disponible
   [frontend/src/api/client.js].
 
-Le tableau de bord est couvert par 28 tests unitaires (Vitest) et par 6 tests de bout en bout
-exécutés dans un navigateur réel (Playwright, Chrome sans interface) contre le backend en mémoire
-[frontend/e2e/dashboard.spec.js, frontend/e2e/demo.spec.js, frontend/e2e/latency.spec.js ;
-`npx vitest run` et `npx playwright test`, 18 décembre]. Ces derniers vérifient l'affichage d'une alerte avec ses
+Le tableau de bord est couvert par 86 tests unitaires (Vitest) et par 12 tests de bout en bout
+exécutés dans un navigateur réel (Playwright, Chrome sans interface) contre le backend en mémoire,
+dont 11 lancés à chaque exécution et 1, l'enregistrement de la vidéo, à la demande
+[frontend/e2e/dashboard.spec.js, demo.spec.js, latency.spec.js, saher.spec.js, demo_video.spec.js ;
+`npx vitest run` et `npx playwright test`, 21 décembre ; 18 décembre : 28 et 6]. Les premiers tests de bout en bout vérifient l'affichage d'une alerte avec ses
 preuves et son incertitude, l'affichage grossier de la sortie actuelle de `locate()` pour une
 caméra réelle (± 20 km), l'obligation de choisir un motif de rejet et sa transmission au
 backend, et le passage de l'indicateur de « Live » à « Reconnecting » puis à nouveau à « Live »
@@ -448,16 +469,40 @@ cadrait à la fois sur les alertes et sur les 123 caméras, et, après une recon
 d'erreur de la coupure restait affiché et la liste des alertes n'était pas rechargée
 [notes personnelles, hors dépôt].
 
-Les captures d'écran produites par ces tests (hors dépôt, `data/interim/screenshots/`) peuvent
-illustrer cette section : alerte avec preuves et incertitude (`01`, `02`), position grossière
-issue de `locate()` (`03`), formulaire de rejet (`04`), alerte rejetée (`05`), reconnexion (`06`)
-et retour en direct (`07`). **[À COMPLÉTER : choix des captures pour le rapport final.]** Les
-images de preuve affichées dans ces captures sont de vraies images FIgLib, substituées aux noms
-de fichiers de l'alerte d'exemple par le test.
-Sous chaque capture qui montre une image FIgLib, et dans la plateforme sous chaque image de
-preuve FIgLib, figure la ligne de crédit :
+**Captures de la démonstration.** Les quatre captures suivantes viennent d'un rejeu réel de la
+démonstration, lancé le 21 décembre avec les commandes de `docs/demo.md` (rejeu de
+`20170708_Whittier_syp-n-mobo-c` avec `--dated-calibrations`, YOLO + SAHI sur GPU, tableau de bord
+en mode réel, fenêtre de 1 440 × 900). Aucune ne montre d'image FIgLib ; dans la plateforme, chaque
+image de preuve FIgLib porte la ligne de crédit :
 
 *Data courtesy of HPWREN, University of California San Diego (https://www.hpwren.ucsd.edu/).*
+
+![Alerte Whittier sur la carte du tableau de bord](figures/saher_alerte_whittier.png)
+
+*Figure 5.1 – Tableau de bord à l'arrivée de l'alerte Whittier (caméra syp-n, confiance 65 %,
+position ± 725 m), déclenchée à +4 min de l'ignition, 21,8 s après le lancement du rejeu. La
+légende nomme le scénario : « Whittier 2017 (détection) / Alisal 2021 (prévision) ».*
+
+![Prévision de l'Alisal Fire sur la carte](figures/saher_prevision_alisal.png)
+
+*Figure 5.2 – Même carte après trois crans de zoom arrière : l'alerte (confirmée), le champ de
+vision de la caméra et la prévision calibrée du membre 3 pour l'Alisal Fire (`fire_25639187`, pour
+le 13 octobre 2021), un autre feu que celui détecté.*
+
+![Page Santé du système](figures/saher_sante.png)
+
+*Figure 5.3 – Page Santé (administration) pendant la démonstration : latence mesurée de référence
+(99 à 305 ms), latence serveur → écran en direct de cet essai (143 ms, une alerte), caméras en mode
+dégradé du worker (fichier d'état non configuré dans cet essai), alertes par heure.*
+
+![Rapport de garde](figures/saher_rapport_garde.png)
+
+*Figure 5.4 – Rapport de garde de la période : l'alerte reçue, confirmée par l'opérateur, avec un
+délai de décision de 7 s.*
+
+Les tests de bout en bout produisent d'autres captures, hors dépôt (`data/interim/screenshots/`) ;
+les images de preuve qu'ils affichent sont de vraies images FIgLib, substituées aux noms de
+fichiers de l'alerte d'exemple par le test.
 
 Une démonstration rejoue trois séquences de FIgLib test image par image, à une image par
 seconde, à travers YOLO + SAHI et la règle 2 sur 5 figée sur la validation ; au déclenchement,
@@ -483,7 +528,8 @@ La carte montre deux feux différents, et la légende le dit
   membre 3 pour cette séquence (cap 22,43°, inclinaison −10,19°, au lieu de 0° et 0°)
   [src/emberwatch/geolocation/camera_calibrations.json, PR #44 ; option `--dated-calibrations`
   du rejeu, comme celle du worker du membre 1, PR #46]. L'alerte YOLO se déclenche à +4 min et
-  est placée à 34,5627 N, −119,9581 (± 724 m, `DEM_RAY`). La fiche de l'alerte affiche
+  est placée à 34,5627 N, −119,9581 (± 724 m avec les détections en cache, ± 725 m en direct,
+  `DEM_RAY`). La fiche de l'alerte affiche
   [frontend/src/utils/referenceFires.js] : « Caméra calibrée sur le relief : 0,67 km du point de référence avec la boîte YOLO, 3,6 km avec la tuile du détecteur temporel. Une seule séquence : une illustration, pas une mesure de précision. » Les deux chiffres viennent du test de
   Whittier du chapitre M5, qui compare avec le même étalonnage la boîte YOLO M2 de la démo
   (+240 s, boîte serrée) et la tuile du détecteur temporel M3 (+360 s)
