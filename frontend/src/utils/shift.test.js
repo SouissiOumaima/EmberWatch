@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatDelay, median, shiftReport } from './shift.js';
+import { endOfMinute, formatDelay, median, shiftReport } from './shift.js';
 
 const T = (m, s = 0) => `2026-12-18T10:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}Z`;
 const alerts = [
@@ -45,5 +45,13 @@ describe('helpers', () => {
     expect(formatDelay(65)).toBe('1 min 05 s');
     expect(formatDelay(7380)).toBe('2 h 03 min');
     expect(formatDelay(null)).toBe('—');
+  });
+});
+
+describe('end of the report period', () => {
+  it('includes the whole last minute of a datetime-local value', () => {
+    const end = new Date(endOfMinute('2026-12-21T22:09'));
+    const start = new Date('2026-12-21T22:09');
+    expect(end.getTime() - start.getTime()).toBe(59_999);
   });
 });

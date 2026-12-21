@@ -11,6 +11,12 @@ export function median(values) {
 // `alerts`: Alert records; `decisions`: GET /decisions rows (received_at, decided_at, operator…).
 // An alert belongs to the shift when it was received in [from, to]; one with no reception time
 // (not recorded by this server) is left out and counted apart.
+// A datetime-local field has minute precision: its end includes the whole minute, so an alert
+// received during the current minute is not left out of a report that ends "now".
+export function endOfMinute(localValue) {
+  return new Date(new Date(localValue).getTime() + 59_999).toISOString();
+}
+
 export function shiftReport(alerts, decisions, from, to, operator = '') {
   const start = ms(from);
   const end = ms(to);

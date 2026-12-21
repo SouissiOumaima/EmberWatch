@@ -9,7 +9,7 @@ import { reasonLabel } from '../constants/dismissReasons.js';
 import { useLive } from '../state/live.jsx';
 import { useSession } from '../state/session.jsx';
 import { formatDateTime } from '../utils/platform.js';
-import { formatDelay, shiftReport } from '../utils/shift.js';
+import { endOfMinute, formatDelay, shiftReport } from '../utils/shift.js';
 
 // value of <input type="datetime-local"> in local time
 function localInput(date) {
@@ -40,7 +40,7 @@ export default function ShiftReport() {
   const report = useMemo(
     () =>
       decisions
-        ? shiftReport(alerts, decisions, new Date(from).toISOString(), new Date(to).toISOString(), operator)
+        ? shiftReport(alerts, decisions, new Date(from).toISOString(), endOfMinute(to), operator)
         : null,
     [alerts, decisions, from, to, operator],
   );
