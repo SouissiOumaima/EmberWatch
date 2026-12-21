@@ -350,7 +350,8 @@ python -u scripts/frame_detection/demo_replay.py --wait --dated-calibrations --s
 `--dated-calibrations` applique le cap et l'inclinaison mesurés par Oumaima pour cette séquence
 (22,43° et −10,19° au lieu de 0° et 0°, PR #44), comme l'option du même nom du worker de Hadil
 (PR #46). L'alerte YOLO se déclenche à +4 min (image `1499546503_+00240.jpg`) et tombe à
-34,5627 N, −119,9581 (± 724 m, `DEM_RAY`), à 4,4 km de la caméra ; sans l'option, la même alerte
+34,5627 N, −119,9581 (± 724 m avec les détections en cache, ± 725 m en direct sur GPU, `DEM_RAY`),
+à 4,4 km de la caméra ; sans l'option, la même alerte
 est placée à 18 km au nord. La fiche de l'alerte affiche, sous la position :
 
 > « Caméra calibrée sur le relief : 0,67 km du point de référence avec la boîte YOLO, 3,6 km avec la tuile du détecteur temporel. Une seule séquence : une illustration, pas une mesure de précision. »
