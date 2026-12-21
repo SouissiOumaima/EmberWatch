@@ -1,27 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { formatKm, measuredErrors } from './referenceFires.js';
+import { WHITTIER_NOTE, WHITTIER_SEQUENCE, calibrationNote } from './referenceFires.js';
 
-describe('measured error', () => {
-  it('is unknown without a reference position or a location', () => {
-    expect(measuredErrors({ sequence_id: 'other', location: { lat: 0, lon: 0 } })).toEqual([]);
-    expect(measuredErrors({ sequence_id: '20170708_Whittier_syp-n-mobo-c', location: null })).toEqual([]);
+const demo = { lat: 34.56268056879952, lon: -119.958059587414 };
+
+describe('Whittier calibration note', () => {
+  it('is the agreed sentence', () => {
+    expect(WHITTIER_NOTE).toBe(
+      'Caméra calibrée sur le relief : 0,67 km du point de référence avec la boîte YOLO, 3,6 km avec la tuile du ' +
+        'détecteur temporel. Une seule séquence : une illustration, pas une mesure de précision.',
+    );
   });
 
-  it('gives the distance to point B then to the CAL FIRE point for Whittier', () => {
-    const alert = {
-      sequence_id: '20170708_Whittier_syp-n-mobo-c',
-      location: { lat: 34.56268056879952, lon: -119.958059587414 },
-    };
-    const [b, a] = measuredErrors(alert);
-    expect(b.label).toContain('point B');
-    expect(b.km).toBeCloseTo(0.67, 1);
-    expect(a.label).toBe('point CAL FIRE');
-    expect(a.km).toBeCloseTo(1.52, 1);
+  it('is shown on the Whittier demo alert only', () => {
+    expect(calibrationNote({ sequence_id: WHITTIER_SEQUENCE, location: demo })).toBe(WHITTIER_NOTE);
+    expect(calibrationNote({ sequence_id: 'other', location: demo })).toBeNull();
+    expect(calibrationNote({ sequence_id: WHITTIER_SEQUENCE, location: null })).toBeNull();
   });
 
-  it('formats in French', () => {
-    expect(formatKm(0.6712)).toBe('0,67 km');
-    expect(formatKm(11.24)).toBe('11,2 km');
-    expect(formatKm(1.5256)).toBe('1,5 km');
+  it('is not shown when the alert lands elsewhere (another box)', () => {
+    expect(calibrationNote({ sequence_id: WHITTIER_SEQUENCE, location: { lat: 34.72, lon: -119.96 } })).toBeNull();
   });
 });

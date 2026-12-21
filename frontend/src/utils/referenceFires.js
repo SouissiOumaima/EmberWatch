@@ -1,32 +1,24 @@
-// Known fire positions of the FIgLib sequences used to test locate(), copied from
-// scripts/geolocation/known_fires.py (member 3): CAL FIRE incident points, and for Whittier 2017
-// also point B (Wikipedia), the headline reference of the M5 chapter. An alert of one of these
-// sequences can then show its measured error; any other alert shows none (no reference = unknown).
+// Note shown on the Whittier 2017 demo alert instead of a "measured error": one sequence, two
+// boxes, figures of the M5 chapter (docs/rapport/m5_geolocalisation.md, Whittier test): with the
+// dated calibration, the YOLO M2 box of the demo (+240 s) lands 0.67 km from reference point B,
+// the tile of the temporal detector (+360 s) 3.6 km from it.
 import { distanceM } from './coverage.js';
 
-const CAL_FIRE = 'point CAL FIRE';
-const VALLEY = [{ label: CAL_FIRE, lat: 32.765615, lon: -116.692705 }];
+export const WHITTIER_SEQUENCE = '20170708_Whittier_syp-n-mobo-c';
 
-export const REFERENCE_FIRES = {
-  '20170708_Whittier_syp-n-mobo-c': [
-    { label: 'point B (Wikipédia)', lat: 34.567, lon: -119.953 },
-    { label: CAL_FIRE, lat: 34.55096, lon: -119.9494 },
-  ],
-  '20200905_ValleyFire_lp-n-mobo-c': VALLEY,
-  '20200905_ValleyFire_pi-w-mobo-c': VALLEY,
-  '20200905_ValleyFire_sm-e-mobo-c': VALLEY,
-  '20240729_NixonFire_hp-n-mobo-c': [{ label: CAL_FIRE, lat: 33.4773, lon: -116.7805 }],
-  '20250610_CahuillaFire_hp-n-mobo-c': [{ label: CAL_FIRE, lat: 33.540872, lon: -116.740299 }],
-};
+export const WHITTIER_NOTE =
+  'Caméra calibrée sur le relief : 0,67 km du point de référence avec la boîte YOLO, 3,6 km avec la ' +
+  'tuile du détecteur temporel. Une seule séquence : une illustration, pas une mesure de précision.';
 
-// [{label, km}] between the alert position and each reference point, or [] when unknown.
-export function measuredErrors(alert) {
-  const refs = REFERENCE_FIRES[alert?.sequence_id];
+// Position of the demo alert those figures describe (M5 chapter: 34.5627, -119.9581, ± 724 m).
+export const WHITTIER_DEMO_POSITION = { lat: 34.5627, lon: -119.9581 };
+const SAME_POSITION_M = 100;
+
+// The note, only for the alert it describes: another box of the same sequence lands elsewhere,
+// and the figures would not hold for it.
+export function calibrationNote(alert) {
   const loc = alert?.location;
-  if (!refs || !loc) return [];
-  return refs.map((r) => ({ label: r.label, km: distanceM(loc.lat, loc.lon, r.lat, r.lon) / 1000 }));
-}
-
-export function formatKm(km) {
-  return `${km.toFixed(km < 1 ? 2 : 1).replace('.', ',')} km`;
+  if (alert?.sequence_id !== WHITTIER_SEQUENCE || !loc) return null;
+  const { lat, lon } = WHITTIER_DEMO_POSITION;
+  return distanceM(loc.lat, loc.lon, lat, lon) <= SAME_POSITION_M ? WHITTIER_NOTE : null;
 }
