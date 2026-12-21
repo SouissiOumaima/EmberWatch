@@ -261,3 +261,20 @@ def test_dated_calibration_applies_only_to_its_sequence():
     )
     assert other.heading_deg == cameras["syp-w-mobo-c"].heading_deg
     assert script.camera_for_sequence(cameras, "unknown", whittier, calibrations) is None
+
+
+def test_demo_forecasts_leave_out_the_contract_example(tmp_path, monkeypatch):
+    from backend.app.forecasts import service as forecasts
+
+    example = json.loads(
+        (ROOT / "contracts" / "examples" / "forecast.json").read_text(encoding="utf-8")
+    )
+    (tmp_path / "demo_forecast.json").write_text(
+        json.dumps({**example, "forecast_id": "00000000-0000-4000-8000-000000000001"}),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("FORECASTS_DIR", str(tmp_path))
+    monkeypatch.setattr(forecasts, "_service", None)
+    fresh = load_script().demo_forecasts()
+    assert [str(f.forecast_id) for f in fresh.list()] == ["00000000-0000-4000-8000-000000000001"]
+    assert forecasts.get_forecast_service() is fresh

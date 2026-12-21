@@ -90,7 +90,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Wait for Enter before the replay starts (time to open the dashboard).",
     )
     parser.add_argument(
-        "--keep-example", action="store_true", help="Keep the example alert of contracts/."
+        "--keep-example",
+        action="store_true",
+        help="Keep the example alert and the example forecast of contracts/.",
     )
     parser.add_argument(
         "--dated-calibrations",
@@ -113,6 +115,18 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--log", type=Path, default=DEFAULT_LOG)
     return parser.parse_args(argv)
+
+
+def demo_forecasts():
+    """Forecast service holding only the records of FORECASTS_DIR, without the example of
+    contracts/ (whose raster is not shipped): the forecast panel then lists the demo forecast
+    only. The shared service module is not modified; its instance is replaced for this process."""
+    from backend.app.forecasts import service as forecasts
+
+    fresh = forecasts.ForecastService()
+    fresh.seed_from_dir(forecasts.forecasts_dir())
+    forecasts._service = fresh
+    return fresh
 
 
 def camera_for_sequence(cameras: dict, camera_id: str, sequence_id: str, calibrations=None):
@@ -203,6 +217,7 @@ def main(argv: list[str] | None = None) -> int:
     service = get_alert_service()
     if not args.keep_example:
         service.clear()
+        demo_forecasts()
     loop = start_api(args.host, args.port)
     start_frame_server(args.root, args.host, args.evidence_port)
     print(f"API     http://{args.host}:{args.port}  (memory mode)")
