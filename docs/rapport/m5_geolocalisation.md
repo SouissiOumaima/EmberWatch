@@ -57,7 +57,7 @@ la comparaison (`anchor="centre"`).
 **MNT.** Copernicus GLO-30, 30 m, modèle de surface (arbres et bâtiments inclus). Le lecteur garde au plus six
 dalles de 1° en mémoire à la fois (cache en mémoire, les plus anciennes sont libérées), avec une interpolation bilinéaire.
 Sur disque, le script `download_dem.py` récupère toutes les dalles couvrant les caméras plus 60 km :
-24 dalles au total, dont 22 sur disque (652 Mo) et 2 dalles de mer ouverte lues comme 0 m.
+24 dalles au total, dont 22 sur disque, soit 650 Mio (683 Mo), et 2 dalles de mer ouverte lues comme 0 m.
 
 **Lancer de rayon.** Le rayon part de la caméra à `height_m` et est échantillonné tous les 25 m jusqu'à
 40 km. La hauteur du rayon à la distance `d` est :
@@ -182,7 +182,7 @@ base du panache non visible, MNT) que du placement de la boîte.
 
 ### Test quasi indépendant : Whittier (2017)
 
-Une sixième séquence a été évaluée **après** le choix du bas-centre, avec une vraie détection : la boîte renvoyée par le détecteur de l'équipe, et non une boîte dessinée à la main. Elle est rapportée à part : elle n'entre ni dans le tableau ci-dessus, ni dans la médiane de 11,2 km. Résultats : `reports/geolocation/known_fires_independent.csv`, produit par `scripts/geolocation/known_fires.py`.
+Une sixième séquence a été évaluée **après** le choix du bas-centre, avec une vraie détection : la boîte renvoyée par le détecteur de l'équipe, et non une boîte dessinée à la main. Elle est rapportée à part : elle n'entre ni dans le tableau ci-dessus, ni dans la médiane de 11,2 km. Résultats : `reports/geolocation/known_fires_independent.csv`, produit par `scripts/geolocation/known_fires.py`, qui écrit aussi les grilles de sensibilité (cap, inclinaison, bord bas de la boîte) dans `reports/geolocation/known_fires_independent_grids.csv`.
 
 **Chiffre principal : l'erreur par rapport au point B (Wikipédia), qui concorde avec le panache visible : 8,1 km avec les paramètres nominaux, 3,6 km après étalonnage de la caméra.** Par rapport au point CAL FIRE (A), c'est 10,0 km puis 2,5 km. Nous retenons B parce que A est à plus de 600 px du panache malgré une ligne de visée dégagée, et que notre point étalonné est dans la bonne direction mais trop proche (1,4 km, sur la crête proche) : les 2,5 km par rapport à A sont en partie une coïncidence. B est le moins favorable des deux pour le résultat étalonné (3,6 km contre 2,5 km, soit un gain de 4,5 km contre 7,4 km). CAL FIRE reste la référence des cinq autres séquences, sans changement.
 
@@ -201,25 +201,41 @@ L'étalonnage est enregistré dans `src/emberwatch/geolocation/camera_calibratio
 
 ![Image de la séquence Whittier avec la boîte du détecteur et la position attendue des points A et B](figures/m5_whittier_image.png)
 
-*Image : HPWREN / UC San Diego, FIgLib. Les positions de A et de B sont calculées avec l'étalonnage de cette image.*
+*Data courtesy of HPWREN, University of California San Diego (https://www.hpwren.ucsd.edu/). FIgLib : Dewangan et al. (2022). Les positions de A et de B sont calculées avec l'étalonnage de cette image.*
+
+*HPWREN data are not intended to be used as a decision-making tool, or as a replacement for such tools.* Cette phrase, que HPWREN demande dans toute publication, vaut pour tout le chapitre : les positions calculées ici sont proposées à un opérateur, qui confirme ou rejette l'alerte.
 
 ![Horizon observé et horizon du MNT projeté avec deux modèles d'objectif](figures/m5_whittier_horizon.png)
 
-*Horizon extrait de l'image HPWREN / UC San Diego (FIgLib) ; MNT Copernicus GLO-30.*
+*Horizon extrait d'une image FIgLib. Data courtesy of HPWREN, University of California San Diego (https://www.hpwren.ucsd.edu/). MNT Copernicus GLO-30.*
 
 **Résultats** (ancrage au bas-centre de la boîte, même MNT, même méthode que le tableau principal).
 
-| Paramètres de la caméra | Méthode | Impact (km) | **Erreur / B, principale (km)** | Erreur / A, CAL FIRE (km) | Erreur de cap / B (°) | Erreur de cap / A (°) | Incertitude (km) |
+| Boîte et paramètres de la caméra | Méthode | Impact (km) | **Erreur / B, principale (km)** | Erreur / A, CAL FIRE (km) | Erreur de cap / B (°) | Erreur de cap / A (°) | Incertitude (km) |
 |---|---|---|---|---|---|---|---|
-| Nominaux de `cameras.json` (cap 0°, inclinaison 0°) | DEM_RAY | 12,2 | **8,1** | 10,0 | −28,2 | −45,6 | 1,6 |
-| Étalonnés (cap 22,43°, inclinaison −10,19°) | DEM_RAY | 1,4 | **3,6** | 2,5 | −5,8 | −23,2 | 1,2 |
+| Tuile du détecteur M3 (+360 s), nominaux de `cameras.json` (cap 0°, inclinaison 0°) | DEM_RAY | 12,2 | **8,1** | 10,0 | −28,2 | −45,6 | 1,6 |
+| Tuile du détecteur M3 (+360 s), étalonnés (cap 22,43°, inclinaison −10,19°) | DEM_RAY | 1,4 | **3,6** | 2,5 | −5,8 | −23,2 | 1,2 |
+| Boîte YOLO M2 de la démo (+240 s), étalonnés (mêmes cap et inclinaison), hors protocole | DEM_RAY | 4,4 | 0,67 | 1,5 | −2,4 | −19,8 | 0,7 |
 
 Un déplacement de la boîte de ±1 ou ±2 pixels (bord bas) ou de ±2 pixels en horizontal change l'erreur de 40 m au plus avec les paramètres nominaux et de 5 m au plus avec les paramètres étalonnés (le détail est dans le fichier CSV).
+
+**Une seconde boîte, celle de la démo (ligne ajoutée après coup, hors protocole).** La plateforme du membre 2 affiche une alerte Whittier produite par son propre pipeline : détecteur YOLO M2 (`yolo-smoke-sahi-k2of5@0.1`) et règle de persistance, sur les images FIgLib de la séquence (`scripts/frame_detection/build_demo_mocks.py`, sur la branche `feature/ui-platform` du membre 2, pas encore dans `develop` au 20 décembre). L'alerte se déclenche à +240 s (image `1499546503_+00240.jpg`, 20:41:43 UTC) avec la boîte [1489,8 ; 984,7 ; 1763,1 ; 1079,9] en pixels de l'image de 3072 × 2048, soit 273 × 95 px : une boîte serrée, et non une tuile. Elle n'a pas été choisie par nous et n'a servi à régler aucun paramètre (ni l'étalonnage, ni l'ancrage, ni les grilles ci-dessous) : nous l'avons lue après coup, avec le même étalonnage daté et le même `locate()`. Le chiffre principal reste celui de la tuile ; cette ligne s'y ajoute sans le remplacer. L'étalonnage a été ajusté sur l'image à +360 s et il est appliqué à cette image antérieure de la même séquence (même visée supposée). La ligne et toute sa sensibilité viennent de `scripts/geolocation/known_fires.py` : la ligne est dans `known_fires_independent.csv` (image `1499546503_+00240.jpg`), les grilles dans `known_fires_independent_grids.csv` (une ligne par cas, puis une ligne `SUMMARY` par grille, avec le nombre de cas où B est dans le cercle d'incertitude). Les fichiers de `reports/` ne sont pas versionnés : le script les refait avec le MNT.
+
+Avec le cap 22,43° et l'inclinaison −10,19°, `locate()` place cette alerte en (34,5627 ; −119,9581), à **4,4 km** de la caméra, à **0,67 km** de B et à **1,5 km** de A, avec une incertitude de ± 724 m : B est dans le cercle d'incertitude, A à 0,8 km de son bord. L'azimut de la boîte est à −2,4° de B et à −19,8° de A. Le bas de la boîte (ligne 1080) est environ 30 px sous la base du panache lue à l'œil (ligne 1048 environ, ± 15 px, sur l'image à +360 s), contre 100 px pour la tuile. Avec les paramètres nominaux de `cameras.json`, la même boîte donne une position à 18 km de la caméra, à 13,6 km de B.
+
+Sensibilité de cette ligne :
+
+- **étalonnage, grille de la tuile** (`fit_range` : cap 20,5° à 24,0°, inclinaison −9,4° à −11,1°, 15 cas) : erreur de 0,22 à 0,97 km par rapport à B et de 1,37 à 2,35 km par rapport à A (tuile : 1,6 à 3,7 km et 1,4 à 2,6 km) ;
+- **incertitude complète de l'ajustement** (`stated_uncertainty` : cap ± 1,5°, inclinaison ± 1,0°, grille de 5 × 5) : B de 0,12 à 0,94 km, A de 1,36 à 2,41 km, impact de 4,1 à 5,6 km ; B est dans le cercle d'incertitude dans 12 cas sur 25 ;
+- **bord bas déplacé de −60 et de +30 px** (`bottom_row` : étalonnage central) : B de 0,67 à 1,26 km (1,26 km à −60 px, 0,98 km à +30 px), A de 1,38 à 3,00 km, impact de 4,1 à 6,3 km ;
+- **les deux ensemble** (`combined` : cap, inclinaison et bord bas à trois valeurs chacun, 27 cas) : B de 0,25 à 3,66 km, A de 1,35 à 3,70 km. Le pire cas (inclinaison −11,19° avec le bord bas 30 px plus bas, aux trois valeurs du cap : 3 cas sur 27) repose le rayon sur la crête proche à 1,4 km, comme la tuile ; 18 cas sur 27 restent à moins de 1 km de B.
+
+**Conclusion.** Avec la caméra étalonnée, c'est la boîte qui limite la distance (le bas de la tuile touche la crête proche à 1,4 km, celui de la boîte YOLO la dépasse et atteint 4,4 km), ce qui rejoint la limite du chapitre M3 (section 9) ; c'est une seule séquence, dont le résultat dépend de quelques dizaines de pixels et de l'inclinaison, et non une précision de `locate()`.
 
 **À lire avec ces réserves.**
 
 - **La boîte est une tuile, et son bas touche la crête proche.** Ce n'est pas une boîte serrée sur la fumée : c'est une tuile de 224 × 224 px du détecteur (370 × 330 px dans l'image d'origine), dont le bord bas (ligne 1148) est environ 100 px sous la base visible du panache (ligne 1048 environ, lue à l'œil, ± 15 px). Le rayon étalonné (élévation −14,79°) touche la crête du premier plan à **1,4 km** de la caméra, alors que le feu est à 3,8 et 5,0 km. L'erreur est donc surtout une erreur de distance : passer de 8,1 km à 3,6 km (de 10,0 km à 2,5 km par rapport à A) ne prouve pas que `locate()` fonctionne. Un calcul fait après coup, avec le rayon de l'objectif ajusté passant par la base du panache lue à l'œil, tombe à 0,8 km de B et à 2,6 km de A ; ce n'est pas un résultat du protocole.
-- **Sensibilité à l'inclinaison (rayon rasant).** Quand le cap varie de 20,5° à 24,0° et l'inclinaison de −9,4° à −11,1°, l'erreur varie de 1,6 à 3,7 km pour B (le chiffre principal) et de 1,4 à 2,6 km pour A. Elle ne dépend presque que de l'inclinaison : à −9,4° le rayon passe au-dessus de la crête et tombe près de A et de B, à −10,2° ou moins il touche la crête. C'est le même mécanisme que pour Cahuilla (section 7), mais ici la cause est l'incertitude de l'étalonnage et non le pointage de la boîte.
+- **Sensibilité à l'inclinaison (rayon rasant).** Quand le cap varie de 20,5° à 24,0° et l'inclinaison de −9,4° à −11,1° (grille `fit_range` du fichier des grilles), l'erreur varie de 1,6 à 3,7 km pour B (le chiffre principal) et de 1,4 à 2,6 km pour A. Elle ne dépend presque que de l'inclinaison : à −9,4° le rayon passe au-dessus de la crête et tombe près de A et de B, à −10,2° ou moins il touche la crête. C'est le même mécanisme que pour Cahuilla (section 7), mais ici la cause est l'incertitude de l'étalonnage et non le pointage de la boîte.
 - **L'objectif n'est pas modélisé.** `locate()` suppose un sténopé et n'applique que le cap et l'inclinaison. Au bas de la boîte, l'élévation de l'objectif ajusté (−14,36°) diffère de celle du sténopé étalonné (−14,79°) de 0,4°.
 - **Le point A est incohérent avec le panache visible.** Avec l'étalonnage, B devrait apparaître en (1703, 1078), près de la base du panache (colonne 1560 environ), et A en (2200, 1142), à plus de 600 px à droite, dans les collines, alors que la ligne de visée vers A est dégagée. L'azimut de la boîte (22,4°) est à 5,8° de B et à 23,2° de A. Soit A, un point de signalement, ne désigne pas le départ du panache visible, soit l'étalonnage est faux de plus de 20°, ce que l'horizon, le barrage et la carrière excluent. C'est pourquoi le chiffre principal est l'erreur par rapport à B. L'erreur par rapport à A reste rapportée, mais elle est en partie une coïncidence : le point étalonné est dans la bonne direction et trop proche (1,4 km). B n'est pas non plus une vérité terrain mesurée (position d'une encyclopédie), et c'est le moins favorable des deux pour le résultat étalonné.
 - **Ce test n'est pas indépendant au sens strict.** La boîte, le panache et le résultat avec les paramètres nominaux ont été vus avant l'ajustement ; l'étalonnage n'a utilisé ni la position du feu ni la boîte, mais l'ordre des opérations ne l'empêche pas d'être influencé.
@@ -279,6 +295,8 @@ Cette vérification reste limitée : une seule image, un seul panache lu à l'œ
 
 - HPWREN, liste des sites et calibrations : <https://www.hpwren.ucsd.edu/cameras/sites.js>, <https://www.hpwren.ucsd.edu/cameras/calibration.js>
 - FIgLib : <https://cdn.hpwren.ucsd.edu/HPWREN-FIgLib-Data/index.html>
+- HPWREN, conditions d'utilisation des données (CC BY-NC 4.0, ligne de crédit et phrase demandée dans les publications) : <https://www.hpwren.ucsd.edu/cc.html>
+- Dewangan, A. et al. (2022). FIgLib & SmokeyNet: Dataset and Deep Learning Model for Real-Time Wildland Fire Smoke Detection. *Remote Sensing*, 14(4), 1007. <https://doi.org/10.3390/rs14041007>
 - Copernicus DEM GLO-30 (© DLR e.V. 2010-2014 et © Airbus Defence and Space GmbH 2014-2018, fourni sous licence COPERNICUS par l'Union européenne et l'ESA) : <https://registry.opendata.aws/copernicus-dem/>
 - CAL FIRE, fiches d'incendie : <https://www.fire.ca.gov/incidents/2020/9/5/valley-fire>, <https://www.fire.ca.gov/incidents/2024/7/29/nixon-fire>, <https://www.fire.ca.gov/incidents/2025/6/10/cahuilla-fire>, <https://www.fire.ca.gov/incidents/2017/7/8/whittier-fire>, <https://www.fire.ca.gov/incidents/2017/7/6/alamo-fire>
 - NASA FIRMS, détections actives VIIRS S-NPP à 375 m (traitement standard), 8 juillet 2017 : <https://firms.modaps.eosdis.nasa.gov/>

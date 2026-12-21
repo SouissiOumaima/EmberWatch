@@ -170,6 +170,63 @@ service of `docker-compose.yml` runs the same configuration (`docker compose --p
 The worker checks every frame (missing, dark, uniform, gap, camera moved), signals a degraded
 camera instead of scoring it, and writes a report with the decision delays.
 
+## Geolocation (M5) and spread forecasting (M6)
+
+Member 3's part. Details: [M5 chapter](docs/rapport/m5_geolocalisation.md),
+[M6 chapter](docs/rapport/m6_prevision.md), [Tunisia case study](docs/rapport/etude_de_cas.md),
+interfaces I2, I5 and I6 in [contracts/README.md](contracts/README.md), forecasting data in
+[data/README.md](data/README.md).
+
+**Geolocation (M5).** `emberwatch.geolocation.locate(box, camera)` (I2) turns the smoke box of a
+camera image into a WGS84 position with an uncertainty radius: pixel to bearing and elevation
+(pinhole model, camera metadata in `cameras.json` = I5), then a ray cast on the Copernicus GLO-30
+DEM up to 40 km (method `DEM_RAY`). With no DEM tile, or when the ray hits nothing, it returns the
+camera position with 10 km of uncertainty (`CAMERA_POSITION`). `camera_calibrations.json` lists the
+dated heading and tilt of the sequences whose camera aim differs from `cameras.json` (Whittier 2017
+so far); `calibrations.calibrated_camera` applies it, `locate()` itself does not read it.
+
+```bash
+python scripts/geolocation/download_dem.py --dry-run   # list the 22 tiles and their sizes
+python scripts/geolocation/download_dem.py             # into data/raw/dem, 650 MiB (683 MB)
+export EMBERWATCH_DEM_DIR=/path/to/dem                 # optional, another DEM folder
+python scripts/geolocation/known_fires.py              # error of locate() on known fires
+```
+
+Windows PowerShell: `$env:EMBERWATCH_DEM_DIR = "D:\dem"`.
+
+**Spread forecasting (M6).** Datacubes from NDWS and WildfireSpreadTS (downloads in
+[data/README.md](data/README.md)); persistence, logistic regression, a U-Net (last day) and a
+ConvLSTM (5 days) trained on WildfireSpreadTS fold 1 (train 2018-2019, early stopping 2020, test
+2021); temperature and bias calibration; export of a next-day forecast as probability GeoTIFF +
+JSON (I6). Install with `pip install -r requirements/forecasting.txt` and `pip install -e .`.
+
+```bash
+python -m emberwatch.forecasting.train_wildfirespreadts --config configs/forecasting/convlstm.yaml --mode baselines
+# ConvLSTM and U-Net training commands: section 9 of docs/rapport/m6_prevision.md
+python scripts/forecasting/wsts_fold1_report.py           # results table and figures
+python scripts/forecasting/calibrate_wildfirespreadts.py  # temperature + bias, saved in the checkpoints
+python scripts/forecasting/export_forecast.py \
+    --checkpoint models/forecasting/wildfirespreadts_convlstm_T5_vegetation.pt \
+    --fire data/processed/wildfirespreadts_full/2021/fire_25639187.h5 \
+    --issued-for 2021-10-13 --input-days 5 --out reports/forecasting/sample
+```
+
+The export writes `forecasts/<fire_event_id>_<date>_prob.tif` and `..._forecast.json` under
+`--out`; the record says `calibrated: true` when the checkpoint holds a calibration. The Tunisia case
+study is qualitative (VIIRS detections, no model run): `python scripts/forecasting/tunisia_case_study.py`.
+
+**Headline results** (details and limits in the chapters):
+
+| | Result |
+|---|---|
+| Geolocation, 5 FIgLib fires with a known location | median error 11.2 km (13.7 km when always returning the camera position) |
+| Geolocation, Whittier 2017, real detector box, calibrated camera | against point B (Wikipedia, consistent with the visible plume): **8.1 km → 3.6 km**; against CAL FIRE: 10.0 km → 2.5 km, partly a coincidence because the CAL FIRE point is more than 600 px from the visible plume |
+| Forecasting, WildfireSpreadTS fold 1, test 2021, AP on fire pixels | ConvLSTM 0.519, U-Net 0.514, logistic regression 0.403, persistence 0.287 |
+| Calibration of the forecast probabilities | ECE 0.0006 for both networks (0.079 and 0.081 before) |
+
+Both are small studies: the geolocation sample is 5 sequences (the bottom-centre anchor was chosen on
+them) plus one quasi-independent test, and the forecasting result is one fold and one seed.
+
 ## Team & branches
 
 | Member | Branch | Scope |
@@ -189,7 +246,7 @@ request reviewed by the whole team. See [docs/contributing.md](docs/contributing
 | Interface | From → to | Frozen |
 |---|---|---|
 | I1 `contracts/figlib_splits.csv` | 1 → 2 | end of week 2 |
-| I2 `emberwatch.geolocation.locate(box, camera) -> Location` | 3 → 1 | signature week 2, stub until week 6 |
+| I2 `emberwatch.geolocation.locate(box, camera) -> Location` | 3 → 1 | signature week 2, final week 6 (done) |
 | I3 `contracts/openapi.yaml` alerts REST + WebSocket | 2 → 1 and frontend | end of week 2, frontend uses mocks |
 | I4 YOLO + persistence predictions (format `contracts/m3_predictions.example.csv`) and weights | 2 → 1 | week 4 |
 | I5 camera metadata (`contracts/examples/camera.json`) | 3 → 1 and 2 | end of week 2 |
