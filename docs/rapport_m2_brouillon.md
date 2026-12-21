@@ -482,13 +482,12 @@ La carte montre deux feux différents, et la légende le dit
   syp-n de Santa Ynez Peak), avec le MNT et la calibration datée de la caméra mesurée par le
   membre 3 pour cette séquence (cap 22,43°, inclinaison −10,19°, au lieu de 0° et 0°)
   [src/emberwatch/geolocation/camera_calibrations.json, PR #44 ; option `--dated-calibrations`
-  du rejeu, comme celle du worker du membre 1, PR #46]. Avec les détections en cache, l'alerte
-  est placée à 34,5627 N, −119,9581 (± 724 m, `DEM_RAY`), à 0,67 km du point B et à 1,5 km du
-  point CAL FIRE du chapitre M5 [calcul du 20 décembre, `scripts/frame_detection/build_demo_mocks.py`].
-  La fiche de l'alerte affiche cette « erreur mesurée » pour les séquences dont la position du
-  feu est connue [frontend/src/utils/referenceFires.js, points de scripts/geolocation/known_fires.py].
-  C'est une seule séquence, dont la boîte est une tuile : ce n'est pas une mesure de précision
-  (le chapitre M5 rapporte 3,6 km pour sa boîte de test) ;
+  du rejeu, comme celle du worker du membre 1, PR #46]. L'alerte YOLO se déclenche à +4 min et
+  est placée à 34,5627 N, −119,9581 (± 724 m, `DEM_RAY`). La fiche de l'alerte affiche
+  [frontend/src/utils/referenceFires.js] : « Caméra calibrée sur le relief : 0,67 km du point de référence avec la boîte YOLO, 3,6 km avec la tuile du détecteur temporel. Une seule séquence : une illustration, pas une mesure de précision. » Les deux chiffres viennent du test de
+  Whittier du chapitre M5, qui compare avec le même étalonnage la boîte YOLO M2 de la démo
+  (+240 s, boîte serrée) et la tuile du détecteur temporel M3 (+360 s)
+  [docs/rapport/m5_geolocalisation.md] ;
 - **prévision** : la prévision calibrée du membre 3 pour l'**Alisal Fire** (`fire_25639187`,
   pour le 13 octobre 2021), dans la couche de prévision. L'origine du feu (CAL FIRE) est à
   14,71 km de Santa Ynez Peak, dans le champ nominal de syp-w

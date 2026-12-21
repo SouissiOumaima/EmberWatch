@@ -349,11 +349,15 @@ python -u scripts/frame_detection/demo_replay.py --wait --dated-calibrations --s
 
 `--dated-calibrations` applique le cap et l'inclinaison mesurés par Oumaima pour cette séquence
 (22,43° et −10,19° au lieu de 0° et 0°, PR #44), comme l'option du même nom du worker de Hadil
-(PR #46). Avec le MNT et les détections en cache, l'alerte Whittier tombe à 34,5627 N,
-−119,9581 (± 724 m, `DEM_RAY`), à 4,4 km de la caméra : 0,67 km du point B et 1,5 km du point
-CAL FIRE du chapitre M5 (calcul du 20 décembre), affichés dans la fiche de l'alerte
-(« Erreur mesurée »). C'est une seule séquence ; sans l'option, la même
-alerte est placée à 18 km au nord.
+(PR #46). L'alerte YOLO se déclenche à +4 min (image `1499546503_+00240.jpg`) et tombe à
+34,5627 N, −119,9581 (± 724 m, `DEM_RAY`), à 4,4 km de la caméra ; sans l'option, la même alerte
+est placée à 18 km au nord. La fiche de l'alerte affiche, sous la position :
+
+> « Caméra calibrée sur le relief : 0,67 km du point de référence avec la boîte YOLO, 3,6 km avec la tuile du détecteur temporel. Une seule séquence : une illustration, pas une mesure de précision. »
+
+Les deux chiffres sont ceux du chapitre M5 (test de Whittier) : distance au point de référence B
+pour la boîte YOLO M2 de la démo (+240 s) et pour la tuile du détecteur temporel M3 (+360 s), avec
+le même étalonnage. La phrase n'est affichée que pour cette alerte, à cette position.
 
 **Crédit des images.** Les images de preuve sont des images FIgLib (CC BY-NC 4.0) : la plateforme
 affiche sous chacune « Data courtesy of HPWREN, University of California San Diego
