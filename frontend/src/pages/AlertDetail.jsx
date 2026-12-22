@@ -20,7 +20,7 @@ const km = (m) => `${(m / 1000).toFixed(1).replace('.', ',')} km`;
 function useTriangulation(alertId, count) {
   const [result, setResult] = useState(null);
   useEffect(() => {
-    if (USE_MOCKS) return;
+    if (USE_MOCKS || !alertId) return;
     getTriangulation(alertId)
       .then(setResult)
       .catch(() => setResult(null));
@@ -123,13 +123,20 @@ export function HistoryList({ events }) {
   );
 }
 
+// Shown when the address names no alert of this server.
+export const GONE =
+  "Cette alerte n'est pas sur ce serveur : les alertes sont gardées en mémoire et perdues au redémarrage de l'API, ou le lien est erroné.";
+
+// `alertId`: null while the alert is unknown, so that no request is sent for nothing.
 export function useAlertExtras(alertId, status) {
   const [history, setHistory] = useState(null);
   const [box, setBox] = useState(null);
   useEffect(() => {
+    if (!alertId) return;
     getAlertHistory(alertId).then(setHistory).catch(() => setHistory([]));
   }, [alertId, status]);
   useEffect(() => {
+    if (!alertId) return;
     getEvidenceBox(alertId).then(setBox).catch(() => setBox(null));
   }, [alertId]);
   return { history, box };
@@ -141,8 +148,8 @@ export default function AlertDetail() {
   const { alerts, cameras, loading, decide } = useLive();
   const alert = alerts.find((a) => a.alert_id === alertId);
   const camera = cameras.find((c) => c.camera_id === alert?.camera_id);
-  const { history, box } = useAlertExtras(alertId, alert?.status);
-  const triangulation = useTriangulation(alertId, alerts.length);
+  const { history, box } = useAlertExtras(alert ? alertId : null, alert?.status);
+  const triangulation = useTriangulation(alert ? alertId : null, alerts.length);
   const partner = cameras.find((c) => c.camera_id === triangulation?.with_camera);
   const [index, setIndex] = useState(0);
   const [dismissing, setDismissing] = useState(params.get('rejeter') === '1');
@@ -196,8 +203,8 @@ export default function AlertDetail() {
   if (loading) return <Loading />;
   if (!alert) {
     return (
-      <EmptyState title="Alerte introuvable">
-        Elle a peut-être été créée par une autre session de l'API. <Link to="/plateforme/alertes">Retour aux alertes</Link>
+      <EmptyState title="Alerte introuvable" heading>
+        {GONE} <Link to="/plateforme/alertes">Retour aux alertes</Link>
       </EmptyState>
     );
   }

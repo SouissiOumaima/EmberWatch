@@ -3,9 +3,9 @@ import { ArrowLeft, Printer } from 'lucide-react';
 import { EvidenceFrame, HpwrenCredit } from '../components/Evidence.jsx';
 import { EmptyState, Loading, StatusBadge } from '../components/ui.jsx';
 import { useLive } from '../state/live.jsx';
-import { describeLocation } from '../utils/alertDisplay.js';
+import { describeLocation, detectorOf } from '../utils/alertDisplay.js';
 import { alertSummary, formatDateTime, formatPercent } from '../utils/platform.js';
-import { HistoryList, useAlertExtras } from './AlertDetail.jsx';
+import { GONE, HistoryList, useAlertExtras } from './AlertDetail.jsx';
 import { SaherMark } from '../components/brand/SaherLogo.jsx';
 
 // One printable page per alert: evidence, position, decision. "Imprimer" also saves a PDF.
@@ -13,11 +13,18 @@ export default function AlertReport() {
   const { alertId } = useParams();
   const { alerts, loading } = useLive();
   const alert = alerts.find((a) => a.alert_id === alertId);
-  const { history, box } = useAlertExtras(alertId, alert?.status);
+  const { history, box } = useAlertExtras(alert ? alertId : null, alert?.status);
 
   if (loading) return <Loading />;
-  if (!alert) return <EmptyState title="Alerte introuvable" />;
+  if (!alert) {
+    return (
+      <EmptyState title="Alerte introuvable" heading>
+        {GONE} <Link to="/plateforme/alertes">Retour aux alertes</Link>
+      </EmptyState>
+    );
+  }
   const loc = describeLocation(alert.location);
+  const det = detectorOf(alert.models);
   const frames = alert.evidence_frames ?? [];
 
   return (
@@ -32,10 +39,10 @@ export default function AlertReport() {
       </div>
       <div className="card">
         <div className="page-header">
-          <div className="brand" style={{ padding: 0 }}>
+          <h1 className="brand" style={{ padding: 0, margin: 0, fontSize: '1.15rem' }}>
             <SaherMark size={30} className="brand-svg" />
             Saher · rapport d'alerte
-          </div>
+          </h1>
           <StatusBadge status={alert.status} />
         </div>
         <p className="summary" style={{ marginTop: '0.8rem' }}>
@@ -66,6 +73,11 @@ export default function AlertReport() {
           <dt>Position</dt>
           <dd>
             {loc.text} {loc.uncertainty} · {loc.method}
+          </dd>
+          <dt>Détecteur</dt>
+          <dd>
+            {det.label}
+            {det.version && ` (${det.version})`}
           </dd>
           <dt>Identifiant</dt>
           <dd className="small">{alert.alert_id}</dd>
