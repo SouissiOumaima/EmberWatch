@@ -141,6 +141,7 @@ export default function Field() {
     return (
       <div className="field-page">
         {header}
+        <h1 className="sr-only">Mission terrain</h1>
         <Notice kind="error">{error}</Notice>
         <p className="muted small">Demandez un nouveau lien à la salle de veille.</p>
       </div>
@@ -150,6 +151,7 @@ export default function Field() {
     return (
       <div className="field-page">
         {header}
+        <h1 className="sr-only">Mission terrain</h1>
         <Loading variant="spinner" label="Chargement de la mission…" />
       </div>
     );
