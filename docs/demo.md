@@ -78,8 +78,13 @@ npm run dev
 **Terminal 2 : le rejeu** (PowerShell, depuis la racine du dépôt)
 
 ```powershell
+Remove-Item data\demo_soutenance_accounts.sqlite3 -ErrorAction SilentlyContinue  # base de démo seulement
+$env:ACCOUNTS_DATABASE_URL="sqlite:///data/demo_soutenance_accounts.sqlite3"
 python scripts/frame_detection/demo_replay.py --wait
 ```
+
+Les deux premières lignes donnent à la démo une base de comptes neuve, séparée de
+`data/accounts.sqlite3` (voir « Base de comptes de la soutenance » ci-dessous).
 
 1. Attendre « Press Enter to start the replay. » dans le terminal 2 (chargement du modèle :
    quelques secondes).
@@ -132,6 +137,21 @@ création est notée au journal d'audit (« ligne de commande »). Cet admin val
 inscriptions. Sur une base qui a déjà les comptes de démonstration : créer le vrai admin de la
 même façon, puis désactiver `admin` et `operateur` dans **Utilisateurs**. Le mode sans serveur du tableau de bord
 (`VITE_USE_MOCKS=true`) connaît les mêmes comptes.
+
+**Base de comptes de la soutenance.** La base par défaut garde tous les comptes créés pendant
+les essais (inscriptions de test, comptes personnels avec leur e-mail), et la page
+**Utilisateurs** les montre. Pour la démo, pointer `ACCOUNTS_DATABASE_URL` vers un autre fichier,
+supprimé avant chaque lancement : l'API le recrée avec les deux comptes de démonstration
+seulement. La base par défaut n'est ni lue ni modifiée.
+
+```powershell
+Remove-Item data\demo_soutenance_accounts.sqlite3 -ErrorAction SilentlyContinue  # base de démo seulement
+$env:ACCOUNTS_DATABASE_URL="sqlite:///data/demo_soutenance_accounts.sqlite3"
+```
+
+Vérifié le 22/12/2026 : avec cette base, **Utilisateurs** affiche 2 comptes (`admin`,
+`operateur`), sans e-mail. Les missions terrain et le journal d'audit vivent dans la même base :
+ils repartent aussi de zéro.
 
 **Créer un compte** (`/inscription`) : nom, e-mail, mot de passe (au moins 10 caractères, une
 lettre et un chiffre) et rôle demandé. Le compte reste **en attente** : la connexion est refusée
@@ -379,6 +399,8 @@ L'API lit le dossier au démarrage.
 **Rejeu à lancer pour la vidéo** :
 
 ```powershell
+Remove-Item data\demo_soutenance_accounts.sqlite3 -ErrorAction SilentlyContinue  # base de démo seulement
+$env:ACCOUNTS_DATABASE_URL="sqlite:///data/demo_soutenance_accounts.sqlite3"
 python -u scripts/frame_detection/demo_replay.py --wait --dated-calibrations --sequence 20170708_Whittier_syp-n-mobo-c
 ```
 
