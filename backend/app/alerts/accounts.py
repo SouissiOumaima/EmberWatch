@@ -583,6 +583,11 @@ class AccountStore:
             now = datetime.now(UTC)
             if row is None or _aware(row.expires_at) < now:
                 raise AccountError(404, "mission introuvable ou lien expiré")
+            # A mission only moves forward: created -> en route -> on site -> contained.
+            if MISSION_STATUSES.index(status) <= MISSION_STATUSES.index(row.status):
+                raise AccountError(
+                    409, "étape déjà franchie : la mission ne revient pas en arrière"
+                )
             history = json.loads(row.history or "[]")
             history.append({"status": status, "at": now.isoformat(), "by": by})
             row.history = json.dumps(history)

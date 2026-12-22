@@ -446,3 +446,17 @@ def test_mission_follows_a_confirmed_alert_and_updates_live(client):
     assert any(e["action"] == "mission : en route" and e["actor"] == "Équipe 2" for e in log)
     missions = client.get("/missions", headers=headers).json()
     assert missions[0]["history"][-1]["status"] == "en_route"
+
+
+def test_mission_never_goes_back(client):
+    example = "5c2e8f4a-1b7d-4c3e-9a26-3f0d8e7b6a51"
+    client.post(f"/alerts/{example}/decision", json={"decision": "CONFIRM"})
+    token = client.post(f"/alerts/{example}/mission", headers=operator(client)).json()["token"]
+    on_site = client.post(f"/field/{token}/status", json={"status": "on_site"})
+    assert on_site.status_code == 200  # a step may be skipped forward
+    for status in ("en_route", "on_site"):
+        back = client.post(f"/field/{token}/status", json={"status": status})
+        assert back.status_code == 409 and "arrière" in back.json()["detail"]
+    assert client.post(f"/field/{token}/status", json={"status": "contained"}).status_code == 200
+    statuses = [h["status"] for h in client.get(f"/field/{token}").json()["mission"]["history"]]
+    assert statuses == ["created", "on_site", "contained"]
