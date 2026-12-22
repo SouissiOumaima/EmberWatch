@@ -110,3 +110,28 @@ plus rien ne change après, quel que soit le résultat.
   changent fortement le taux.
 - Ce résultat n'est pas comparable au −28,6 % du membre 1 (autre modèle, autre point de
   fonctionnement, compte en alarmes).
+
+## 8. Résultat sur la validation (avant le test)
+
+Grille de 216 règles sur FIgLib val (74 séquences, 2,0 jours-caméra avant l'ignition)
+[data/processed/frame_detection/alarm_rules_val_grid.csv]. Baseline sur la validation :
+22,9 fausses alarmes par caméra-jour (46 alarmes), rappel image 0,706, 66 séquences détectées,
+délai médian 3,0 min.
+
+- Seules 5 règles gardent le rappel image et les 66 séquences détectées. Toutes sont des
+  variantes de la baseline (`τ_on` = 0,1534, 2 sur 5), avec hystérésis et/ou cohérence spatiale.
+- La meilleure, choisie par le critère de la section 6 : **hystérésis 0,1534 / 0,05, 2 sur 5,
+  cohérence spatiale, sans suppression des détections fixes**. Sur la validation : 19,9 fausses
+  alarmes par caméra-jour (40 alarmes, −13 %), rappel 0,762, précision 0,662, 66 séquences,
+  délai médian 3,0 min.
+- La cible de −30 % sur la validation (16,0 ou moins, calculé) est atteinte par 149 règles, mais
+  toutes perdent au moins une séquence détectée (65 au plus) : aucune ne respecte la contrainte.
+- Monter `τ_on` seul (2 sur 5, sans autre règle) : 18,4 / 14,0 / 11,0 fausses alarmes pour
+  0,20 / 0,25 / 0,30, mais 65 / 63 / 61 séquences et un rappel de 0,661 / 0,621 / 0,594.
+- La suppression des détections fixes fait chuter le rappel image (0,382 avec `p` = 0,3 ;
+  0,478 avec `p` = 0,6, contre 0,706) : au bout de 10 minutes, la fumée d'un vrai feu reste au
+  même endroit et devient elle-même une « détection fixe ». Telle que définie, la règle d ne
+  convient pas.
+
+Règle figée, avec ses chiffres de validation : `configs/frame_detection/alarm_rules.yaml`.
+Le test n'a pas encore été lancé au moment de ce commit.
