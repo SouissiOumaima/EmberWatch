@@ -43,19 +43,30 @@ export function describeLocation(location) {
 }
 
 // Which detector produced the alert, from its `models` field (contract). The worker of member 1
-// always fills the key M3: its value says whether the M3 head ran (m3-…@…) or only the
-// single-frame baseline encoder with the calibrated alert rule (baseline-…@…, the demo setting of
-// the M3 model card). The demo replay of member 2 fills M2 (YOLO + SAHI).
+// always fills the key M3, even without the M3 head: only its value tells. baseline-…@… is the
+// single-frame reference ResNet-34 with the calibrated alert rule (the demo setting of the M3
+// model card); any other value is the temporal M3 head. The demo replay of member 2 fills M2.
+export const REFERENCE_LABEL = 'Référence ResNet-34 (1 image)';
+export const isReferenceModel = (version) => typeof version === 'string' && version.startsWith('baseline-');
+
 export function detectorOf(models) {
   const m = models ?? {};
-  if (m.M3?.startsWith('baseline-')) {
+  if (isReferenceModel(m.M3)) {
     return {
-      short: 'Worker · réf. 1 image',
-      label: 'Worker du membre 1 : référence « 1 image » et règle d’alerte calibrée (sans la tête M3)',
+      short: REFERENCE_LABEL,
+      label: `${REFERENCE_LABEL}, worker du membre 1 avec la règle d’alerte calibrée`,
       version: m.M3,
     };
   }
-  if (m.M3) return { short: 'M3 · temporel', label: 'Détecteur temporel M3 (membre 1)', version: m.M3 };
+  if (m.M3) return { short: 'M3 temporel', label: 'M3 temporel, worker du membre 1', version: m.M3 };
   if (m.M2) return { short: 'M2 · YOLO', label: 'YOLO + SAHI image par image, règle 2 sur 5 (M2, membre 2)', version: m.M2 };
   return { short: 'non indiqué', label: 'Détecteur non indiqué par l’alerte', version: null };
+}
+
+// The `models` field as text, with the key M3 named after its value: the worker writes the
+// reference model under that key too, and the screen must not call it M3.
+export function modelsText(models, { pair = ' : ', sep = ' · ' } = {}) {
+  return Object.entries(models ?? {})
+    .map(([k, v]) => `${k === 'M3' ? (isReferenceModel(v) ? REFERENCE_LABEL : 'M3 temporel') : k}${pair}${v}`)
+    .join(sep);
 }

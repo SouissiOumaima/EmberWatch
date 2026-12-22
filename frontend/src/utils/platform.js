@@ -1,6 +1,6 @@
 // Pure helpers of the operator platform: French formatting, rule-based summary, urgency order,
 // filters, CSV export and statistics. No network, no React: unit-tested in platform.test.js.
-import { describeLocation, formatDistance } from './alertDisplay.js';
+import { describeLocation, detectorOf, formatDistance, modelsText } from './alertDisplay.js';
 import { reasonLabel } from '../constants/dismissReasons.js';
 
 export const STATUS_LABELS = {
@@ -119,7 +119,7 @@ export function filterAlerts(alerts, f = {}) {
     if (f.from && day < f.from) return false;
     if (f.to && day > f.to) return false;
     if (q) {
-      const text = [a.camera_id, a.sequence_id, a.alert_id, STATUS_LABELS[a.status]]
+      const text = [a.camera_id, a.sequence_id, a.alert_id, STATUS_LABELS[a.status], detectorOf(a.models).short]
         .join(' ')
         .toLowerCase();
       if (!text.includes(q)) return false;
@@ -159,9 +159,7 @@ export function alertsToCsv(alerts) {
     a.location?.lon,
     a.location?.uncertainty_m,
     a.location?.method,
-    Object.entries(a.models ?? {})
-      .map(([k, v]) => `${k}=${v}`)
-      .join(' '),
+    modelsText(a.models, { pair: '=', sep: ' ' }),
   ]);
   return [header, ...rows].map((r) => r.map(csvCell).join(';')).join('\n');
 }
