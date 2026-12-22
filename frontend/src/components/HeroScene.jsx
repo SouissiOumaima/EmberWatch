@@ -4,6 +4,7 @@
 // The intro uses framer-motion; the soft loop uses SVG animations. With reduced motion the
 // final frame is shown still.
 import { motion, useReducedMotion } from 'framer-motion';
+import { SIMULATED_CAMERAS_BADGE } from '../utils/simulation.js';
 import {
   NORTHWEST_FOREST_PATH,
   TUNISIA_PATHS,
@@ -46,7 +47,7 @@ export default function HeroScene() {
   return (
     <figure className="hero-figure">
       <div className="hero-scene">
-      <span className="hero-sim-badge">Caméras simulées</span>
+      <span className="hero-sim-badge">{SIMULATED_CAMERAS_BADGE}</span>
       <motion.svg
         viewBox={still ? ZOOM_VIEW : FULL_VIEW}
         initial={still ? false : { viewBox: FULL_VIEW }}
