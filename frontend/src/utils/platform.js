@@ -62,7 +62,7 @@ export function bearingName(deg) {
   return DIRECTIONS[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
 }
 
-// One sentence written by rules (no language model), from the fields of the Alert record.
+// One sentence built by fixed rules from the fields of the Alert record.
 export function alertSummary(alert) {
   const parts = [
     `Fumée probable détectée par la caméra ${alert.camera_id} le ${formatDateTime(

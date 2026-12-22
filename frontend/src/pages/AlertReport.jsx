@@ -73,7 +73,7 @@ export default function AlertReport() {
         <h2 style={{ marginTop: '1rem' }}>Décision et historique</h2>
         <HistoryList events={history} />
         <p className="muted small" style={{ marginTop: '1rem' }}>
-          Rapport généré le {formatDateTime(new Date().toISOString())}. Saher (plateforme du projet EmberWatch)
+          Rapport établi le {formatDateTime(new Date().toISOString())}. Saher (plateforme du projet EmberWatch)
           est une aide à la décision : la position est une estimation, avec l'incertitude indiquée.
         </p>
       </div>

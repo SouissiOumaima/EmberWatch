@@ -56,7 +56,7 @@ const KEY_FIGURES = [
 
 const STEPS = [
   { icon: Cctv, title: 'Caméra de tour', text: 'Une image par minute, jour et nuit, depuis un point haut.' },
-  { icon: ScanSearch, title: "L'IA détecte la fumée", text: "YOLO découpe l'image en tuiles pour voir les fumées lointaines." },
+  { icon: ScanSearch, title: 'Le détecteur repère la fumée', text: "YOLO découpe l'image en tuiles pour voir les fumées lointaines." },
   { icon: Filter, title: 'Fausses alarmes filtrées', text: 'La fumée doit persister ; nuages, brume et reflets sont écartés.' },
   { icon: MapPin, title: 'Localisation', text: 'Le cap de la caméra et le relief donnent une position et son incertitude.' },
   { icon: BellRing, title: "Alerte à l'opérateur", text: 'Avec ses images de preuve ; un humain confirme ou rejette.' },
