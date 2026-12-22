@@ -1,6 +1,6 @@
 # État de l'art : détection précoce de la fumée par caméras fixes
 
-Brouillon de la partie « état de l'art » du membre 1 (détection, modules M1 à M3). Les chiffres des
+Partie « état de l'art » du membre 1 (détection, modules M1 à M3). Les chiffres des
 travaux cités viennent des articles eux-mêmes ; ils ne sont pas directement comparables entre eux ni avec les
 nôtres (jeux de données, découpages et définitions du délai différents), sauf mention contraire.
 

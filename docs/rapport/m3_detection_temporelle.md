@@ -466,6 +466,9 @@ images.
 
 ![Les 7 feux ratés du test, 30 min après l'ignition](figures/m3_feux_rates.jpg)
 
+*Data courtesy of HPWREN, University of California San Diego (https://www.hpwren.ucsd.edu/). FIgLib : Dewangan et
+al. (2022).*
+
 | Feu | Ce que montrent les images | Score max après ignition (référence / M3) | Où regarde l'encodeur | Cause |
 |---|---|---|---|---|
 | Cranston `sp-e` (2018) | mince panache gris sur la crête la plus lointaine, à côté de petits cumulus, dans une forte brume ; quelques pixels de large | 0,42 / 0,64 | pylônes et chemin au premier plan | **très lointain, petit, peu contrasté** |
