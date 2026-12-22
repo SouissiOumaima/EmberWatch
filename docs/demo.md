@@ -219,8 +219,8 @@ peut être sautée). Les missions sont gardées dans la base des comptes, les al
 après un redémarrage de l'API, une mission dont l'alerte n'existe plus l'indique, sans lien.
 La fiche d'une alerte et la liste des alertes disent quel détecteur l'a produite (champ
 `models` de l'alerte : M2, YOLO + SAHI, pour le rejeu de démonstration ; pour le worker du
-membre 1, « Détecteur temporel M3 » si la tête M3 a tourné, sinon « référence 1 image et règle
-d'alerte calibrée », réglage de démo de la fiche du modèle M3).
+membre 1, la valeur de la case M3 décide : « Référence ResNet-34 (1 image) » si elle commence par
+`baseline-` (réglage de démo de la fiche du modèle M3, sans la tête M3), sinon « M3 temporel »).
 
 **Visite guidée** : au premier login de chaque compte, des bulles montrent les zones de l'écran
 (visite différente pour un opérateur et un admin). « Ne plus afficher » est coché par défaut ; on
@@ -363,12 +363,22 @@ python -m backend.app.workers.inference_worker --frames-root data/interim/figlib
 ```
 
 Résultat : alerte de référence à +360 s (comme dans le test de Hadil), ± 1,2 km, « Worker · réf.
-1 image » ; alerte M3 à +420 s, position de la caméra ± 10 km, « M3 · temporel » ; les deux reçues
+1 image » (libellé de l'époque, devenu « Référence ResNet-34 (1 image) ») ; alerte M3 à +420 s,
+position de la caméra ± 10 km, « M3 · temporel » (devenu « M3 temporel ») ; les deux reçues
 en direct, décidées par l'opérateur et inscrites au journal (rapport, section 6). **Vitesse 20 et
 pas 60** : sur ce PC, une image prend environ 1,2 s (référence) à 1,6 s (M3) ; à la vitesse 60, le
 worker saute les images en retard (12 sur 81 lors d'un premier essai), ce qui décale l'alerte.
-L'heure de détection affichée est celle du rejeu ; l'option `--alert-time image` arrive dans la
-prochaine PR de Hadil.
+Si le PC est chargé, passer M3 à la vitesse 10 : le résumé du worker indique les images sautées
+(`frames {'late': …}`), et seul un passage sans image sautée avant l'alerte compte.
+
+**Second essai, avec l'heure de l'image (22 décembre au soir).** Mêmes commandes, avec
+`--alert-time image` (PR #52, fusionnée) ajouté aux deux commandes du worker. Résultat : référence
+à +360 s, affichée 08/07/2017 à 20:43 UTC (heure de l'image), boîte [1350,6 ; 818,0 ; 1721,4 ;
+1147,6] avec `models.M3 = baseline-resnet34-onnx@0.1` : c'est la boîte du test de Whittier du
+chapitre M5, donc celle du modèle de référence ResNet-34 ; M3 temporel (vitesse 10) à +420 s,
+affiché 08/07/2017 à 20:44 UTC, position de la caméra (± 10 km). Saher nomme le détecteur d'après
+la valeur de la case `M3`, pas d'après son nom : « Référence ResNet-34 (1 image) » ou « M3
+temporel ».
 
 **Caméras en mode dégradé dans la page Santé.** Le worker signale une caméra dégradée (image
 absente, trop sombre, uniforme, trou, vue déplacée, retard ; PR #38) et, avec
@@ -437,11 +447,11 @@ python -u scripts/frame_detection/demo_replay.py --wait --dated-calibrations --s
 à 4,4 km de la caméra ; sans l'option, la même alerte
 est placée à 18 km au nord. La fiche de l'alerte affiche, sous la position :
 
-> « Caméra calibrée sur le relief. Boîte YOLO (+4 min) : 0,67 km du point B (Wikipédia) ; tuile du détecteur temporel (+6 min) : 3,6 km. Une seule séquence : une illustration, pas une mesure de précision. »
+> « Caméra calibrée sur le relief. Boîte YOLO (+4 min) : 0,67 km du point B (Wikipédia) ; tuile du modèle de référence (ResNet-34), à +6 min : 3,6 km. Une seule séquence : une illustration, pas une mesure de précision. »
 
 Les deux chiffres viennent du chapitre M5 (test de Whittier), avec le même étalonnage. Le
 **chiffre principal** de ce chapitre est l'erreur par rapport au point B (position Wikipédia) de
-la tuile du détecteur temporel M3 à +360 s : **8,1 km** avec les paramètres nominaux de la caméra,
+la tuile du modèle de référence (ResNet-34), à +6 min : **8,1 km** avec les paramètres nominaux de la caméra,
 **3,6 km** après étalonnage. La boîte YOLO de Saher (+240 s, 273 × 95 px) tombe à 0,67 km de B :
 c'est **hors protocole, pas une précision**. La phrase n'est affichée que pour cette alerte, à
 cette position. L'incertitude vient de `locate()` : 724,3 m avec les détections en cache (mode

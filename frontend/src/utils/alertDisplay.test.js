@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeLocation, detectorOf, evidenceSrc, formatDistance, formatLatLon } from './alertDisplay.js';
+import { describeLocation, detectorOf, evidenceSrc, formatDistance, formatLatLon, modelsText } from './alertDisplay.js';
 
 describe('evidenceSrc', () => {
   it('keeps URLs and absolute paths', () => {
@@ -39,16 +39,32 @@ describe('describeLocation', () => {
 
 describe('detectorOf', () => {
   it('names the detector that produced the alert, M3 first', () => {
-    expect(detectorOf({ M3: 'st-smoke@1.2', M5: 'locate@0.1' })).toMatchObject({ short: 'M3 · temporel', version: 'st-smoke@1.2' });
-    expect(detectorOf({ M3: 'm3-lstm-transformer-t5-onnx@0.1' }).short).toBe('M3 · temporel');
-    // worker without --m3 (demo setting of the M3 model card): not the M3 head
-    const baseline = detectorOf({ M3: 'baseline-efficientnet_b0-onnx@0.1' });
-    expect(baseline.short).toBe('Worker · réf. 1 image');
-    expect(baseline.label).toContain('sans la tête M3');
+    expect(detectorOf({ M3: 'st-smoke@1.2', M5: 'locate@0.1' })).toMatchObject({ short: 'M3 temporel', version: 'st-smoke@1.2' });
+    expect(detectorOf({ M3: 'm3-lstm-transformer-t5-onnx@0.1' }).short).toBe('M3 temporel');
     const m2 = detectorOf({ M2: 'yolo-smoke-sahi-k2of5@0.1', M5: 'locate (I2)' });
     expect(m2.short).toBe('M2 · YOLO');
     expect(m2.label).toContain('YOLO + SAHI');
     expect(detectorOf(undefined)).toMatchObject({ short: 'non indiqué', version: null });
+  });
+});
+
+describe('reference model written under the key M3', () => {
+  // the worker of member 1 fills the key M3 even without the M3 head: only the value tells
+  const reference = { M3: 'baseline-resnet34-onnx@0.1', M5: 'locate@0.1' };
+  const temporal = { M3: 'm3-lstm-transformer-t5-onnx@0.1', M5: 'locate@0.1' };
+
+  it('names the reference ResNet-34, never M3', () => {
+    const d = detectorOf(reference);
+    expect(d.short).toBe('Référence ResNet-34 (1 image)');
+    expect(`${d.short} ${d.label}`).not.toMatch(/M3/);
+    expect(d.version).toBe('baseline-resnet34-onnx@0.1');
+    expect(modelsText(reference)).toBe('Référence ResNet-34 (1 image) : baseline-resnet34-onnx@0.1 · M5 : locate@0.1');
+    expect(modelsText(reference)).not.toMatch(/M3/);
+  });
+
+  it('names the temporal M3 head when the value is not baseline-', () => {
+    expect(detectorOf(temporal).short).toBe('M3 temporel');
+    expect(modelsText(temporal, { pair: '=', sep: ' ' })).toBe('M3 temporel=m3-lstm-transformer-t5-onnx@0.1 M5=locate@0.1');
   });
 });
 

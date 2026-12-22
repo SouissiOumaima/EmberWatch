@@ -10,7 +10,7 @@ import LiveMap from '../components/LiveMap.jsx';
 import { EmptyState, Loading, Notice, StatusBadge } from '../components/ui.jsx';
 import { DISMISS_REASONS, dismissalPayload, reasonLabel } from '../constants/dismissReasons.js';
 import { useLive } from '../state/live.jsx';
-import { describeLocation, detectorOf, formatLatLon } from '../utils/alertDisplay.js';
+import { describeLocation, detectorOf, modelsText, formatLatLon } from '../utils/alertDisplay.js';
 import { calibrationNote } from '../utils/referenceFires.js';
 import { imageDateFromFrame } from '../utils/missions.js';
 import { alertSummary, formatDateTime, formatPercent } from '../utils/platform.js';
@@ -333,9 +333,7 @@ export default function AlertDetail() {
               <dd data-testid="detector">{detector.label}</dd>
               <dt>Modèles</dt>
               <dd className="small">
-                {Object.entries(alert.models ?? {})
-                  .map(([k, v]) => `${k} : ${v}`)
-                  .join(' · ')}
+                {modelsText(alert.models)}
               </dd>
             </dl>
             {loc.coarse && (

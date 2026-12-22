@@ -95,10 +95,9 @@ totalement aveugle à ce choix. Les deux résultats sont rapportés.
 Le fichier I4 transmis au membre 1 contient le score de persistance « 2 sur 5 » de chaque image
 de test (5 611 lignes, version `yolo-smoke-sahi-k2of5@0.1`, SHA-256
 `41b2b71fe4c50110d98d0646d46ec685738daea6e97848bdc06f5b6ef86d86c3`)
-[data/processed/frame_detection/figlib_persistence_report.json]. **[À COMPLÉTER : date d'envoi
-au membre 1 et confirmation de réception. Note : date inconnue, aucune trace de l'envoi dans le
-dépôt ; le chapitre M3 indique que la comparaison avec M2 a été calculée par le membre 2 avec le
-`evaluate.py` du membre 1 (docs/rapport/m3_detection_temporelle.md, section 4).]**
+[data/processed/frame_detection/figlib_persistence_report.json]. Le membre 1 l'a reçu le
+10 décembre 2026 par e-mail et a envoyé le même jour au membre 2 ses prédictions de la référence
+ResNet-34 et de M3 (validation et test), utilisées à la section 3.3 ter.
 
 ### 2.5 Résultats
 
@@ -243,10 +242,22 @@ confiance supérieure ou égale à 0,05 et reçoivent un score nul, traité comm
 [docs/model_cards/m4_false_alarms.md]. Avec 74 séquences, une séquence représente 1,4 point de
 rappel et aucun test de significativité n'a été mené. La ligne « 2 sur 5 » applique la règle du
 membre 1 à des scores déjà persistants (double persistance) et n'est donnée qu'à titre indicatif.
-Ces valeurs ne se comparent pas au tableau de référence de M2 (règle 2 sur 5 relancée à
-l'ignition, comme au §2.5, mais seuil choisi par F1 image par image). Une première évaluation, qui cherchait le seuil parmi les
+Une première évaluation, qui cherchait le seuil parmi les
 scores observés plutôt que sur la grille du membre 1, donnait pour M2 image seule un seuil de
 0,413 et un F1 de 0,851 ; elle est remplacée par le tableau ci-dessus.
+
+**Pourquoi M2 a deux séries de chiffres.** Les deux séries partent des mêmes scores de test de M2
+et comptent les fausses alarmes de la même façon : une alerte avant l'heure d'ignition, rapportée
+au temps de caméra observé avant cette heure. Ce qui change, c'est le réglage choisi sur la
+validation : mon protocole prend la règle 2 sur 5 et le seuil 0,1534 (meilleur F1 image par
+image), d'où 23,9 fausses alarmes par caméra-jour et 72 feux sur 74 ; celui du membre 1 prend la
+règle 2 sur 3 et le seuil 0,40 (meilleur F1 de séquence), d'où 7,8 fausses alarmes, 63 feux sur 74
+et un F1 de 0,846. C'est surtout le seuil qui joue : au même seuil 0,1534, la règle 2 sur 3
+détecte aussi 72 feux sur 74, avec 26,6 fausses alarmes par caméra-jour ; un seuil plus bas
+détecte plus de feux mais déclenche plus de fausses alarmes. [recalculé le 22 décembre avec
+`emberwatch.temporal_detection.evaluate.sequence_metrics` du membre 1 sur
+data/processed/frame_detection/frame_predictions_frame_test.csv ;
+src/emberwatch/frame_detection/persistence_baseline.py, `sequence_metrics`]
 
 ### 3.4 Galerie des erreurs et protocole de validation
 
@@ -585,12 +596,12 @@ La carte montre deux feux différents, et la légende le dit
   (`DEM_RAY`, ± 724 m avec les détections en cache, ± 725 m en direct sur GPU : 724,3 m et
   724,9 m en sortie de `locate()`) [`scripts/frame_detection/build_demo_mocks.py` ; rejeu sur GPU,
   22 décembre]. Le **chiffre principal** de géolocalisation pour Whittier est celui du chapitre
-  M5 : l'erreur par rapport au point B (position Wikipédia) de la tuile du détecteur temporel M3 à
-  +360 s, **8,1 km** avec les paramètres nominaux de la caméra, puis **3,6 km** après étalonnage.
+  M5 : l'erreur par rapport au point B (position Wikipédia) de la tuile du modèle de référence
+  (ResNet-34), à +6 min, **8,1 km** avec les paramètres nominaux de la caméra, puis **3,6 km** après étalonnage.
   La boîte YOLO de Saher (+240 s) tombe à 0,67 km de B : ce résultat est **hors protocole, ce
   n'est pas une précision** (une seule séquence, résultat qui dépend de quelques dizaines de
   pixels et de l'inclinaison) [docs/rapport/m5_geolocalisation.md]. La fiche de l'alerte affiche
-  [frontend/src/utils/referenceFires.js] : « Caméra calibrée sur le relief. Boîte YOLO (+4 min) : 0,67 km du point B (Wikipédia) ; tuile du détecteur temporel (+6 min) : 3,6 km. Une seule séquence : une illustration, pas une mesure de précision. » ;
+  [frontend/src/utils/referenceFires.js] : « Caméra calibrée sur le relief. Boîte YOLO (+4 min) : 0,67 km du point B (Wikipédia) ; tuile du modèle de référence (ResNet-34), à +6 min : 3,6 km. Une seule séquence : une illustration, pas une mesure de précision. » ;
 - **prévision** : la prévision calibrée du membre 3 pour l'**Alisal Fire** (`fire_25639187`,
   pour le 13 octobre 2021), dans la couche de prévision. L'origine du feu (CAL FIRE) est à
   14,71 km de Santa Ynez Peak, dans le champ nominal de syp-w
@@ -678,7 +689,7 @@ dans `develop` :
   | Alerte (image d'origine) | +360 s | +420 s |
   | Score max sur la séquence | 0,9987 | 0,9986 |
   | Position affichée | 34,5388 N, −119,9730, ± 1,2 km (`DEM_RAY`) | position de la caméra, ± 10 km (`CAMERA_POSITION`) |
-  | Colonne « Détecteur » | « Worker · réf. 1 image » | « M3 · temporel » |
+  | Colonne « Détecteur » (libellés actuels) | « Référence ResNet-34 (1 image) » | « M3 temporel » |
   | Image traitée → alerte sur le flux du tableau de bord | 1,11 s | 1,16 s |
   | Décision (image → score), max | 1,37 s | 2,29 s |
 
@@ -693,12 +704,28 @@ dans `develop` :
   chaîne fonctionne pour les deux modèles, pas une mesure de performance. Réserves : le fichier
   `alert_rules.json` n'a pas été transmis, les deux règles ont été reconstruites à partir des
   paramètres publiés au chapitre M3 (seuils et coefficients de Platt arrondis à 3 décimales ;
-  seuil brut de la référence 0,69668, contre 0,69665 dans le rapport du membre 1) ; l'heure de
-  détection affichée est celle du rejeu, l'image d'origine est donnée à côté (l'option
-  `--alert-time image` du worker arrive dans la prochaine PR du membre 1). Un premier passage à la
-  vitesse 60 avait sauté 12 images trop tardives sur ce PC (alerte de référence à +420 s) ; seuls
-  les passages à la vitesse 20, sans image sautée, sont rapportés
+  seuil brut de la référence 0,69668, contre 0,69665 dans le rapport du membre 1). Un premier
+  passage à la vitesse 60 avait sauté 12 images trop tardives sur ce PC (alerte de référence à
+  +420 s) ; seuls les passages sans image sautée avant l'alerte sont rapportés
   [`_wiem_tools/essai_m3/`, rapports du worker et captures, hors dépôt].
+- **Second essai, avec l'heure de l'image (22 décembre au soir).** Même chaîne, avec l'option
+  `--alert-time image` du worker (PR #52 du membre 1, fusionnée) et la calibration datée. Le
+  champ `t_first_detection` reçu par l'API est l'heure de l'image FIgLib, en UTC, et Saher
+  l'affiche partout (file, fiche, liste) :
+  - modèle de référence ResNet-34 (1 image), `baseline-resnet34-onnx@0.1`, vitesse 20, aucune image
+    sautée : alerte à +360 s, `t_first_detection` = 2017-07-08T20:43:43Z (image
+    `1499546623_+00360.jpg`), boîte [1350,6 ; 818,0 ; 1721,4 ; 1147,6], position ± 1,2 km
+    (`DEM_RAY`) ; la boîte du test de Whittier du chapitre M5 (8,1 puis 3,6 km du point B) est
+    donc celle du modèle de référence, et non de M3, ce que le membre 1 a confirmé ;
+  - M3 temporel, `m3-lstm-transformer-t5-onnx@0.1`, vitesse 10 : alerte à +420 s,
+    `t_first_detection` = 2017-07-08T20:44:43Z (image `1499546683_+00420.jpg`), tuile du bord
+    gauche [0 ; 517,9 ; 370,8 ; 847,4], position de la caméra (± 10 km). Deux images sur 81 ont
+    été sautées parce qu'elles étaient en retard, avant l'alerte ; deux passages à la vitesse 20,
+    pendant lesquels le PC était chargé, avaient sauté 19 et 38 images et alerté à +540 et
+    +600 s : ils ne sont pas retenus.
+  Le worker écrit toujours le modèle dans la case `M3` du champ `models`, même pour la référence ;
+  Saher lit la valeur (`baseline-…` : « Référence ResNet-34 (1 image) », sinon « M3 temporel »)
+  [frontend/src/utils/alertDisplay.js].
 - **Test de charge à 10 caméras (mesure du membre 1).** Modèle de référence ONNX, rejeu à la
   vitesse 2 : décision en 8,5 s au plus, alerte sur le tableau de bord en 0,1 s au plus,
   9 séquences détectées sur 10 et 1 fausse alarme [`replay_10cam_onnx_speed2.json`, transmis par
@@ -720,8 +747,8 @@ dans `develop` :
   [contracts/openapi.yaml, docs/model_cards/m4_false_alarms.md].
 - La position n'est fiable que pour les caméras calibrées : seule la séquence Whittier 2017 a une
   calibration datée ; syp-w reste à ± 10 km (section 5). Même calibrée, la position n'est
-  illustrée que sur cette séquence : 3,6 km d'erreur par rapport au point B pour la tuile M3
-  (8,1 km sans étalonnage) ; les 0,67 km de la boîte YOLO de la démo sont hors protocole
+  illustrée que sur cette séquence : 3,6 km d'erreur par rapport au point B pour la tuile du modèle de
+  référence (ResNet-34), à +6 min (8,1 km sans étalonnage) ; les 0,67 km de la boîte YOLO de la démo sont hors protocole
   [docs/rapport/m5_geolocalisation.md].
 - La prévision ne part pas de la position de l'alerte. La démonstration montre deux feux de deux
   années différentes : la détection du feu de Whittier (2017) et la prévision du feu d'Alisal
@@ -740,7 +767,16 @@ dans `develop` :
   pour le modèle de référence et pour M3 : la chaîne fonctionne, mais l'alerte de M3 n'y est
   localisée qu'à la position de la caméra (± 10 km), et la règle calibrée a été reconstruite à
   partir des paramètres publiés. La démonstration principale reste celle du détecteur M2.
-- **[À COMPLÉTER : perspectives retenues avec l'équipe.]**
+**Perspectives (à valider par l'équipe).**
+
+- Ajouter la cohérence de position entre images à la règle de persistance, pour exiger une
+  détection « au même endroit » (section 2.7).
+- Calibrer les autres caméras, à commencer par syp-w, et mesurer l'erreur de position sur
+  plusieurs séquences et non sur la seule séquence Whittier (section 5).
+- Faire tourner la démonstration sur PostGIS, avec un redémarrage du backend pour vérifier que les
+  alertes et les décisions sont conservées (section 4).
+- Faire partir la prévision de la position de l'alerte, sur un même feu, au lieu de montrer deux
+  feux de deux années différentes.
 
 ## Annexe : reproduction
 

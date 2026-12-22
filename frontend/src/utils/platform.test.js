@@ -142,3 +142,21 @@ describe('count', () => {
     expect(count(3, 'alerte', 'alertes')).toBe('3 alertes');
   });
 });
+
+describe('detector in the export and the filter', () => {
+  const base = { alert_id: 'a1', camera_id: 'syp-n-mobo-c', status: 'PENDING_CONFIRMATION', t_first_detection: '2017-07-08T20:43:43Z', confidence: 0.99 };
+  const ref = { ...base, models: { M3: 'baseline-resnet34-onnx@0.1' } };
+  const m3 = { ...base, alert_id: 'a2', models: { M3: 'm3-lstm-transformer-t5-onnx@0.1' } };
+
+  it('exports the reference model under its own name', () => {
+    const csv = alertsToCsv([ref, m3]);
+    expect(csv).toContain('Référence ResNet-34 (1 image)=baseline-resnet34-onnx@0.1');
+    expect(csv).toContain('M3 temporel=m3-lstm-transformer-t5-onnx@0.1');
+    expect(csv).not.toContain('M3=baseline');
+  });
+
+  it('finds each alert by the name of its detector', () => {
+    expect(filterAlerts([ref, m3], { query: 'référence' }).map((a) => a.alert_id)).toEqual(['a1']);
+    expect(filterAlerts([ref, m3], { query: 'M3' }).map((a) => a.alert_id)).toEqual(['a2']);
+  });
+});
