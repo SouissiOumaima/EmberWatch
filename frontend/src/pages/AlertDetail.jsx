@@ -10,7 +10,7 @@ import LiveMap from '../components/LiveMap.jsx';
 import { EmptyState, Loading, Notice, StatusBadge } from '../components/ui.jsx';
 import { DISMISS_REASONS, dismissalPayload, reasonLabel } from '../constants/dismissReasons.js';
 import { useLive } from '../state/live.jsx';
-import { describeLocation } from '../utils/alertDisplay.js';
+import { describeLocation, detectorOf, formatLatLon } from '../utils/alertDisplay.js';
 import { calibrationNote } from '../utils/referenceFires.js';
 import { imageDateFromFrame } from '../utils/missions.js';
 import { alertSummary, formatDateTime, formatPercent } from '../utils/platform.js';
@@ -20,7 +20,7 @@ const km = (m) => `${(m / 1000).toFixed(1).replace('.', ',')} km`;
 function useTriangulation(alertId, count) {
   const [result, setResult] = useState(null);
   useEffect(() => {
-    if (USE_MOCKS) return;
+    if (USE_MOCKS || !alertId) return;
     getTriangulation(alertId)
       .then(setResult)
       .catch(() => setResult(null));
@@ -28,7 +28,7 @@ function useTriangulation(alertId, count) {
   return result;
 }
 
-function TriangulationCard({ t }) {
+function TriangulationCard({ t, kept }) {
   if (!t) return null;
   return (
     <div className="card" data-tour="triangulation">
@@ -42,7 +42,7 @@ function TriangulationCard({ t }) {
           <dl className="kv">
             <dt>Position</dt>
             <dd>
-              {t.lat.toFixed(4).replace('.', ',')}, {t.lon.toFixed(4).replace('.', ',')}
+              {formatLatLon(t.lat, t.lon)}
             </dd>
             <dt>Ellipse à 95 %</dt>
             <dd>
@@ -61,7 +61,8 @@ function TriangulationCard({ t }) {
         </>
       ) : (
         <p className="small">
-          Pas de triangulation : {t.reason}. Position approximative ± 10 km conservée.
+          Pas de triangulation : {t.reason}.{' '}
+          {kept ? `La position de l'alerte est conservée (${kept}).` : "L'alerte n'a pas encore de position."}
           {t.azimuth_deg != null && (
             <span className="muted"> Azimut de la boîte : {t.azimuth_deg.toFixed(1).replace('.', ',')}°.</span>
           )}
@@ -122,13 +123,20 @@ export function HistoryList({ events }) {
   );
 }
 
+// Shown when the address names no alert of this server.
+export const GONE =
+  "Cette alerte n'est pas sur ce serveur : les alertes sont gardées en mémoire et perdues au redémarrage de l'API, ou le lien est erroné.";
+
+// `alertId`: null while the alert is unknown, so that no request is sent for nothing.
 export function useAlertExtras(alertId, status) {
   const [history, setHistory] = useState(null);
   const [box, setBox] = useState(null);
   useEffect(() => {
+    if (!alertId) return;
     getAlertHistory(alertId).then(setHistory).catch(() => setHistory([]));
   }, [alertId, status]);
   useEffect(() => {
+    if (!alertId) return;
     getEvidenceBox(alertId).then(setBox).catch(() => setBox(null));
   }, [alertId]);
   return { history, box };
@@ -140,8 +148,8 @@ export default function AlertDetail() {
   const { alerts, cameras, loading, decide } = useLive();
   const alert = alerts.find((a) => a.alert_id === alertId);
   const camera = cameras.find((c) => c.camera_id === alert?.camera_id);
-  const { history, box } = useAlertExtras(alertId, alert?.status);
-  const triangulation = useTriangulation(alertId, alerts.length);
+  const { history, box } = useAlertExtras(alert ? alertId : null, alert?.status);
+  const triangulation = useTriangulation(alert ? alertId : null, alerts.length);
   const partner = cameras.find((c) => c.camera_id === triangulation?.with_camera);
   const [index, setIndex] = useState(0);
   const [dismissing, setDismissing] = useState(params.get('rejeter') === '1');
@@ -195,13 +203,14 @@ export default function AlertDetail() {
   if (loading) return <Loading />;
   if (!alert) {
     return (
-      <EmptyState title="Alerte introuvable">
-        Elle a peut-être été créée par une autre session de l'API. <Link to="/plateforme/alertes">Retour aux alertes</Link>
+      <EmptyState title="Alerte introuvable" heading>
+        {GONE} <Link to="/plateforme/alertes">Retour aux alertes</Link>
       </EmptyState>
     );
   }
   const loc = describeLocation(alert.location);
   const calibration = calibrationNote(alert);
+  const detector = detectorOf(alert.models);
 
   return (
     <>
@@ -320,6 +329,8 @@ export default function AlertDetail() {
               )}
               <dt>Séquence</dt>
               <dd className="small">{alert.sequence_id ?? '—'}</dd>
+              <dt>Détecteur</dt>
+              <dd data-testid="detector">{detector.label}</dd>
               <dt>Modèles</dt>
               <dd className="small">
                 {Object.entries(alert.models ?? {})
@@ -329,11 +340,12 @@ export default function AlertDetail() {
             </dl>
             {loc.coarse && (
               <p className="muted small" style={{ marginTop: '0.6rem' }}>
-                Position grossière : vérifier l'azimut et le champ de vision de la caméra.
+                Position grossière, à ne pas prendre pour celle du feu : vérifier l'azimut et le champ de
+                vision de la caméra (cap I5, calibration).
               </p>
             )}
           </div>
-          <TriangulationCard t={triangulation} />
+          <TriangulationCard t={triangulation} kept={loc.uncertainty} />
           <MissionPanel alert={alert} />
           <div className="card">
             <h2>Historique</h2>

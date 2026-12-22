@@ -1,4 +1,5 @@
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import AppLayout from './components/AppLayout.jsx';
 import AlertDetail from './pages/AlertDetail.jsx';
 import AlertReport from './pages/AlertReport.jsx';
@@ -25,8 +26,13 @@ import UsersPage from './pages/Users.jsx';
 import { LiveProvider } from './state/live.jsx';
 import { MissionsProvider } from './state/missions.jsx';
 import { RequireAuth } from './state/session.jsx';
+import { pageTitle } from './utils/pageTitle.js';
 
 export default function App() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    document.title = pageTitle(pathname);
+  }, [pathname]);
   return (
     <Routes>
       <Route path="/" element={<Home />} />

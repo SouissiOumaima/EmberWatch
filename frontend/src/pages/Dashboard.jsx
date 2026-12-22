@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, Camera, CheckCircle2, CloudSun, ExternalLink, XCircle } from 'lucide-react';
 import LiveMap from '../components/LiveMap.jsx';
 import { useToast } from '../components/Toasts.jsx';
@@ -7,7 +7,7 @@ import { EmptyState, Loading, Notice, PageHeader, StatCard, StatusBadge } from '
 import { useLive } from '../state/live.jsx';
 import { describeLocation } from '../utils/alertDisplay.js';
 import { formatDateTime, formatPercent, sortByUrgency } from '../utils/platform.js';
-import { forecastLabel } from '../utils/scenario.js';
+import { calibrationLabel, forecastLabel } from '../utils/scenario.js';
 
 const CARD_CLASS = {
   PENDING_CONFIRMATION: 'pending',
@@ -15,19 +15,29 @@ const CARD_CLASS = {
   DISMISSED: 'dismissed',
 };
 
+// The card is not itself a control (a link inside a button is invalid and was announced
+// badly): the camera name is the button that selects the alert, a click anywhere on the card
+// does the same with the mouse, and « Voir le détail » stays a separate link.
 export function AlertCard({ alert, selected, isNew, onSelect }) {
   const loc = describeLocation(alert.location);
   return (
     <div
       className={`alert-card ${CARD_CLASS[alert.status] ?? ''}${selected ? ' selected' : ''}`}
-      role="button"
-      tabIndex={0}
-      aria-pressed={selected}
       onClick={() => onSelect(alert.alert_id)}
-      onKeyDown={(e) => e.key === ' ' && onSelect(alert.alert_id)}
     >
       <div className="alert-card-head">
-        <span>{alert.camera_id}</span>
+        <button
+          type="button"
+          className="alert-card-select"
+          aria-pressed={selected}
+          aria-label={`Sélectionner l'alerte de ${alert.camera_id}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelect(alert.alert_id);
+          }}
+        >
+          {alert.camera_id}
+        </button>
         <StatusBadge status={alert.status} />
       </div>
       <div className="alert-card-meta">
@@ -43,7 +53,7 @@ export function AlertCard({ alert, selected, isNew, onSelect }) {
       </div>
       <Link
         to={`/plateforme/alertes/${alert.alert_id}`}
-        className="small"
+        className="small alert-card-link"
         onClick={(e) => e.stopPropagation()}
       >
         Voir le détail <ExternalLink size={12} aria-hidden="true" />
@@ -58,6 +68,7 @@ export default function Dashboard() {
   const [message, setMessage] = useState(null);
   const toast = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
   const queue = useMemo(() => sortByUrgency(alerts), [alerts]);
   const counts = useMemo(
     () => ({
@@ -118,9 +129,12 @@ export default function Dashboard() {
           icon={Camera}
           label="Caméras du réseau"
           value={cameras.length}
-          hint="Fichier I5 ; l'état en ligne n'est pas encore remonté"
+          hint="Liste des caméras du projet ; leur état en ligne n'est pas encore remonté"
         />
       </div>
+      {location.state?.denied && (
+        <Notice kind="error">Cette page est réservée aux administrateurs : retour au tableau de bord.</Notice>
+      )}
       {message && <Notice>{message}</Notice>}
       <div className="dashboard-grid">
         <div className="card map-card" data-tour="map">
@@ -167,6 +181,7 @@ export default function Dashboard() {
                   <strong>{forecastLabel(f)}</strong>
                   {forecastLabel(f) !== f.fire_event_id && <span className="muted"> ({f.fire_event_id})</span>} · pour
                   le {f.issued_for} · {f.model}
+                  {calibrationLabel(f) && <> · {calibrationLabel(f)}</>}
                   <br />
                   <span className="muted">
                     {grids[f.forecast_id]

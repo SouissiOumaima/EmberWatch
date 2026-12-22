@@ -23,6 +23,13 @@ export function forecastLabel(forecast) {
   return name ? `${name} ${year}`.trim() : forecast.fire_event_id;
 }
 
+// I6 `calibrated`: whether the probabilities were calibrated (member 3's export); unknown if absent.
+export function calibrationLabel(forecast) {
+  if (forecast?.calibrated === true) return 'probabilités calibrées';
+  if (forecast?.calibrated === false) return 'probabilités non calibrées';
+  return null;
+}
+
 const unique = (values) => [...new Set(values.filter(Boolean))];
 
 // Caption of the map when a forecast layer is shown next to detections; null otherwise.

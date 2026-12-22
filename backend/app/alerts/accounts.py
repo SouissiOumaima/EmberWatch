@@ -6,7 +6,9 @@ refuses it (`rejected`) or later turns it off (`disabled`). Only `active` accoun
 The table lives in its own database, `ACCOUNTS_DATABASE_URL` (default: a SQLite file in the
 data directory, ignored by git), so the accounts survive a restart of the API with the
 in-memory alert service too. On an empty table the two demonstration accounts of
-docs/demo.md are created (hashed), unless `EMBERWATCH_DEMO_ACCOUNTS=0`.
+docs/demo.md are created (hashed), unless `EMBERWATCH_DEMO_ACCOUNTS=0`. The first real admin is
+created on the server with `python -m backend.app.alerts.create_admin` (password typed, never
+stored in the code), so a database without the demonstration accounts is usable.
 
 The same database keeps what the platform must not forget: one-time password reset tokens
 (only their SHA-256 is stored, 30 minutes of validity), the audit log (who did what, when) and
@@ -333,6 +335,42 @@ class AccountStore:
             session.commit()
             return _account(row)
 
+    def create_admin(self, name: str, email: str, password: str) -> Account:
+        """Active admin account, created on the server (command line), not through sign-up."""
+        email = email.strip().lower()
+        name = name.strip()
+        if not name:
+            raise AccountError(422, "le nom est obligatoire")
+        if not EMAIL_PATTERN.match(email):
+            raise AccountError(422, "adresse e-mail invalide")
+        problems = password_problems(password)
+        if problems:
+            raise AccountError(422, "mot de passe trop faible : " + ", ".join(problems))
+        now = datetime.now(UTC)
+        with self._session() as session:
+            taken = session.scalar(
+                select(AccountRow.id).where(
+                    (AccountRow.username == email) | (AccountRow.email == email)
+                )
+            )
+            if taken is not None:
+                raise AccountError(409, "un compte existe déjà avec cette adresse e-mail")
+            row = AccountRow(
+                username=email,
+                email=email,
+                name=name,
+                role="admin",
+                requested_role="admin",
+                status="active",
+                password_hash=hash_password(password),
+                created_at=now,
+                reviewed_by="ligne de commande",
+                reviewed_at=now,
+            )
+            session.add(row)
+            session.commit()
+            return _account(row)
+
     def authenticate(self, identifier: str, password: str) -> Account:
         identifier = identifier.strip()
         with self._session() as session:
@@ -545,6 +583,11 @@ class AccountStore:
             now = datetime.now(UTC)
             if row is None or _aware(row.expires_at) < now:
                 raise AccountError(404, "mission introuvable ou lien expiré")
+            # A mission only moves forward: created -> en route -> on site -> contained.
+            if MISSION_STATUSES.index(status) <= MISSION_STATUSES.index(row.status):
+                raise AccountError(
+                    409, "étape déjà franchie : la mission ne revient pas en arrière"
+                )
             history = json.loads(row.history or "[]")
             history.append({"status": status, "at": now.isoformat(), "by": by})
             row.history = json.dumps(history)

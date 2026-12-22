@@ -17,7 +17,7 @@ import LiveMap from '../components/LiveMap.jsx';
 import { MissionProgress } from '../components/MissionPanel.jsx';
 import { Loading, Notice } from '../components/ui.jsx';
 import { readStored, usePrefs, writeStored } from '../state/session.jsx';
-import { describeLocation } from '../utils/alertDisplay.js';
+import { describeLocation, formatLatLon } from '../utils/alertDisplay.js';
 import { canMoveTo, itineraryUrl, missionLabel } from '../utils/missions.js';
 import { formatDateTime } from '../utils/platform.js';
 
@@ -141,6 +141,7 @@ export default function Field() {
     return (
       <div className="field-page">
         {header}
+        <h1 className="sr-only">Mission terrain</h1>
         <Notice kind="error">{error}</Notice>
         <p className="muted small">Demandez un nouveau lien à la salle de veille.</p>
       </div>
@@ -150,6 +151,7 @@ export default function Field() {
     return (
       <div className="field-page">
         {header}
+        <h1 className="sr-only">Mission terrain</h1>
         <Loading variant="spinner" label="Chargement de la mission…" />
       </div>
     );
@@ -183,7 +185,7 @@ export default function Field() {
         {target ? (
           <>
             <p className="field-coords">
-              {target.lat.toFixed(5).replace('.', ',')}, {target.lon.toFixed(5).replace('.', ',')}
+              {formatLatLon(target.lat, target.lon, 5)}
             </p>
             <p className="muted small">
               {triangulated

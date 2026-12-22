@@ -10,9 +10,8 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test } from '@playwright/test';
 import { API_PORT } from '../playwright.config.js';
-import { login } from './helpers.js';
+import { expect, login, test } from './helpers.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..', '..');
@@ -69,7 +68,12 @@ test.beforeAll(async () => {
     ], // prettier-ignore
     {
       cwd: REPO,
-      env: { ...process.env, CORS_ORIGINS: 'http://127.0.0.1:5174' },
+      env: {
+        ...process.env,
+        CORS_ORIGINS: 'http://127.0.0.1:5174',
+        // throw-away accounts and audit log, never the default data/accounts.sqlite3
+        ACCOUNTS_DATABASE_URL: `sqlite:///${path.join(REPO, 'data', 'interim', 'e2e_latency_accounts.sqlite3').replace(/\\/g, '/')}`,
+      },
       stdio: ['pipe', 'pipe', 'pipe'],
     },
   );

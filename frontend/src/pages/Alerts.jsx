@@ -4,8 +4,8 @@ import { Download, SearchX } from 'lucide-react';
 import { useToast } from '../components/Toasts.jsx';
 import { EmptyState, Loading, PageHeader, StatusBadge } from '../components/ui.jsx';
 import { useLive } from '../state/live.jsx';
-import { describeLocation } from '../utils/alertDisplay.js';
-import { STATUS_LABELS, alertsToCsv, filterAlerts, formatDateTime, formatPercent } from '../utils/platform.js';
+import { describeLocation, detectorOf } from '../utils/alertDisplay.js';
+import { STATUS_LABELS, alertsToCsv, count, filterAlerts, formatDateTime, formatPercent } from '../utils/platform.js';
 
 const EMPTY = { query: '', status: '', camera: '', from: '', to: '', minConfidence: '' };
 
@@ -39,14 +39,14 @@ export default function Alerts() {
 
   return (
     <>
-      <PageHeader title="Alertes" subtitle={`${rows.length} alerte(s) affichée(s) sur ${alerts.length}`}>
+      <PageHeader title="Alertes" subtitle={`${count(rows.length, 'alerte affichée', 'alertes affichées')} sur ${alerts.length}`}>
         <button
           type="button"
           className="btn"
           disabled={!rows.length}
           onClick={() => {
             download(alertsToCsv(rows), 'emberwatch_alertes.csv');
-            toast({ tone: 'success', title: 'Export CSV prêt', description: `${rows.length} alerte(s) dans emberwatch_alertes.csv.` });
+            toast({ tone: 'success', title: 'Export CSV prêt', description: `${count(rows.length, 'alerte', 'alertes')} dans emberwatch_alertes.csv.` });
           }}
         >
           <Download size={16} aria-hidden="true" /> Exporter en CSV
@@ -107,6 +107,7 @@ export default function Alerts() {
                 <th>Détection (UTC)</th>
                 <th>Caméra</th>
                 <th>Confiance</th>
+                <th>Détecteur</th>
                 <th>Position</th>
                 <th>Statut</th>
                 <th>
@@ -122,6 +123,9 @@ export default function Alerts() {
                     <td data-label="Détection">{formatDateTime(a.t_first_detection)}</td>
                     <td data-label="Caméra">{a.camera_id}</td>
                     <td data-label="Confiance">{formatPercent(a.confidence)}</td>
+                    <td className="small" data-label="Détecteur" title={detectorOf(a.models).label}>
+                      {detectorOf(a.models).short}
+                    </td>
                     <td className="small" data-label="Position">
                       {loc.text} {loc.uncertainty}
                     </td>

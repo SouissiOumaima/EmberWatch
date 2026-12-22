@@ -3,7 +3,7 @@ import { BarChart3, CheckCircle2, Hourglass, ListChecks } from 'lucide-react';
 import { getDecisions } from '../api/client.js';
 import { EmptyState, Loading, Notice, PageHeader, StatCard } from '../components/ui.jsx';
 import { useLive } from '../state/live.jsx';
-import { computeStats, formatDuration, formatPercent } from '../utils/platform.js';
+import { computeStats, count, formatDuration, formatPercent } from '../utils/platform.js';
 
 function Bars({ rows, tone = 'green', empty }) {
   if (!rows.length) return <EmptyState icon={BarChart3} title={empty} />;
@@ -55,13 +55,13 @@ export default function Analysis() {
           icon={CheckCircle2}
           label="Taux de confirmation"
           value={formatPercent(stats.confirmationRate)}
-          hint={`${stats.byStatus.CONFIRMED} confirmée(s) sur ${stats.byStatus.CONFIRMED + stats.byStatus.DISMISSED} décidée(s)`}
+          hint={`${count(stats.byStatus.CONFIRMED, 'confirmée', 'confirmées')} sur ${count(stats.byStatus.CONFIRMED + stats.byStatus.DISMISSED, 'décidée', 'décidées')}`}
         />
         <StatCard
           icon={Hourglass}
           label="Délai moyen de décision"
           value={formatDuration(stats.meanDecisionDelayMs)}
-          hint={`Sur ${stats.decisionsWithDelay} décision(s) datée(s)`}
+          hint={`Sur ${count(stats.decisionsWithDelay, 'décision datée', 'décisions datées')}`}
         />
         <StatCard icon={BarChart3} label="En attente" value={stats.byStatus.PENDING_CONFIRMATION} tone="red" />
       </div>

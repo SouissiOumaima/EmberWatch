@@ -35,3 +35,18 @@ export function imageDateFromFrame(path) {
   const match = /(?:^|\/)(\d{9,11})_[+-]\d+\.jpe?g$/i.exec(path ?? '');
   return match ? new Date(Number(match[1]) * 1000) : null;
 }
+
+// Alert of a mission as the control room can show it. Missions are kept in the accounts
+// database, alerts only in the memory of the API by default: after a restart a mission can
+// point to an alert this server no longer has, and its link would lead nowhere.
+export function missionAlert(mission, alertsById, loading) {
+  const alert = alertsById[mission.alert_id];
+  if (alert) return { title: `Caméra ${alert.camera_id}`, link: `/plateforme/alertes/${mission.alert_id}`, note: null };
+  return {
+    title: `Alerte ${mission.alert_id.slice(0, 8)}`,
+    link: null,
+    note: loading
+      ? null
+      : "Alerte absente de ce serveur : les alertes sont gardées en mémoire et perdues au redémarrage de l'API.",
+  };
+}

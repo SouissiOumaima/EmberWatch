@@ -371,7 +371,9 @@ class DisplayReport(BaseModel):
 
 @router.post("/metrics/display", status_code=204)
 def report_display(
-    report: DisplayReport, service: AlertService = Depends(get_alert_service)
+    report: DisplayReport,
+    _: User = Depends(current_user),
+    service: AlertService = Depends(get_alert_service),
 ) -> None:
     """A dashboard reports when it painted a new alert; latency = paint - reception.
 
@@ -605,7 +607,9 @@ def alert_triangulation(alert_id: UUID, service: AlertService = Depends(get_aler
 
 
 @router.get("/alerts-timeline")
-def alerts_timeline(service: AlertService = Depends(get_alert_service)) -> list[dict]:
+def alerts_timeline(
+    _: User = Depends(current_user), service: AlertService = Depends(get_alert_service)
+) -> list[dict]:
     received = getattr(service, "received_at", {})
     decided = getattr(service, "decided_at", {})
     out = []

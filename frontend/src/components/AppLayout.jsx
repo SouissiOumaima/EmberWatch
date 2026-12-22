@@ -310,7 +310,10 @@ export default function AppLayout() {
           <span className="topbar-title">
             {detail ? (
               <>
-                {section} <ChevronRight size={14} aria-hidden="true" /> <strong>{detail}</strong>
+                <span className="topbar-parent">
+                  {section} <ChevronRight size={14} aria-hidden="true" />
+                </span>{' '}
+                <strong>{detail}</strong>
               </>
             ) : (
               <strong>{section}</strong>

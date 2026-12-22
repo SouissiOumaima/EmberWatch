@@ -10,7 +10,7 @@ export function passwordChecks(password) {
     { id: 'digit', label: 'Au moins un chiffre', ok: /\d/.test(password) },
     {
       id: 'bytes',
-      label: `Au plus ${PASSWORD_MAX_BYTES} octets`,
+      label: `Pas trop long : ${PASSWORD_MAX_BYTES} caractères au plus (une lettre accentuée compte double)`,
       ok: new TextEncoder().encode(password).length <= PASSWORD_MAX_BYTES,
     },
   ];

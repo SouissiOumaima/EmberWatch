@@ -1,15 +1,32 @@
-"""Alerts endpoints (I3, see contracts/openapi.yaml)."""
+"""Alerts endpoints (I3, see contracts/openapi.yaml).
+
+Logins: the frozen I3 contract declares no authentication, and the worker posts its alerts
+without one. With `EMBERWATCH_REQUIRE_LOGIN=1` (set by the demo replay) reading the alerts and
+deciding need a valid session of Saher; without it they stay open as in the contract. In both
+cases a request that carries a session is checked, and the operator of a decision is the
+logged-in user, never the name sent in the body.
+"""
 
 from __future__ import annotations
 
+import os
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Response, WebSocket, WebSocketDisconnect
+from fastapi import (
+    APIRouter,
+    Depends,
+    Header,
+    HTTPException,
+    Response,
+    WebSocket,
+    WebSocketDisconnect,
+)
 
-from backend.app.alerts.accounts import get_account_store
+from backend.app.alerts.accounts import AccountStore, get_account_store
 from backend.app.alerts.cameras import router as cameras_router
 from backend.app.alerts.operations import router as operations_router
+from backend.app.alerts.platform import User, current_user
 from backend.app.alerts.platform import router as platform_router
 from backend.app.alerts.publish import AlertConflictError, publish_alert
 from backend.app.alerts.service import (
@@ -29,10 +46,25 @@ router.include_router(platform_router)
 router.include_router(operations_router)
 
 
+def login_required() -> bool:
+    return os.getenv("EMBERWATCH_REQUIRE_LOGIN", "0") == "1"
+
+
+def session_user(
+    authorization: str | None = Header(default=None),
+    store: AccountStore = Depends(get_account_store),
+) -> User | None:
+    """The logged-in user if the request carries a session (checked), else None when allowed."""
+    if authorization or login_required():
+        return current_user(authorization, store)
+    return None
+
+
 @router.get("/alerts", response_model=list[Alert])
 def list_alerts(
     status: AlertStatus | None = None,
     camera_id: str | None = None,
+    _: User | None = Depends(session_user),
     service: AlertService = Depends(get_alert_service),
 ) -> list[Alert]:
     return service.list(status=status, camera_id=camera_id)
@@ -74,7 +106,11 @@ async def create_alert(
 
 
 @router.get("/alerts/{alert_id}", response_model=Alert)
-def get_alert(alert_id: UUID, service: AlertService = Depends(get_alert_service)) -> Alert:
+def get_alert(
+    alert_id: UUID,
+    _: User | None = Depends(session_user),
+    service: AlertService = Depends(get_alert_service),
+) -> Alert:
     alert = service.get(alert_id)
     if alert is None:
         raise HTTPException(status_code=404, detail="alert not found")
@@ -83,8 +119,13 @@ def get_alert(alert_id: UUID, service: AlertService = Depends(get_alert_service)
 
 @router.post("/alerts/{alert_id}/decision", response_model=Alert)
 async def decide_alert(
-    alert_id: UUID, decision: Decision, service: AlertService = Depends(get_alert_service)
+    alert_id: UUID,
+    decision: Decision,
+    user: User | None = Depends(session_user),
+    service: AlertService = Depends(get_alert_service),
 ) -> Alert:
+    if user is not None:  # the decision is signed by the session, not by the request body
+        decision = decision.model_copy(update={"operator": user.username})
     try:
         alert = service.decide(alert_id, decision)
     except AlreadyDecidedError:

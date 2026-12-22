@@ -7,6 +7,8 @@ import { EmptyState, Loading, Notice, PageHeader } from '../components/ui.jsx';
 import { useLive } from '../state/live.jsx';
 import { usePrefs } from '../state/session.jsx';
 import { DEFAULT_RANGE_KM, camerasBounds, coverageGrid } from '../utils/coverage.js';
+import MapFocus from '../components/MapFocus.jsx';
+import BasemapStatus from '../components/BasemapStatus.jsx';
 
 const CELLS = 40;
 
@@ -24,14 +26,14 @@ export default function Coverage() {
   const header = (
     <PageHeader
       title="Carte de couverture"
-      subtitle="Union des champs de vision des caméras du fichier I5, pour une portée donnée."
+      subtitle="Union des champs de vision des caméras du projet, pour une portée donnée."
     />
   );
   if (!cameras.length) {
     return (
       <>
         {header}
-        <EmptyState title="Aucune caméra">Le fichier I5 des caméras n'est pas chargé.</EmptyState>
+        <EmptyState title="Aucune caméra">La liste des caméras n'est pas chargée : vérifiez que l'API répond.</EmptyState>
       </>
     );
   }
@@ -65,6 +67,8 @@ export default function Coverage() {
       <div className="card map-card coverage-map">
         <MapContainer bounds={bounds} className="map" scrollWheelZoom preferCanvas>
           <TileLayer url={base.url} attribution={base.attribution} maxNativeZoom={base.maxNativeZoom} maxZoom={18} />
+          <MapFocus />
+        <BasemapStatus />
           {grid.cells
             .filter((c) => !c.covered)
             .map((c) => (

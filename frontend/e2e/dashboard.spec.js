@@ -2,9 +2,8 @@ import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { expect, test } from '@playwright/test';
 import { API_PORT } from '../playwright.config.js';
-import { login } from './helpers.js';
+import { expect, login, test } from './helpers.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..', '..');
@@ -33,6 +32,7 @@ async function startBackend() {
         // throw-away accounts and audit log, not the demo database
         ACCOUNTS_DATABASE_URL: `sqlite:///${path.join(REPO, 'data', 'interim', 'e2e_dashboard_accounts.sqlite3').replace(/\\/g, '/')}`,
         EMBERWATCH_BCRYPT_ROUNDS: '4',
+        EMBERWATCH_REQUIRE_LOGIN: '1', // as in the demo: alerts read and decided after login
         CORS_ORIGINS: 'http://127.0.0.1:5174',
         PYTHONPATH: `${path.join(REPO, 'src')}${path.delimiter}${REPO}`,
       },
@@ -134,6 +134,15 @@ test('an alert is shown with its evidence frames and its position uncertainty', 
   await page.screenshot({ path: path.join(SHOTS, '02_detail_alerte.png') });
 });
 
+test('without Internet the map says so and the alert stays usable', async ({ page }) => {
+  // basemap tiles fail from now on (page routes win over the context's simulated tiles)
+  await page.route(/\/tile\/\d+\/\d+\/\d+/, (route) => route.abort('internetdisconnected'));
+  await page.locator('.alert-card', { hasText: 'CAM-03' }).getByRole('link', { name: /Voir le détail/ }).click();
+  await expect(page.locator('.map-offline')).toContainText("pas d'accès à Internet");
+  await expect(page.locator('.evidence-frame')).toHaveCount(4);
+  await expect(page.getByRole('button', { name: /Confirmer/ })).toBeEnabled();
+});
+
 test('the output of locate() (camera position) is shown as a coarse position', async ({
   page,
 }) => {
@@ -157,7 +166,7 @@ test('the output of locate() (camera position) is shown as a coarse position', a
   await expect(where).toHaveClass(/location-coarse/);
   await expect(where).toContainText('± 20 km');
   await expect(where).toContainText('Position de la caméra seulement');
-  await expect(page.getByText("Position grossière : vérifier l'azimut")).toBeVisible();
+  await expect(page.getByText('Position grossière, à ne pas prendre pour celle du feu', { exact: false })).toBeVisible();
   await expect(page.locator('.summary')).toContainText('celle de la caméra, à ± 20 km');
   await page.screenshot({ path: path.join(SHOTS, '03_position_grossiere.png') });
 });
@@ -184,7 +193,18 @@ test('dismissing an alert requires a reason, which reaches the backend', async (
     operator: 'operateur',
   });
   await expect(page.locator('h1 .badge')).toHaveText('Rejetée');
-  const stored = await (await fetch(`${API}/alerts/${ALERT_ID}`)).json();
+  // the API needs a session to read alerts (EMBERWATCH_REQUIRE_LOGIN=1, as in the demo)
+  expect((await fetch(`${API}/alerts/${ALERT_ID}`)).status).toBe(401);
+  const session = await (
+    await fetch(`${API}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'operateur', password: 'emberwatch-operateur' }),
+    })
+  ).json();
+  const stored = await (
+    await fetch(`${API}/alerts/${ALERT_ID}`, { headers: { Authorization: `Bearer ${session.token}` } })
+  ).json();
   expect(stored.status).toBe('DISMISSED');
   // the audit trail shows who decided, and why
   await expect(page.getByText('Alerte rejetée : Brouillard / nuage bas')).toBeVisible();
@@ -202,10 +222,17 @@ test('the live indicator shows the reconnection when the backend stops and resta
   await expect(status).toContainText('Reconnexion', { timeout: 15_000 });
   await page.screenshot({ path: path.join(SHOTS, '06_reconnexion.png') });
   await startBackend();
+  // the restarted API forgot the session (kept in memory): no page stuck on « erreur 401 », the
+  // operator is sent to the sign-in page with the reason, then finds the dashboard again
+  await expect(page.getByText(/Votre session a pris fin/)).toBeVisible({ timeout: 40_000 });
+  await expect(page).toHaveURL(/\/connexion/);
+  await page.screenshot({ path: path.join(SHOTS, '07a_session_terminee.png') });
+  await login(page);
   await expect(status).toHaveText('En direct', { timeout: 40_000 });
   // the restarted in-memory backend has the example alert pending again: the list is reloaded
   // and the error of the outage is gone
   await expect(page.locator('.alert-card', { hasText: 'CAM-03' })).toContainText('En attente');
+  await expect(page.getByText(/erreur 401/)).toHaveCount(0);
   await expect(page.getByText(/ne répond pas/)).toHaveCount(0);
   await waitForMapTiles(page);
   await page.screenshot({ path: path.join(SHOTS, '07_retour_en_direct.png') });

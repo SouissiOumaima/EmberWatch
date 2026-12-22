@@ -12,7 +12,8 @@ import { PrefsProvider, SessionProvider } from './state/session.jsx';
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
     <MotionConfig reducedMotion="user">
-      <BrowserRouter>
+      {/* the two behaviours of React Router 7, taken now: no warning in the console */}
+      <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
         <PrefsProvider>
           <SessionProvider>
             <ToastProvider>

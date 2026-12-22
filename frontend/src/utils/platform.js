@@ -41,6 +41,11 @@ export function formatDay(value) {
   return Number.isNaN(d.getTime()) ? '—' : d.toISOString().slice(0, 10);
 }
 
+// « 0 alerte », « 1 alerte », « 2 alertes » (French: 0 and 1 take the singular)
+export function count(n, singular, plural) {
+  return `${n} ${n > 1 ? plural : singular}`;
+}
+
 export function formatPercent(value, digits = 0) {
   if (value == null || Number.isNaN(value)) return '—';
   return `${(value * 100).toFixed(digits).replace('.', ',')} %`;
@@ -141,6 +146,7 @@ export function alertsToCsv(alerts) {
     'longitude',
     'incertitude_m',
     'methode_position',
+    'modeles',
   ];
   const rows = alerts.map((a) => [
     a.alert_id,
@@ -153,6 +159,9 @@ export function alertsToCsv(alerts) {
     a.location?.lon,
     a.location?.uncertainty_m,
     a.location?.method,
+    Object.entries(a.models ?? {})
+      .map(([k, v]) => `${k}=${v}`)
+      .join(' '),
   ]);
   return [header, ...rows].map((r) => r.map(csvCell).join(';')).join('\n');
 }
@@ -197,3 +206,15 @@ export function computeStats(alerts, decisions) {
 }
 
 export { describeLocation };
+
+// Hour of a server timestamp in UTC, like every other time of the platform (not the PC's hour).
+export function utcHourLabel(iso) {
+  return `${String(new Date(iso).getUTCHours()).padStart(2, '0')} h UTC`;
+}
+
+// Time of day of a server timestamp, in UTC, to the second: « 11:40:08 UTC ».
+export function utcClock(iso) {
+  const d = new Date(iso);
+  const two = (n) => String(n).padStart(2, '0');
+  return `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}:${two(d.getUTCSeconds())} UTC`;
+}

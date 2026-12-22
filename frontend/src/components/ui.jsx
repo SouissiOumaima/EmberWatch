@@ -40,13 +40,18 @@ export function Skeleton({ height = 16, width = '100%', radius }) {
   return <span className="skeleton" aria-hidden="true" style={{ height, width, borderRadius: radius }} />;
 }
 
-export function EmptyState({ icon: Icon = Inbox, title, children }) {
+// `heading`: the title is the page's own heading (a page that shows nothing else)
+export function EmptyState({ icon: Icon = Inbox, title, children, heading = false }) {
   return (
     <div className="empty">
       <Icon size={32} aria-hidden="true" />
-      <p>
-        <strong>{title}</strong>
-      </p>
+      {heading ? (
+        <h1 className="empty-title">{title}</h1>
+      ) : (
+        <p>
+          <strong>{title}</strong>
+        </p>
+      )}
       {children && <p className="small">{children}</p>}
     </div>
   );

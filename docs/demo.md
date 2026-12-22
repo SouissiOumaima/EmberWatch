@@ -1,6 +1,6 @@
 # Démo de soutenance : de l'image FIgLib à l'alerte dans le tableau de bord
 
-La plateforme s'appelle **Saher** (« Saher — veille sur nos forêts, jour et nuit ») : c'est la
+La plateforme s'appelle **Saher** (« Saher — veille sur nos forêts de jour ; la nuit, la détection est suspendue ») : c'est la
 plateforme du projet EmberWatch.
 
 La démo rejoue des séquences FIgLib **test** image par image. Chaque image passe dans YOLO + SAHI,
@@ -13,7 +13,7 @@ Depuis la PR #22, `locate()` n'est plus un bouchon : c'est la version finale du 
 intersecte le rayon de visée du bas de la boîte avec le modèle numérique de terrain (méthode
 `DEM_RAY`) si les dalles du MNT sont dans `data/raw/dem` (ou dans `$EMBERWATCH_DEM_DIR`). Sinon,
 elle renvoie la position de la caméra avec une incertitude de ± 10 km, doublée si l'orientation
-de la caméra est incertaine (méthode `CAMERA_POSITION`, affichée « Camera position only ») [src/emberwatch/geolocation/locate.py].
+de la caméra est incertaine (méthode `CAMERA_POSITION`, affichée « Position de la caméra seulement ») [src/emberwatch/geolocation/locate.py].
 **La vidéo actuelle de la démo a été enregistrée sans MNT** : ses alertes montrent donc la
 position de la caméra, ± 10 km.
 
@@ -78,8 +78,13 @@ npm run dev
 **Terminal 2 : le rejeu** (PowerShell, depuis la racine du dépôt)
 
 ```powershell
+Remove-Item data\demo_soutenance_accounts.sqlite3 -ErrorAction SilentlyContinue  # base de démo seulement
+$env:ACCOUNTS_DATABASE_URL="sqlite:///data/demo_soutenance_accounts.sqlite3"
 python scripts/frame_detection/demo_replay.py --wait
 ```
+
+Les deux premières lignes donnent à la démo une base de comptes neuve, séparée de
+`data/accounts.sqlite3` (voir « Base de comptes de la soutenance » ci-dessous).
 
 1. Attendre « Press Enter to start the replay. » dans le terminal 2 (chargement du modèle :
    quelques secondes).
@@ -117,13 +122,36 @@ démonstration ; ils ne sont **pas** affichés à l'écran de connexion :
 
 `EMBERWATCH_DEMO_ACCOUNTS=0` empêche leur création. **Hors démo, ces deux comptes ne doivent pas
 rester actifs** : leurs mots de passe sont publics (ce fichier, `accounts.py`). La variable ne joue
-qu'à la création de la base. Avec `EMBERWATCH_DEMO_ACCOUNTS=0` sur une base neuve, l'API démarre
-sans aucun compte, et l'API n'a pas encore de commande pour créer le premier admin : personne ne
-pourrait valider les inscriptions. Pour une base réelle, en attendant : lancer une fois sans la
-variable, créer son vrai compte par `/inscription`, le valider en admin avec `admin`, puis
-désactiver `admin` et `operateur` dans **Utilisateurs** ; ensuite, lancer l'API avec
-`EMBERWATCH_DEMO_ACCOUNTS=0`. Le mode sans serveur du tableau de bord
+qu'à la création de la base. **Base réelle** : lancer l'API avec `EMBERWATCH_DEMO_ACCOUNTS=0` (la
+base démarre sans aucun compte), puis créer le premier admin sur le serveur, dans la base de
+`ACCOUNTS_DATABASE_URL` :
+
+```powershell
+python -m backend.app.alerts.create_admin --name "Nom Prénom" --email nom@exemple.org
+```
+
+Le mot de passe est tapé deux fois, sans s'afficher (mêmes règles qu'à l'inscription) ; pour un
+script, `--password-stdin` le lit sur l'entrée standard. Il n'est jamais écrit dans le code ni sur
+la ligne de commande. Le compte est actif tout de suite, l'identifiant est l'e-mail, et la
+création est notée au journal d'audit (« ligne de commande »). Cet admin valide ensuite les
+inscriptions. Sur une base qui a déjà les comptes de démonstration : créer le vrai admin de la
+même façon, puis désactiver `admin` et `operateur` dans **Utilisateurs**. Le mode sans serveur du tableau de bord
 (`VITE_USE_MOCKS=true`) connaît les mêmes comptes.
+
+**Base de comptes de la soutenance.** La base par défaut garde tous les comptes créés pendant
+les essais (inscriptions de test, comptes personnels avec leur e-mail), et la page
+**Utilisateurs** les montre. Pour la démo, pointer `ACCOUNTS_DATABASE_URL` vers un autre fichier,
+supprimé avant chaque lancement : l'API le recrée avec les deux comptes de démonstration
+seulement. La base par défaut n'est ni lue ni modifiée.
+
+```powershell
+Remove-Item data\demo_soutenance_accounts.sqlite3 -ErrorAction SilentlyContinue  # base de démo seulement
+$env:ACCOUNTS_DATABASE_URL="sqlite:///data/demo_soutenance_accounts.sqlite3"
+```
+
+Vérifié le 22/12/2026 : avec cette base, **Utilisateurs** affiche 2 comptes (`admin`,
+`operateur`), sans e-mail. Les missions terrain et le journal d'audit vivent dans la même base :
+ils repartent aussi de zéro.
 
 **Créer un compte** (`/inscription`) : nom, e-mail, mot de passe (au moins 10 caractères, une
 lettre et un chiffre) et rôle demandé. Le compte reste **en attente** : la connexion est refusée
@@ -159,15 +187,24 @@ En développement, Mailpit montre les e-mails sans rien envoyer :
 est demandé).
 
 Les jetons de session sont gardés en mémoire par l'API et perdus à son redémarrage (il suffit de
-se reconnecter). Les routes I3 (`/alerts`, `/ws/alerts`) restent ouvertes, comme avant, pour le
-worker.
+se reconnecter).
+
+**Qui peut lire et décider les alertes.** Les routes de la plateforme (journal des décisions,
+historique d'une alerte, chronologie du rejeu, mesure de latence) demandent toujours une session.
+Le contrat I3 figé ne déclare pas d'authentification : `POST /alerts` (le worker) et `/ws/alerts`
+restent ouverts. Avec `EMBERWATCH_REQUIRE_LOGIN=1`, lire les alertes (`GET /alerts`,
+`GET /alerts/<id>`) et décider (`POST /alerts/<id>/decision`) demandent une session ; le rejeu de
+démonstration met cette variable par défaut, et les tests de bout en bout aussi. Dans tous les
+cas, une décision envoyée avec une session est signée par l'utilisateur connecté, pas par le nom
+envoyé dans la requête, et une session invalide est refusée. La boîte de preuve et la
+triangulation restent lisibles sans compte : la page terrain s'en sert avec son seul jeton.
 
 | Page | Adresse |
 |---|---|
 | Accueil public | `/` |
 | Connexion · Créer un compte · Mot de passe oublié | `/connexion` · `/inscription` · `/mot-de-passe-oublie` |
 | Tableau de bord | `/plateforme` |
-| Alertes (historique, filtres, export CSV) | `/plateforme/alertes` |
+| Alertes (historique, filtres, détecteur, export CSV avec les modèles) | `/plateforme/alertes` |
 | Détail d'une alerte · rapport imprimable | `/plateforme/alertes/<id>` · `/plateforme/alertes/<id>/rapport` |
 | Caméras | `/plateforme/cameras` |
 | Tunisie | `/plateforme/tunisie` |
@@ -176,6 +213,14 @@ worker.
 | Analyse · Labo du seuil · Couverture (admin) | `/plateforme/analyse` · `/plateforme/labo-seuil` · `/plateforme/couverture` |
 | Santé du système · Journal d'audit · Utilisateurs (admin) | `/plateforme/sante` · `/plateforme/journal` · `/plateforme/utilisateurs` |
 | Page terrain (sans compte, par jeton) · Nouveau mot de passe | `/terrain/<jeton>` · `/reinitialiser?jeton=…` |
+
+Une mission ne revient jamais en arrière (créée → en route → sur place → maîtrisé ; une étape
+peut être sautée). Les missions sont gardées dans la base des comptes, les alertes en mémoire :
+après un redémarrage de l'API, une mission dont l'alerte n'existe plus l'indique, sans lien.
+La fiche d'une alerte et la liste des alertes disent quel détecteur l'a produite (champ
+`models` de l'alerte : M2, YOLO + SAHI, pour le rejeu de démonstration ; pour le worker du
+membre 1, « Détecteur temporel M3 » si la tête M3 a tourné, sinon « référence 1 image et règle
+d'alerte calibrée », réglage de démo de la fiche du modèle M3).
 
 **Visite guidée** : au premier login de chaque compte, des bulles montrent les zones de l'écran
 (visite différente pour un opérateur et un admin). « Ne plus afficher » est coché par défaut ; on
@@ -248,7 +293,9 @@ La prévision de la démo est celle de l'Alisal Fire (`i6_calibrated_santa_barba
 (hors Git, `FORECASTS_DIR`). L'API la lit au démarrage ; la carte l'affiche dans la couche
 « Prévision de propagation », autour de Santa Ynez Peak. L'ancienne prévision
 (`i6_calibrated.zip`, `fire_25410483`, nord de la Californie) est rangée dans
-`data/forecasts_archive/`.
+`data/forecasts_archive/`. Saher montre donc l'Alisal Fire, alors que l'exemple d'export I6 du
+chapitre M6 d'Oumaima est cet autre feu (`fire_25410483`, prévision du 15 août 2021)
+[docs/rapport/m6_prevision.md].
 
 ## Options utiles
 
@@ -296,8 +343,32 @@ python -m backend.app.workers.inference_worker --frames-root data/interim/figlib
 - `--report` garde le rapport du rejeu hors de Git (par défaut, `replay_report.json` à la racine
   du dépôt).
 
-Ces commandes reprennent les exemples et les options du code du worker. Elles n'ont pas été
-exécutées sur le poste du membre 2, faute des modèles du membre 1.
+**Essai réel du 22 décembre (Whittier, une séquence).** Les poids de Hadil (`baseline_best.pt`,
+`m3_t5_best.pt`, `onnx/encoder.onnx`, `onnx/m3.onnx`, SHA-256 vérifiées) étaient dans `models/`
+(ignoré par Git). `alert_rules.json` n'ayant pas été transmis, chaque règle a été écrite dans un
+fichier `AlertRuleConfig` d'après les paramètres publiés au chapitre M3 (section 5), hors Git :
+
+```powershell
+# data/interim/essai_m3/rule_baseline_best_f1.json
+# {"k": 2, "n": 4, "on_probability": 0.75, "off_probability": 0.55, "rearm": null, "calibration_a": 0.869, "calibration_b": 0.376}
+# data/interim/essai_m3/rule_m3_t5_best_f1.json
+# {"k": 3, "n": 4, "on_probability": 0.525, "off_probability": 0.325, "rearm": null, "calibration_a": 0.454, "calibration_b": -0.191}
+
+# Terminal 1 : API + images, sans appuyer sur Entrée (pas de rejeu M2)
+$env:ACCOUNTS_DATABASE_URL="sqlite:///data/demo_soutenance_accounts.sqlite3"
+python -u scripts/frame_detection/demo_replay.py --wait --cached --dated-calibrations --sequence 20170708_Whittier_syp-n-mobo-c
+# Terminal 3, modèle de référence (modèle de la démo de Hadil), puis M3 temporel
+python -m backend.app.workers.inference_worker --frames-root data/interim/figlib_1040x1856 --encoder models/baseline_best.pt --alert-rule data/interim/essai_m3/rule_baseline_best_f1.json --onnx models/onnx --sequences 20170708_Whittier_syp-n-mobo-c --speed 20 --api-url http://127.0.0.1:8000 --dated-calibrations --watch-dashboard --report data/interim/essai_m3/report_ref_1image_v20.json
+python -m backend.app.workers.inference_worker --frames-root data/interim/figlib_1040x1856 --encoder models/baseline_best.pt --m3 models/m3_t5_best.pt --alert-rule data/interim/essai_m3/rule_m3_t5_best_f1.json --onnx models/onnx --sequences 20170708_Whittier_syp-n-mobo-c --speed 20 --api-url http://127.0.0.1:8000 --dated-calibrations --watch-dashboard --report data/interim/essai_m3/report_m3_temporel_v20.json
+```
+
+Résultat : alerte de référence à +360 s (comme dans le test de Hadil), ± 1,2 km, « Worker · réf.
+1 image » ; alerte M3 à +420 s, position de la caméra ± 10 km, « M3 · temporel » ; les deux reçues
+en direct, décidées par l'opérateur et inscrites au journal (rapport, section 6). **Vitesse 20 et
+pas 60** : sur ce PC, une image prend environ 1,2 s (référence) à 1,6 s (M3) ; à la vitesse 60, le
+worker saute les images en retard (12 sur 81 lors d'un premier essai), ce qui décale l'alerte.
+L'heure de détection affichée est celle du rejeu ; l'option `--alert-time image` arrive dans la
+prochaine PR de Hadil.
 
 **Caméras en mode dégradé dans la page Santé.** Le worker signale une caméra dégradée (image
 absente, trop sombre, uniforme, trou, vue déplacée, retard ; PR #38) et, avec
@@ -354,6 +425,8 @@ L'API lit le dossier au démarrage.
 **Rejeu à lancer pour la vidéo** :
 
 ```powershell
+Remove-Item data\demo_soutenance_accounts.sqlite3 -ErrorAction SilentlyContinue  # base de démo seulement
+$env:ACCOUNTS_DATABASE_URL="sqlite:///data/demo_soutenance_accounts.sqlite3"
 python -u scripts/frame_detection/demo_replay.py --wait --dated-calibrations --sequence 20170708_Whittier_syp-n-mobo-c
 ```
 
@@ -366,9 +439,14 @@ est placée à 18 km au nord. La fiche de l'alerte affiche, sous la position :
 
 > « Caméra calibrée sur le relief. Boîte YOLO (+4 min) : 0,67 km du point B (Wikipédia) ; tuile du détecteur temporel (+6 min) : 3,6 km. Une seule séquence : une illustration, pas une mesure de précision. »
 
-Les deux chiffres sont ceux du chapitre M5 (test de Whittier) : distance au point de référence B
-pour la boîte YOLO M2 de la démo (+240 s) et pour la tuile du détecteur temporel M3 (+360 s), avec
-le même étalonnage. La phrase n'est affichée que pour cette alerte, à cette position.
+Les deux chiffres viennent du chapitre M5 (test de Whittier), avec le même étalonnage. Le
+**chiffre principal** de ce chapitre est l'erreur par rapport au point B (position Wikipédia) de
+la tuile du détecteur temporel M3 à +360 s : **8,1 km** avec les paramètres nominaux de la caméra,
+**3,6 km** après étalonnage. La boîte YOLO de Saher (+240 s, 273 × 95 px) tombe à 0,67 km de B :
+c'est **hors protocole, pas une précision**. La phrase n'est affichée que pour cette alerte, à
+cette position. L'incertitude vient de `locate()` : 724,3 m avec les détections en cache (mode
+maquette, `build_demo_mocks.py`), 724,9 m en direct sur GPU, affichés ± 724 m et ± 725 m
+(vérifié le 22 décembre).
 
 **Crédit des images.** Les images de preuve sont des images FIgLib (CC BY-NC 4.0) : la plateforme
 affiche sous chacune « Data courtesy of HPWREN, University of California San Diego
@@ -401,6 +479,11 @@ de preuve chargées, position grossière) et le délai de 1,0 min.
 cd frontend
 npx playwright test e2e/demo.spec.js
 ```
+
+Les tests de bout en bout n'ont pas besoin d'Internet : les tuiles de la carte sont remplacées
+par une tuile grise unie, et toute autre requête externe est refusée
+([frontend/e2e/helpers.js](../frontend/e2e/helpers.js)). Seule la vidéo
+(`demo_video.spec.js`) garde le vrai fond de carte.
 
 Captures (hors Git) dans `data/interim/screenshots/` : `08_demo_avant_alerte.png`,
 `09_demo_alerte_recue.png` et `10_demo_carte_alerte.png`.

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { endOfMinute, formatDelay, median, shiftReport } from './shift.js';
+import { endOfMinute, formatDelay, fromUtcInput, median, shiftReport, utcInput } from './shift.js';
 
 const T = (m, s = 0) => `2026-12-18T10:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}Z`;
 const alerts = [
@@ -29,6 +29,12 @@ describe('shiftReport', () => {
     const r = shiftReport(alerts, decisions, T(0), T(59), 'amel');
     expect(r.rows.map((x) => x.alert_id)).toEqual(['a', 'e']);
   });
+  it('counts a pending alert from its reception time on the timeline', () => {
+    // GET /decisions has no row for a pending alert: before, it was left out as « unrecorded »
+    const r = shiftReport(alerts, decisions, T(0), T(40), '', new Map([['d', T(20)]]));
+    expect(r.rows.map((x) => x.alert_id)).toEqual(['a', 'b', 'd', 'c']);
+    expect([r.total, r.pending, r.unrecorded]).toEqual([4, 2, 0]);
+  });
   it('is empty, not invented, when nothing happened', () => {
     const r = shiftReport(alerts, decisions, '2020-01-01T00:00:00Z', '2020-01-02T00:00:00Z');
     expect(r.total).toBe(0);
@@ -48,10 +54,14 @@ describe('helpers', () => {
   });
 });
 
-describe('end of the report period', () => {
+describe('report period in UTC', () => {
   it('includes the whole last minute of a datetime-local value', () => {
-    const end = new Date(endOfMinute('2026-12-21T22:09'));
-    const start = new Date('2026-12-21T22:09');
-    expect(end.getTime() - start.getTime()).toBe(59_999);
+    expect(endOfMinute('2026-12-21T22:09')).toBe('2026-12-21T22:09:59.999Z');
+  });
+  it('reads and writes the fields in UTC, whatever the time zone of the computer', () => {
+    expect(utcInput(new Date('2026-12-22T14:42:31Z'))).toBe('2026-12-22T14:42');
+    expect(fromUtcInput('2026-12-22T02:42')).toBe('2026-12-22T02:42:00.000Z');
+    expect(fromUtcInput('')).toBeNull();
+    expect(endOfMinute('')).toBeNull();
   });
 });

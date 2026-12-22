@@ -243,7 +243,9 @@ def test_health_counts_alerts_and_display_latency(client):
     received = alert_service.get_alert_service().received_at
     first = next(iter(received))
     displayed = received[first].timestamp() * 1000 + 42
-    client.post("/metrics/display", json={"alert_id": example, "displayed_at_ms": displayed})
+    report = {"alert_id": example, "displayed_at_ms": displayed}
+    assert client.post("/metrics/display", json=report).status_code == 401
+    client.post("/metrics/display", json=report, headers=headers)
     health = client.get("/health/system", headers=headers).json()
     assert health["alerts_total"] >= 1 and health["alerts_last_hour"] >= 1
     assert len(health["alerts_per_hour"]) == 24
@@ -408,7 +410,8 @@ def test_route_triangulates_two_cameras_within_the_window(client):
 
 
 def test_timeline_lists_reception_times(client):
-    timeline = client.get("/alerts-timeline").json()
+    assert client.get("/alerts-timeline").status_code == 401
+    timeline = client.get("/alerts-timeline", headers=operator(client)).json()
     assert timeline and timeline[0]["received_at"] and "status" in timeline[0]
 
 
@@ -443,3 +446,17 @@ def test_mission_follows_a_confirmed_alert_and_updates_live(client):
     assert any(e["action"] == "mission : en route" and e["actor"] == "Équipe 2" for e in log)
     missions = client.get("/missions", headers=headers).json()
     assert missions[0]["history"][-1]["status"] == "en_route"
+
+
+def test_mission_never_goes_back(client):
+    example = "5c2e8f4a-1b7d-4c3e-9a26-3f0d8e7b6a51"
+    client.post(f"/alerts/{example}/decision", json={"decision": "CONFIRM"})
+    token = client.post(f"/alerts/{example}/mission", headers=operator(client)).json()["token"]
+    on_site = client.post(f"/field/{token}/status", json={"status": "on_site"})
+    assert on_site.status_code == 200  # a step may be skipped forward
+    for status in ("en_route", "on_site"):
+        back = client.post(f"/field/{token}/status", json={"status": status})
+        assert back.status_code == 409 and "arrière" in back.json()["detail"]
+    assert client.post(f"/field/{token}/status", json={"status": "contained"}).status_code == 200
+    statuses = [h["status"] for h in client.get(f"/field/{token}").json()["mission"]["history"]]
+    assert statuses == ["created", "on_site", "contained"]

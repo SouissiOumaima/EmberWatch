@@ -20,6 +20,7 @@ import { usePrefs } from '../state/session.jsx';
 import { SaherMark } from '../components/brand/SaherLogo.jsx';
 import GhabaTeam from '../components/brand/GhabaTeam.jsx';
 import { LATENCY_REFERENCE, latencySourceText } from '../utils/latency.js';
+import { HOME_TITLE } from '../utils/pageTitle.js';
 
 const decimal = (digits) => (n) =>
   n.toLocaleString('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -31,7 +32,7 @@ const KEY_FIGURES = [
     format: decimal(3),
     suffix: '',
     unit: 'mAP@0,5',
-    label: 'Précision du détecteur de fumée image par image',
+    label: 'Précision moyenne du détecteur de fumée image par image (test D-Fire)',
     source: 'Test D-Fire, 4 306 images (fiche du modèle M2)',
   },
   {
@@ -39,7 +40,7 @@ const KEY_FIGURES = [
     format: (n) => `−${Math.round(n)}`,
     suffix: ' %',
     unit: 'de fausses alarmes',
-    label: 'grâce à la persistance « 2 sur 5 » de la détection temporelle',
+    label: 'grâce à la règle de persistance « 2 sur 5 » du détecteur image par image',
     source: 'FIgLib test, 85,5 → 23,9 fausses alarmes par caméra-jour',
   },
   {
@@ -55,7 +56,7 @@ const KEY_FIGURES = [
 ];
 
 const STEPS = [
-  { icon: Cctv, title: 'Caméra de tour', text: 'Une image par minute, jour et nuit, depuis un point haut.' },
+  { icon: Cctv, title: 'Caméra de tour', text: 'Une image par minute, depuis un point haut.' },
   { icon: ScanSearch, title: 'Le détecteur repère la fumée', text: "YOLO découpe l'image en tuiles pour voir les fumées lointaines." },
   { icon: Filter, title: 'Fausses alarmes filtrées', text: 'La fumée doit persister ; nuages, brume et reflets sont écartés.' },
   { icon: MapPin, title: 'Localisation', text: 'Le cap de la caméra et le relief donnent une position et son incertitude.' },
@@ -130,7 +131,7 @@ function Hero() {
             <FlagEmblem size={16} /> Conçu pour les forêts de Tunisie
           </motion.span>
           <h1 id="hero-title">
-            <Typewriter text="Saher — veille sur nos forêts, jour et nuit" onDone={() => setTyped(true)} />
+            <Typewriter text={HOME_TITLE} onDone={() => setTyped(true)} />
           </h1>
           <motion.p className="hero-lead" {...after(0)}>
             Saher, la plateforme du projet EmberWatch, repère la fumée d'un départ de feu dans les
@@ -195,7 +196,7 @@ function KeyFigures() {
       <Reveal className="section-head">
         <span className="kicker">Résultats mesurés</span>
         <h2 id="figures-title">Chiffres clés</h2>
-        <p className="muted">Survolez une carte pour voir d'où vient le chiffre.</p>
+        <p className="muted">Survolez ou touchez une carte pour voir d'où vient le chiffre.</p>
       </Reveal>
       <div className="figures">
         {KEY_FIGURES.map((f, i) => (

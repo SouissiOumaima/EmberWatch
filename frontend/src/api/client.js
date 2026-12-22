@@ -54,6 +54,14 @@ export function sentence(text) {
   return /[.!?]$/.test(capital) ? capital : `${capital}.`;
 }
 
+// Called when the API no longer knows the session token (it keeps sessions in memory, so a
+// restart forgets them): the session provider logs the user out with a clear message instead
+// of leaving pages that fail with « erreur 401 ».
+let sessionExpired = () => {};
+export function onSessionExpired(callback) {
+  sessionExpired = callback;
+}
+
 async function request(path, options = {}) {
   const headers = { 'Content-Type': 'application/json' };
   if (authToken) headers.Authorization = `Bearer ${authToken}`;
@@ -66,6 +74,8 @@ async function request(path, options = {}) {
       0,
     );
   }
+  // a 401 with a token is an unknown session; the sign-in itself answers 401 for a wrong password
+  if (response.status === 401 && authToken && path !== '/auth/login') sessionExpired();
   if (!response.ok) {
     let detail = '';
     try {

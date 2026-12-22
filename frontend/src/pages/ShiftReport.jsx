@@ -2,20 +2,14 @@
 // printed to PDF by the browser (« Enregistrer au format PDF »).
 import { useEffect, useMemo, useState } from 'react';
 import { Printer } from 'lucide-react';
-import { getDecisions } from '../api/client.js';
+import { getAlertsTimeline, getDecisions } from '../api/client.js';
 import { SaherMark } from '../components/brand/SaherLogo.jsx';
 import { Loading, Notice, PageHeader, StatusBadge } from '../components/ui.jsx';
 import { reasonLabel } from '../constants/dismissReasons.js';
 import { useLive } from '../state/live.jsx';
 import { useSession } from '../state/session.jsx';
 import { formatDateTime } from '../utils/platform.js';
-import { endOfMinute, formatDelay, shiftReport } from '../utils/shift.js';
-
-// value of <input type="datetime-local"> in local time
-function localInput(date) {
-  const d = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
-  return d.toISOString().slice(0, 16);
-}
+import { endOfMinute, formatDelay, fromUtcInput, shiftReport, utcInput } from '../utils/shift.js';
 
 export default function ShiftReport() {
   const { alerts, loading } = useLive();
@@ -23,26 +17,33 @@ export default function ShiftReport() {
   const [decisions, setDecisions] = useState(null);
   const [error, setError] = useState('');
   const now = useMemo(() => new Date(), []);
-  const [from, setFrom] = useState(() => localInput(new Date(now.getTime() - 12 * 3600 * 1000)));
-  const [to, setTo] = useState(() => localInput(now));
+  const [from, setFrom] = useState(() => utcInput(new Date(now.getTime() - 12 * 3600 * 1000)));
+  const [to, setTo] = useState(() => utcInput(now));
+  const [receivedById, setReceivedById] = useState(() => new Map());
   const [operator, setOperator] = useState('');
 
   useEffect(() => {
     getDecisions()
       .then(setDecisions)
       .catch((e) => setError(e.message));
+    // reception time of every alert, pending ones included (GET /decisions lists decided ones)
+    getAlertsTimeline()
+      .then((rows) => setReceivedById(new Map(rows.filter((r) => r.received_at).map((r) => [r.alert_id, r.received_at]))))
+      .catch(() => setReceivedById(new Map()));
   }, [alerts.length]);
 
   const operators = useMemo(
     () => [...new Set((decisions ?? []).map((d) => d.operator).filter(Boolean))].sort(),
     [decisions],
   );
+  const start = fromUtcInput(from);
+  const end = endOfMinute(to);
   const report = useMemo(
     () =>
-      decisions
-        ? shiftReport(alerts, decisions, new Date(from).toISOString(), endOfMinute(to), operator)
+      decisions && start && end
+        ? shiftReport(alerts, decisions, start, end, operator, receivedById)
         : null,
-    [alerts, decisions, from, to, operator],
+    [alerts, decisions, start, end, operator, receivedById],
   );
 
   if (loading || (!decisions && !error)) return <Loading />;
@@ -57,11 +58,11 @@ export default function ShiftReport() {
         </PageHeader>
         <div className="card toolbar shift-filters">
           <div className="field">
-            <label htmlFor="from">Début</label>
+            <label htmlFor="from">Début (UTC)</label>
             <input id="from" type="datetime-local" value={from} onChange={(e) => setFrom(e.target.value)} />
           </div>
           <div className="field">
-            <label htmlFor="to">Fin</label>
+            <label htmlFor="to">Fin (UTC)</label>
             <input id="to" type="datetime-local" value={to} onChange={(e) => setTo(e.target.value)} />
           </div>
           <div className="field">
@@ -78,6 +79,9 @@ export default function ShiftReport() {
         </div>
       </div>
       {error && <Notice kind="error">{error}</Notice>}
+      {decisions && !(start && end) && (
+        <Notice kind="info">Indiquez une date et une heure de début et de fin pour afficher le rapport.</Notice>
+      )}
       {report && (
         <article className="card report-sheet">
           <header className="report-head">
@@ -88,7 +92,7 @@ export default function ShiftReport() {
             <div>
               <h2>Rapport de garde</h2>
               <p className="muted small">
-                Du {formatDateTime(new Date(from).toISOString())} au {formatDateTime(new Date(to).toISOString())}
+                Du {formatDateTime(start)} au {formatDateTime(fromUtcInput(to))}
                 {operator && ` · opérateur ${operator}`} · édité par {user?.name}
               </p>
             </div>
@@ -152,7 +156,7 @@ export default function ShiftReport() {
           <p className="muted small">
             Délai = décision − réception par la plateforme. Heures du serveur Saher.
             {report.unrecorded > 0 &&
-              ` ${report.unrecorded} alerte(s) sans heure de réception (créées avant le démarrage de ce serveur) ne sont pas comptées.`}
+              ` ${report.unrecorded} ${report.unrecorded > 1 ? 'alertes sans heure de réception (créées avant le démarrage de ce serveur) ne sont pas comptées' : 'alerte sans heure de réception (créée avant le démarrage de ce serveur) n’est pas comptée'}.`}
           </p>
         </article>
       )}

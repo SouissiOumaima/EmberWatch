@@ -116,7 +116,7 @@ export default function Cameras() {
 
   return (
     <>
-      <PageHeader title="Caméras" subtitle={`${cameras.length} caméras de tour (fichier I5 du membre 3)`}>
+      <PageHeader title="Caméras" subtitle={`${cameras.length} caméras de tour (liste des caméras du projet, membre 3)`}>
         {isAdmin && (
           <button type="button" className="btn btn-primary" onClick={() => setEditing({ camera: {}, isNew: true })}>
             <Plus size={16} aria-hidden="true" /> Ajouter une caméra
@@ -177,7 +177,7 @@ export default function Cameras() {
                     {c.lat.toFixed(4)}, {c.lon.toFixed(4)} · {Math.round(c.height_m)} m
                   </td>
                   <td className="small" data-label="Cap · champ">
-                    {c.heading_deg}° · {c.hfov_deg}°{c.orientation_uncertain ? ' (cap incertain)' : ''}
+                    {String(c.heading_deg).replace('.', ',')}° · {String(c.hfov_deg).replace('.', ',')}°{c.orientation_uncertain ? ' (cap incertain)' : ''}
                   </td>
                   <td className="small" data-label="Image">
                     {c.image_width} × {c.image_height}

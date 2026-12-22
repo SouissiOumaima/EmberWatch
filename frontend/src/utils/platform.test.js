@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  count,
   alertSummary,
   alertsToCsv,
   bearingName,
@@ -8,6 +9,8 @@ import {
   formatDateTime,
   formatDuration,
   sortByUrgency,
+  utcClock,
+  utcHourLabel,
 } from './platform.js';
 
 const base = {
@@ -77,6 +80,8 @@ describe('urgency, filters and CSV', () => {
     expect(csv[0].split(';')[0]).toBe('alert_id');
     expect(csv[1]).toContain('"a;b"');
     expect(csv[1]).toContain('En attente');
+    expect(csv[0].split(';').at(-1)).toBe('modeles');
+    expect(alertsToCsv([{ ...base, models: { M2: 'yolo@0.1', M5: 'locate' } }])).toContain('M2=yolo@0.1 M5=locate');
   });
 });
 
@@ -112,5 +117,28 @@ describe('statistics', () => {
     const s = computeStats([base], []);
     expect(s.confirmationRate).toBeNull();
     expect(s.meanDecisionDelayMs).toBeNull();
+  });
+});
+
+describe('utcHourLabel', () => {
+  it('gives the hour in UTC, whatever the time zone of the PC', () => {
+    expect(utcHourLabel('2026-12-22T12:00:00Z')).toBe('12 h UTC');
+    expect(utcHourLabel('2026-12-22T14:00:00+02:00')).toBe('12 h UTC');
+    expect(utcHourLabel('2026-12-22T03:00:00Z')).toBe('03 h UTC');
+  });
+});
+
+describe('utcClock', () => {
+  it('gives the time of day in UTC to the second', () => {
+    expect(utcClock('2026-12-22T11:40:08Z')).toBe('11:40:08 UTC');
+    expect(utcClock('2026-12-22T13:40:08+02:00')).toBe('11:40:08 UTC');
+  });
+});
+
+describe('count', () => {
+  it('agrees in French: 0 and 1 singular', () => {
+    expect(count(0, 'alerte', 'alertes')).toBe('0 alerte');
+    expect(count(1, 'alerte affichée', 'alertes affichées')).toBe('1 alerte affichée');
+    expect(count(3, 'alerte', 'alertes')).toBe('3 alertes');
   });
 });
