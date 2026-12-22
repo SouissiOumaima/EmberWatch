@@ -254,31 +254,28 @@ Les faux positifs de M2 au seuil retenu, c'est-à-dire les boîtes de confiance 
 antérieures à l'ignition, ont été extraits sur la validation et le test de FIgLib : 2 181 boîtes
 (1 184 en validation, 997 en test), regroupées en 271 groupes de boîtes qui se recouvrent au sein
 d'une même séquence, sur 87 séquences [data/interim/frame_detection/gallery/false_positives.csv].
-Une catégorie a été proposée pour chaque groupe par examen visuel automatisé ; elle est
-explicitement marquée « proposée par IA, à valider » et n'a donné lieu à aucune statistique.
+Une catégorie a été proposée pour chaque groupe par examen visuel automatisé ; cette proposition
+automatique est marquée « à valider » dans la galerie, n'a pas eu de revue humaine en dehors de
+l'échantillon ci-dessous et n'a donné lieu à aucune statistique.
 
 La validation humaine porte sur 57 groupes : les 17 groupes que l'annotation automatique signale
 comme ressemblant à une fumée réelle antérieure à l'ignition, et 40 groupes tirés au hasard parmi
 les autres (graine 0, tirage stratifié par catégorie proposée avec au moins un groupe par
 catégorie) [data/interim/frame_detection/gallery/validation_sample.csv]. Le taux d'accord est
-calculé séparément pour les deux strates, la strate aléatoire étant repondérée par la taille des
-catégories ; les groupes jugés « vraie fumée » sont exclus de l'accord et listés à part.
+donné séparément pour les deux strates ; les groupes jugés « vraie fumée » sont exclus de l'accord
+et listés à part.
 
 **Taux d'accord, strate aléatoire.** Sur les 40 groupes tirés au hasard, la catégorie validée est
-celle proposée par l'IA pour 39 groupes sur 40 (97,5 %). Le seul désaccord est le groupe V33
-(`20231027.145511-FIRE-bh-s-mobo-c`), proposé `cloud` et validé `haze`. Repondéré par le nombre
-de groupes non signalés de chaque catégorie proposée dans la galerie (254 groupes : 112
-`fog_low_cloud`, 79 `other`, 30 `cloud`, 28 `haze`, 3 `sun_glare`, 2 `lens_obstruction`), le taux
-est de 97,6 % (calculé, avec la méthode de `gallery_validation.py agreement` : 4 accords sur 5
-pour `cloud`, tous les groupes des autres catégories en accord)
-[data/interim/frame_detection/gallery/validation_sample.csv,
-data/interim/frame_detection/gallery/propositions_ia.csv].
+celle de la proposition automatique pour 39 groupes sur 40 (97,5 %). Le seul désaccord est le
+groupe V33 (`20231027.145511-FIRE-bh-s-mobo-c`), proposé `cloud` et validé `haze`
+[data/interim/frame_detection/gallery/validation_sample.csv et fichier des propositions
+automatiques du même dossier, hors dépôt ; notes de la validation du 10 décembre].
 
 **Strate signalée, à part.** Les 17 groupes signalés comme ressemblant à une fumée réelle ont été
 jugés ainsi : 12 « vraie fumée » avant l'ignition officielle, 3 incertains, 1 `vehicle_dust` et
 1 `fog_low_cloud`.
 
-**Limites de cette validation.** Une seule annotatrice ; la proposition de l'IA était visible
+**Limites de cette validation.** Une seule annotatrice ; la proposition automatique était visible
 pendant la validation, ce qui expose à un effet d'ancrage et peut gonfler l'accord ; les chiffres
 sont repris des notes de la validation du 10 décembre, car le fichier de réponses est introuvable
 (la colonne `categorie_validee` de `validation_sample.csv` est vide) : ils ne peuvent pas être
@@ -319,9 +316,10 @@ le détecteur produit au moins une boîte au seuil retenu, bien qu'aucune fumée
 Le découpage retient 348 tuiles, regroupées en 147 groupes et issues de 67 caméras
 [data/interim/frame_detection/figlib_detections_train.csv et
 data/interim/frame_detection/hard_negatives/revue_tuiles.csv, hors dépôt]. La revue humaine de
-ces tuiles n'a pas été faite : elles ont été triées par un agent IA, avec une règle
-conservatrice (au moindre doute de fumée, la tuile est retirée), qui en garde 264 et en retire 84
-[data/interim/frame_detection/hard_negatives/tri_ia.csv, hors dépôt ; notes personnelles, hors dépôt].
+ces tuiles n'a pas été faite : elles ont été triées automatiquement, sans revue humaine, avec une
+règle conservatrice (au moindre doute de fumée, la tuile est retirée), qui en garde 264 et en
+retire 84 [fichier du tri automatique dans data/interim/frame_detection/hard_negatives/, hors
+dépôt ; notes personnelles, hors dépôt].
 
 **Réentraînement.** Le détecteur a été affiné à partir du point de contrôle de M2, sur D-Fire
 train et les 264 tuiles gardées, sans boîte (20 époques, SGD, taux d'apprentissage 0,001, lot de
@@ -345,8 +343,8 @@ seuils sont ensuite figés et appliqués au test :
 
 Les fausses alarmes augmentent de 2,3 % au lieu de baisser : **l'objectif de −30 % (16,7 ou
 moins) n'est pas atteint.** Plusieurs causes sont possibles, sans avoir été testées séparément :
-peu de tuiles (264 pour 14 122 images D-Fire), un seul essai avec une seule graine, et un tri des
-tuiles fait par un agent IA plutôt que par une revue humaine.
+peu de tuiles (264 pour 14 122 images D-Fire), un seul essai avec une seule graine, et un tri
+automatique des tuiles, sans revue humaine.
 
 ### 3.5 bis Comparaison avec la règle calibrée du membre 1
 
@@ -377,8 +375,8 @@ L'hystérésis n'a pas été essayée sur M2.
   0,846 contre 0,893 et 0,876, quatre séquences détectées de moins), pour un nombre de fausses
   alarmes par caméra-jour comparable (section 3.3 ter). Sur 74 séquences, ces écarts restent
   de quelques séquences, sans test de significativité.
-- L'accord de 39 sur 40 avec les propositions de l'IA vient d'une seule annotatrice qui voyait la
-  proposition, et ne peut pas être recalculé : le fichier de réponses est introuvable (section 3.4).
+- L'accord de 39 sur 40 avec les propositions automatiques vient d'une seule annotatrice qui
+  voyait la proposition (risque d'ancrage), et ne peut pas être recalculé : le fichier de réponses est introuvable (section 3.4).
 - Les catégories de la galerie restent des propositions automatiques pour les 214 groupes non
   validés (271 moins 57, calculé) ; la taxonomie n'a pas de catégorie pour les plans d'eau, les
   structures ou le terrain, classés en `other`.
@@ -469,13 +467,12 @@ cadrait à la fois sur les alertes et sur les 123 caméras, et, après une recon
 d'erreur de la coupure restait affiché et la liste des alertes n'était pas rechargée
 [notes personnelles, hors dépôt].
 
-**Captures de la démonstration.** Les quatre captures suivantes viennent d'un rejeu réel de la
-démonstration, lancé le 21 décembre avec les commandes de `docs/demo.md` (rejeu de
+**Captures de la démonstration.** Les cinq captures suivantes viennent de rejeux réels de la
+démonstration, lancés avec les commandes de `docs/demo.md` (rejeu de
 `20170708_Whittier_syp-n-mobo-c` avec `--dated-calibrations`, YOLO + SAHI sur GPU, tableau de bord
-en mode réel, fenêtre de 1 440 × 900). Aucune ne montre d'image FIgLib ; dans la plateforme, chaque
-image de preuve FIgLib porte la ligne de crédit :
-
-*Data courtesy of HPWREN, University of California San Diego (https://www.hpwren.ucsd.edu/).*
+en mode réel, fenêtre de 1 440 × 900) : les quatre premières le 21 décembre, la cinquième le
+22 décembre. Seule la figure 5.5 montre une image FIgLib ; dans la plateforme, chaque image de
+preuve FIgLib porte la ligne de crédit de HPWREN, visible sous l'image de la figure 5.5.
 
 ![Alerte Whittier sur la carte du tableau de bord](figures/saher_alerte_whittier.png)
 
@@ -499,6 +496,14 @@ dégradé du worker (fichier d'état non configuré dans cet essai), alertes par
 
 *Figure 5.4 – Rapport de garde de la période : l'alerte reçue, confirmée par l'opérateur, avec un
 délai de décision de 7 s.*
+
+![Fiche de l'alerte Whittier](figures/saher_fiche_alerte_whittier.png)
+
+*Figure 5.5 – Fiche de l'alerte Whittier, en attente de décision : image de preuve FIgLib de la
+caméra syp-n avec la boîte de détection en rouge, ligne de crédit HPWREN sous l'image, position
+34.5627, −119.9581 ± 725 m et note de calibration.*
+
+*Data courtesy of HPWREN, University of California San Diego (https://www.hpwren.ucsd.edu/).*
 
 Les tests de bout en bout produisent d'autres captures, hors dépôt (`data/interim/screenshots/`) ;
 les images de preuve qu'ils affichent sont de vraies images FIgLib, substituées aux noms de
@@ -530,7 +535,7 @@ La carte montre deux feux différents, et la légende le dit
   du rejeu, comme celle du worker du membre 1, PR #46]. L'alerte YOLO se déclenche à +4 min et
   est placée à 34,5627 N, −119,9581 (± 724 m avec les détections en cache, ± 725 m en direct,
   `DEM_RAY`). La fiche de l'alerte affiche
-  [frontend/src/utils/referenceFires.js] : « Caméra calibrée sur le relief : 0,67 km du point de référence avec la boîte YOLO, 3,6 km avec la tuile du détecteur temporel. Une seule séquence : une illustration, pas une mesure de précision. » Les deux chiffres viennent du test de
+  [frontend/src/utils/referenceFires.js] : « Caméra calibrée sur le relief. Boîte YOLO (+4 min) : 0,67 km du point B (Wikipédia) ; tuile du détecteur temporel (+6 min) : 3,6 km. Une seule séquence : une illustration, pas une mesure de précision. » Les deux chiffres viennent du test de
   Whittier du chapitre M5, qui compare avec le même étalonnage la boîte YOLO M2 de la démo
   (+240 s, boîte serrée) et la tuile du détecteur temporel M3 (+360 s)
   [docs/rapport/m5_geolocalisation.md] ;
