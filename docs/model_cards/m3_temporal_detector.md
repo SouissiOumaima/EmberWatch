@@ -131,7 +131,8 @@ embeddings. The late detections (delay > 10 min) come from the same kinds of smo
 - **The alert box is a whole tile** (224 px, 370 x 330 px in a 3072 x 2048 frame), not a tight box
   on the smoke. `locate()` aims at the bottom centre of the box, so when the bottom of the tile falls
   below the base of the plume, on nearer terrain, the location is too close to the camera. Whittier
-  fire (member 3's quasi-independent test, M5): the bottom of the tile hits the near ridge 1.4 km
+  fire (member 3's quasi-independent test, M5; alert of the worker in the demo setting, i.e. the
+  single-frame ResNet-34 baseline with the calibrated rule, at +360 s; M3 alerts at +420 s): the bottom of the tile hits the near ridge 1.4 km
   from the camera while the fire is 5.0 km away; the error goes from 8.1 km with the nominal camera
   parameters to 3.6 km once the camera is calibrated, mostly an error in distance. Options: aim at
   the lowest smoke point inside the tile, or triangulate with a second camera (phase 2).

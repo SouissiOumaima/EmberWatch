@@ -229,8 +229,8 @@ au moins une minute.
 - **Peu de temps sans feu** dans FIgLib : les taux de fausses alarmes sont connus à un facteur 2 près.
 - **Une seule région, un seul réseau, de jour** : rien ne garantit les performances ailleurs (Tunisie) ni la
   nuit.
-- **La boîte d'une alerte est une tuile entière** (370 × 330 px dans l'image d'origine) : à Whittier, son bas
-  touche la crête proche, et la position tombe à 3,6 km du point de référence même avec la caméra étalonnée
+- **La boîte d'une alerte est une tuile entière** (370 × 330 px dans l'image d'origine) : à Whittier, la tuile
+  de l'alerte du modèle de référence (configuration de la démo, +6 min) touche par son bas la crête proche, et la position tombe à 3,6 km du point de référence même avec la caméra étalonnée
   (chapitre M5).
 - Pistes : tuiles plus fines vers l'horizon pour les fumées lointaines, exemples difficiles de nuages et de
   brume, un modèle de nuit, la météo comme entrée supplémentaire, et le traitement groupé des images qui
