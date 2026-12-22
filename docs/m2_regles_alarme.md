@@ -167,3 +167,9 @@ l'ignition.
 - Ce résultat n'est pas comparable aux chiffres du membre 1 (−28,6 % des alarmes de sa référence
   ResNet-34, section 3.5 bis) : autre modèle, autre point de fonctionnement, autre compte.
 - Le fichier I4 officiel et la démonstration restent sur la règle « 2 sur 5 ».
+
+**Refaire le test (pour vérifier).** Le script refuse de relancer le test tant que
+`data/processed/frame_detection/alarm_rules_test.json` existe (hors Git). Pour le reproduire,
+déplacer ou supprimer ce fichier, puis lancer
+`python scripts/frame_detection/alarm_rules_figlib.py test` : la règle lue est celle figée dans
+`configs/frame_detection/alarm_rules.yaml`, rien n'est choisi à nouveau.
