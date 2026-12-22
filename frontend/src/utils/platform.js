@@ -141,6 +141,7 @@ export function alertsToCsv(alerts) {
     'longitude',
     'incertitude_m',
     'methode_position',
+    'modeles',
   ];
   const rows = alerts.map((a) => [
     a.alert_id,
@@ -153,6 +154,9 @@ export function alertsToCsv(alerts) {
     a.location?.lon,
     a.location?.uncertainty_m,
     a.location?.method,
+    Object.entries(a.models ?? {})
+      .map(([k, v]) => `${k}=${v}`)
+      .join(' '),
   ]);
   return [header, ...rows].map((r) => r.map(csvCell).join(';')).join('\n');
 }

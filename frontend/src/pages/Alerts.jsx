@@ -4,7 +4,7 @@ import { Download, SearchX } from 'lucide-react';
 import { useToast } from '../components/Toasts.jsx';
 import { EmptyState, Loading, PageHeader, StatusBadge } from '../components/ui.jsx';
 import { useLive } from '../state/live.jsx';
-import { describeLocation } from '../utils/alertDisplay.js';
+import { describeLocation, detectorOf } from '../utils/alertDisplay.js';
 import { STATUS_LABELS, alertsToCsv, filterAlerts, formatDateTime, formatPercent } from '../utils/platform.js';
 
 const EMPTY = { query: '', status: '', camera: '', from: '', to: '', minConfidence: '' };
@@ -107,6 +107,7 @@ export default function Alerts() {
                 <th>Détection (UTC)</th>
                 <th>Caméra</th>
                 <th>Confiance</th>
+                <th>Détecteur</th>
                 <th>Position</th>
                 <th>Statut</th>
                 <th>
@@ -122,6 +123,9 @@ export default function Alerts() {
                     <td data-label="Détection">{formatDateTime(a.t_first_detection)}</td>
                     <td data-label="Caméra">{a.camera_id}</td>
                     <td data-label="Confiance">{formatPercent(a.confidence)}</td>
+                    <td className="small" data-label="Détecteur" title={detectorOf(a.models).label}>
+                      {detectorOf(a.models).short}
+                    </td>
                     <td className="small" data-label="Position">
                       {loc.text} {loc.uncertainty}
                     </td>

@@ -184,7 +184,7 @@ triangulation restent lisibles sans compte : la page terrain s'en sert avec son 
 | Accueil public | `/` |
 | Connexion · Créer un compte · Mot de passe oublié | `/connexion` · `/inscription` · `/mot-de-passe-oublie` |
 | Tableau de bord | `/plateforme` |
-| Alertes (historique, filtres, export CSV) | `/plateforme/alertes` |
+| Alertes (historique, filtres, détecteur M2 ou M3, export CSV avec les modèles) | `/plateforme/alertes` |
 | Détail d'une alerte · rapport imprimable | `/plateforme/alertes/<id>` · `/plateforme/alertes/<id>/rapport` |
 | Caméras | `/plateforme/cameras` |
 | Tunisie | `/plateforme/tunisie` |

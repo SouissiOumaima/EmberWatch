@@ -77,6 +77,8 @@ describe('urgency, filters and CSV', () => {
     expect(csv[0].split(';')[0]).toBe('alert_id');
     expect(csv[1]).toContain('"a;b"');
     expect(csv[1]).toContain('En attente');
+    expect(csv[0].split(';').at(-1)).toBe('modeles');
+    expect(alertsToCsv([{ ...base, models: { M2: 'yolo@0.1', M5: 'locate' } }])).toContain('M2=yolo@0.1 M5=locate');
   });
 });
 

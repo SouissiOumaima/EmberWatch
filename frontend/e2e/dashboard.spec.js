@@ -158,7 +158,7 @@ test('the output of locate() (camera position) is shown as a coarse position', a
   await expect(where).toHaveClass(/location-coarse/);
   await expect(where).toContainText('± 20 km');
   await expect(where).toContainText('Position de la caméra seulement');
-  await expect(page.getByText("Position grossière : vérifier l'azimut")).toBeVisible();
+  await expect(page.getByText('Position grossière, à ne pas prendre pour celle du feu', { exact: false })).toBeVisible();
   await expect(page.locator('.summary')).toContainText('celle de la caméra, à ± 20 km');
   await page.screenshot({ path: path.join(SHOTS, '03_position_grossiere.png') });
 });

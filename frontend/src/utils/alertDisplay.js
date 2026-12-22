@@ -11,13 +11,20 @@ export function evidenceSrc(frame, baseUrl = '') {
 export const LOCATION_METHODS = {
   DEM_RAY: 'Rayon de visée sur le relief (MNT)',
   TRIANGULATION: 'Triangulation (plusieurs caméras)',
-  CAMERA_POSITION: 'Position de la caméra seulement (direction non résolue)',
+  CAMERA_POSITION:
+    'Position de la caméra seulement (± 10 km par défaut, plus si le cap est incertain) : visée non croisée avec le relief, par exemple caméra non calibrée',
 };
 
 export function formatDistance(meters) {
   if (meters == null || Number.isNaN(meters)) return 'inconnue';
   if (meters < 1000) return `${Math.round(meters)} m`;
   return `${(meters / 1000).toFixed(meters < 10000 ? 1 : 0).replace('.', ',')} km`;
+}
+
+// Latitude, longitude in decimal degrees: one format on every page (a decimal comma would
+// clash with the comma between the two numbers).
+export function formatLatLon(lat, lon, digits = 4) {
+  return `${lat.toFixed(digits)}, ${lon.toFixed(digits)}`;
 }
 
 // Short description of where the fire is and how precise that is.
@@ -27,10 +34,19 @@ export function describeLocation(location) {
   }
   const { lat, lon, uncertainty_m: uncertainty, method } = location;
   return {
-    text: `${lat.toFixed(4)}, ${lon.toFixed(4)}`,
+    text: formatLatLon(lat, lon),
     uncertainty: `± ${formatDistance(uncertainty)}`,
     method: LOCATION_METHODS[method] ?? method,
     // the camera-position stub is not a fire position: say so instead of pointing at it
     coarse: method === 'CAMERA_POSITION' || uncertainty >= 5000,
   };
+}
+
+// Which detector produced the alert, from its `models` field (contract): the temporal detector
+// M3 of member 1 (worker) or the frame detector M2 of member 2 (YOLO + SAHI, demo replay).
+export function detectorOf(models) {
+  const m = models ?? {};
+  if (m.M3) return { short: 'M3 · temporel', label: 'Détecteur temporel M3 (membre 1)', version: m.M3 };
+  if (m.M2) return { short: 'M2 · YOLO', label: 'YOLO + SAHI image par image, règle 2 sur 5 (M2, membre 2)', version: m.M2 };
+  return { short: 'non indiqué', label: 'Détecteur non indiqué par l’alerte', version: null };
 }

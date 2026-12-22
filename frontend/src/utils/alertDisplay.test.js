@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeLocation, evidenceSrc, formatDistance } from './alertDisplay.js';
+import { describeLocation, detectorOf, evidenceSrc, formatDistance, formatLatLon } from './alertDisplay.js';
 
 describe('evidenceSrc', () => {
   it('keeps URLs and absolute paths', () => {
@@ -34,5 +34,31 @@ describe('describeLocation', () => {
   it('formats distances', () => {
     expect(formatDistance(1200)).toBe('1,2 km');
     expect(formatDistance(undefined)).toBe('inconnue');
+  });
+});
+
+describe('detectorOf', () => {
+  it('names the detector that produced the alert, M3 first', () => {
+    expect(detectorOf({ M3: 'st-smoke@1.2', M5: 'locate@0.1' })).toMatchObject({ short: 'M3 · temporel', version: 'st-smoke@1.2' });
+    const m2 = detectorOf({ M2: 'yolo-smoke-sahi-k2of5@0.1', M5: 'locate (I2)' });
+    expect(m2.short).toBe('M2 · YOLO');
+    expect(m2.label).toContain('YOLO + SAHI');
+    expect(detectorOf(undefined)).toMatchObject({ short: 'non indiqué', version: null });
+  });
+});
+
+describe('formatLatLon', () => {
+  it('writes the coordinates with a decimal point on every page', () => {
+    expect(formatLatLon(34.56267, -119.95806)).toBe('34.5627, -119.9581');
+    expect(formatLatLon(34.56267, -119.95806, 5)).toBe('34.56267, -119.95806');
+    expect(describeLocation({ lat: 34.56267, lon: -119.95806, uncertainty_m: 725, method: 'DEM_RAY' }).text).toBe(
+      formatLatLon(34.56267, -119.95806),
+    );
+  });
+
+  it('says a camera-position fallback is ± 10 km by default', () => {
+    const d = describeLocation({ lat: 34.5, lon: -120, uncertainty_m: 10000, method: 'CAMERA_POSITION' });
+    expect(d.method).toContain('± 10 km');
+    expect(d.coarse).toBe(true);
   });
 });

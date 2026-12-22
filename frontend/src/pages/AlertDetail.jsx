@@ -10,7 +10,7 @@ import LiveMap from '../components/LiveMap.jsx';
 import { EmptyState, Loading, Notice, StatusBadge } from '../components/ui.jsx';
 import { DISMISS_REASONS, dismissalPayload, reasonLabel } from '../constants/dismissReasons.js';
 import { useLive } from '../state/live.jsx';
-import { describeLocation } from '../utils/alertDisplay.js';
+import { describeLocation, detectorOf, formatLatLon } from '../utils/alertDisplay.js';
 import { calibrationNote } from '../utils/referenceFires.js';
 import { imageDateFromFrame } from '../utils/missions.js';
 import { alertSummary, formatDateTime, formatPercent } from '../utils/platform.js';
@@ -42,7 +42,7 @@ function TriangulationCard({ t }) {
           <dl className="kv">
             <dt>Position</dt>
             <dd>
-              {t.lat.toFixed(4).replace('.', ',')}, {t.lon.toFixed(4).replace('.', ',')}
+              {formatLatLon(t.lat, t.lon)}
             </dd>
             <dt>Ellipse à 95 %</dt>
             <dd>
@@ -202,6 +202,7 @@ export default function AlertDetail() {
   }
   const loc = describeLocation(alert.location);
   const calibration = calibrationNote(alert);
+  const detector = detectorOf(alert.models);
 
   return (
     <>
@@ -320,6 +321,8 @@ export default function AlertDetail() {
               )}
               <dt>Séquence</dt>
               <dd className="small">{alert.sequence_id ?? '—'}</dd>
+              <dt>Détecteur</dt>
+              <dd data-testid="detector">{detector.label}</dd>
               <dt>Modèles</dt>
               <dd className="small">
                 {Object.entries(alert.models ?? {})
@@ -329,7 +332,8 @@ export default function AlertDetail() {
             </dl>
             {loc.coarse && (
               <p className="muted small" style={{ marginTop: '0.6rem' }}>
-                Position grossière : vérifier l'azimut et le champ de vision de la caméra.
+                Position grossière, à ne pas prendre pour celle du feu : vérifier l'azimut et le champ de
+                vision de la caméra (cap I5, calibration).
               </p>
             )}
           </div>
