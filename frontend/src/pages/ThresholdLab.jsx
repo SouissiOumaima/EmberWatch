@@ -117,7 +117,7 @@ export default function ThresholdLab() {
           <Metrics
             title={`Seuil retenu ${decimalFr(baselineTest.threshold, 4)} (test)`}
             m={baselineTest}
-            note={`Choisi sur val (F1 = ${decimalFr(lab.retained?.val_f1, 3)}), puis mesuré une fois sur test : eval_hn.json.`}
+            note={`Choisi sur val (F1 = ${decimalFr(lab.retained?.val_f1, 3)}), puis mesuré sur test : eval_hn.json.`}
           />
         )}
       </div>
