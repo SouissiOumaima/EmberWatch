@@ -6,7 +6,7 @@ import { getAlertsTimeline } from '../api/client.js';
 import LiveMap from '../components/LiveMap.jsx';
 import { EmptyState, Loading, Notice, PageHeader, StatusBadge } from '../components/ui.jsx';
 import { useLive } from '../state/live.jsx';
-import { formatDateTime, utcClock } from '../utils/platform.js';
+import { count, formatDateTime, utcClock } from '../utils/platform.js';
 import { SPEEDS, advance, replayEvents, stateAt, timeBounds } from '../utils/replay.js';
 
 const TICK_MS = 100;
@@ -168,7 +168,7 @@ export default function Replay() {
             </ol>
           )}
           <p className="muted small">
-            {shown.length} alerte(s) à l'écran · {timeline.length} enregistrée(s). Heures de la
+            {count(shown.length, "alerte à l'écran", "alertes à l'écran")} · {count(timeline.length, 'enregistrée', 'enregistrées')}. Heures de la
             plateforme (réception, décision), pas celles des caméras.
           </p>
         </div>

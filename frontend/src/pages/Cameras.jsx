@@ -116,7 +116,7 @@ export default function Cameras() {
 
   return (
     <>
-      <PageHeader title="Caméras" subtitle={`${cameras.length} caméras de tour (fichier I5 du membre 3)`}>
+      <PageHeader title="Caméras" subtitle={`${cameras.length} caméras de tour (liste des caméras du projet, membre 3)`}>
         {isAdmin && (
           <button type="button" className="btn btn-primary" onClick={() => setEditing({ camera: {}, isNew: true })}>
             <Plus size={16} aria-hidden="true" /> Ajouter une caméra

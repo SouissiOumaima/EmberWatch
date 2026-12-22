@@ -5,7 +5,8 @@ import { getAudit } from '../api/client.js';
 import { useToast } from '../components/Toasts.jsx';
 import { EmptyState, Loading, Notice, PageHeader } from '../components/ui.jsx';
 import { AUDIT_CATEGORIES, auditToCsv, filterAudit } from '../utils/audit.js';
-import { formatDateTime } from '../utils/platform.js';
+import { reasonLabel } from '../constants/dismissReasons.js';
+import { count, formatDateTime } from '../utils/platform.js';
 
 function download(text, name) {
   const blob = new Blob(['\ufeff', text], { type: 'text/csv;charset=utf-8' });
@@ -41,7 +42,7 @@ export default function Audit() {
           disabled={!shown.length}
           onClick={() => {
             download(auditToCsv(shown), `saher_audit_${new Date().toISOString().slice(0, 10)}.csv`);
-            toast({ tone: 'success', title: 'Export CSV prêt', description: `${shown.length} ligne(s).` });
+            toast({ tone: 'success', title: 'Export CSV prêt', description: `${count(shown.length, 'ligne', 'lignes')}.` });
           }}
         >
           <Download size={16} aria-hidden="true" /> Exporter en CSV
@@ -108,7 +109,7 @@ export default function Audit() {
                         {e.target ?? '—'}
                       </td>
                       <td data-label="Détail" className="small cell-wrap">
-                        {e.detail ?? '—'}
+                        {e.category === 'décision' ? reasonLabel(e.detail) : (e.detail ?? '—')}
                       </td>
                     </tr>
                   ))}
@@ -117,7 +118,7 @@ export default function Audit() {
             </div>
           )}
           <p className="muted small">
-            {shown.length} entrée(s) affichée(s) sur {log.length}. Le journal est gardé dans la base des
+            {count(shown.length, 'entrée affichée', 'entrées affichées')} sur {log.length}. Le journal est gardé dans la base des
             comptes (hors Git) ; les 1 000 dernières entrées sont chargées.
           </p>
         </>

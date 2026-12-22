@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  count,
   alertSummary,
   alertsToCsv,
   bearingName,
@@ -131,5 +132,13 @@ describe('utcClock', () => {
   it('gives the time of day in UTC to the second', () => {
     expect(utcClock('2026-12-22T11:40:08Z')).toBe('11:40:08 UTC');
     expect(utcClock('2026-12-22T13:40:08+02:00')).toBe('11:40:08 UTC');
+  });
+});
+
+describe('count', () => {
+  it('agrees in French: 0 and 1 singular', () => {
+    expect(count(0, 'alerte', 'alertes')).toBe('0 alerte');
+    expect(count(1, 'alerte affichée', 'alertes affichées')).toBe('1 alerte affichée');
+    expect(count(3, 'alerte', 'alertes')).toBe('3 alertes');
   });
 });

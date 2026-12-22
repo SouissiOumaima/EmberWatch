@@ -13,7 +13,7 @@ Depuis la PR #22, `locate()` n'est plus un bouchon : c'est la version finale du 
 intersecte le rayon de visée du bas de la boîte avec le modèle numérique de terrain (méthode
 `DEM_RAY`) si les dalles du MNT sont dans `data/raw/dem` (ou dans `$EMBERWATCH_DEM_DIR`). Sinon,
 elle renvoie la position de la caméra avec une incertitude de ± 10 km, doublée si l'orientation
-de la caméra est incertaine (méthode `CAMERA_POSITION`, affichée « Camera position only ») [src/emberwatch/geolocation/locate.py].
+de la caméra est incertaine (méthode `CAMERA_POSITION`, affichée « Position de la caméra seulement ») [src/emberwatch/geolocation/locate.py].
 **La vidéo actuelle de la démo a été enregistrée sans MNT** : ses alertes montrent donc la
 position de la caméra, ± 10 km.
 

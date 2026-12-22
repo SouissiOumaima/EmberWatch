@@ -118,7 +118,7 @@ export default function Dashboard() {
           icon={Camera}
           label="Caméras du réseau"
           value={cameras.length}
-          hint="Fichier I5 ; l'état en ligne n'est pas encore remonté"
+          hint="Liste des caméras du projet ; leur état en ligne n'est pas encore remonté"
         />
       </div>
       {message && <Notice>{message}</Notice>}

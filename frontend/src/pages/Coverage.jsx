@@ -24,14 +24,14 @@ export default function Coverage() {
   const header = (
     <PageHeader
       title="Carte de couverture"
-      subtitle="Union des champs de vision des caméras du fichier I5, pour une portée donnée."
+      subtitle="Union des champs de vision des caméras du projet, pour une portée donnée."
     />
   );
   if (!cameras.length) {
     return (
       <>
         {header}
-        <EmptyState title="Aucune caméra">Le fichier I5 des caméras n'est pas chargé.</EmptyState>
+        <EmptyState title="Aucune caméra">La liste des caméras n'est pas chargée : vérifiez que l'API répond.</EmptyState>
       </>
     );
   }

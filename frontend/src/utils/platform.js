@@ -41,6 +41,11 @@ export function formatDay(value) {
   return Number.isNaN(d.getTime()) ? '—' : d.toISOString().slice(0, 10);
 }
 
+// « 0 alerte », « 1 alerte », « 2 alertes » (French: 0 and 1 take the singular)
+export function count(n, singular, plural) {
+  return `${n} ${n > 1 ? plural : singular}`;
+}
+
 export function formatPercent(value, digits = 0) {
   if (value == null || Number.isNaN(value)) return '—';
   return `${(value * 100).toFixed(digits).replace('.', ',')} %`;

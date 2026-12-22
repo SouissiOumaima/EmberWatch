@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Activity, Bell, Clock, Gauge, Radio, TriangleAlert } from 'lucide-react';
 import { getSystemHealth } from '../api/client.js';
 import { Loading, Notice, PageHeader, StatCard } from '../components/ui.jsx';
-import { formatDateTime, utcHourLabel } from '../utils/platform.js';
+import { count, formatDateTime, utcHourLabel } from '../utils/platform.js';
 import { LATENCY_REFERENCE, latencyRangeText } from '../utils/latency.js';
 import { reasonText, workerStatusSummary } from '../utils/workerStatus.js';
 
@@ -77,7 +77,7 @@ export default function Health() {
           icon={Gauge}
           label="Serveur → écran, en direct"
           value={lat ? ms(lat.median) : '—'}
-          hint={lat ? `médiane sur ${lat.count} affichage(s) · max ${ms(lat.max)} · dernière ${ms(lat.last)}` : 'aucune alerte affichée depuis le démarrage'}
+          hint={lat ? `médiane sur ${count(lat.count, 'affichage', 'affichages')} · max ${ms(lat.max)} · dernière ${ms(lat.last)}` : 'aucune alerte affichée depuis le démarrage'}
         />
       </div>
       <div className="card" data-testid="worker-status">
@@ -120,7 +120,7 @@ export default function Health() {
             <div
               key={h.hour}
               className="hour-bar"
-              title={`${utcHourLabel(h.hour)} : ${h.count} alerte(s)`}
+              title={`${utcHourLabel(h.hour)} : ${count(h.count, 'alerte', 'alertes')}`}
             >
               <span style={{ height: `${(h.count / peak) * 100}%` }} className={h.count ? '' : 'zero'} />
               <small>{new Date(h.hour).getUTCHours()}</small>
