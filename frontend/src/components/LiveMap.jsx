@@ -182,7 +182,7 @@ export default function LiveMap({
                     pathOptions={{ stroke: false, fillColor: probabilityColor(cell.p), fillOpacity: 0.3 + 0.45 * cell.p }}
                   >
                     <Tooltip sticky>
-                      {f.fire_event_id} · prévision du {f.issued_for} · p = {cell.p.toFixed(2).replace('.', ',')}
+                      {f.fire_event_id} · prévision pour le {f.issued_for} · p = {cell.p.toFixed(2).replace('.', ',')}
                       <br />
                       Modèle {f.model}
                     </Tooltip>
