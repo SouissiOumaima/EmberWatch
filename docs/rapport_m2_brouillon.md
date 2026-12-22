@@ -539,18 +539,25 @@ La carte montre deux feux différents, et la légende le dit
   syp-n de Santa Ynez Peak), avec le MNT et la calibration datée de la caméra mesurée par le
   membre 3 pour cette séquence (cap 22,43°, inclinaison −10,19°, au lieu de 0° et 0°)
   [src/emberwatch/geolocation/camera_calibrations.json, PR #44 ; option `--dated-calibrations`
-  du rejeu, comme celle du worker du membre 1, PR #46]. L'alerte YOLO se déclenche à +4 min et
-  est placée à 34,5627 N, −119,9581 (± 724 m avec les détections en cache, ± 725 m en direct,
-  `DEM_RAY`). La fiche de l'alerte affiche
-  [frontend/src/utils/referenceFires.js] : « Caméra calibrée sur le relief. Boîte YOLO (+4 min) : 0,67 km du point B (Wikipédia) ; tuile du détecteur temporel (+6 min) : 3,6 km. Une seule séquence : une illustration, pas une mesure de précision. » Les deux chiffres viennent du test de
-  Whittier du chapitre M5, qui compare avec le même étalonnage la boîte YOLO M2 de la démo
-  (+240 s, boîte serrée) et la tuile du détecteur temporel M3 (+360 s)
-  [docs/rapport/m5_geolocalisation.md] ;
+  du rejeu, comme celle du worker du membre 1, PR #46]. L'alerte YOLO se déclenche à +4 min
+  (+240 s, boîte de 273 × 95 px) et est placée à 34,5627 N, −119,9581, à 4,4 km de la caméra
+  (`DEM_RAY`, ± 724 m avec les détections en cache, ± 725 m en direct sur GPU : 724,3 m et
+  724,9 m en sortie de `locate()`) [`scripts/frame_detection/build_demo_mocks.py` ; rejeu sur GPU,
+  22 décembre]. Le **chiffre principal** de géolocalisation pour Whittier est celui du chapitre
+  M5 : l'erreur par rapport au point B (position Wikipédia) de la tuile du détecteur temporel M3 à
+  +360 s, **8,1 km** avec les paramètres nominaux de la caméra, puis **3,6 km** après étalonnage.
+  La boîte YOLO de Saher (+240 s) tombe à 0,67 km de B : ce résultat est **hors protocole, ce
+  n'est pas une précision** (une seule séquence, résultat qui dépend de quelques dizaines de
+  pixels et de l'inclinaison) [docs/rapport/m5_geolocalisation.md]. La fiche de l'alerte affiche
+  [frontend/src/utils/referenceFires.js] : « Caméra calibrée sur le relief. Boîte YOLO (+4 min) : 0,67 km du point B (Wikipédia) ; tuile du détecteur temporel (+6 min) : 3,6 km. Une seule séquence : une illustration, pas une mesure de précision. » ;
 - **prévision** : la prévision calibrée du membre 3 pour l'**Alisal Fire** (`fire_25639187`,
   pour le 13 octobre 2021), dans la couche de prévision. L'origine du feu (CAL FIRE) est à
   14,71 km de Santa Ynez Peak, dans le champ nominal de syp-w
   [scripts/frame_detection/alisal_scenario.py]. FIgLib ne contient aucune image de ce feu : il
-  n'est jamais présenté comme une détection.
+  n'est jamais présenté comme une détection. Ce feu est un choix de démo : la prévision de ce
+  jour-là n'a pas été évaluée à part [docs/demo.md]. Saher montre l'Alisal Fire ; l'exemple
+  d'export I6 du chapitre M6 est un autre feu (`fire_25410483`, prévision du 15 août 2021)
+  [docs/rapport/m6_prevision.md].
 
 Les alertes de syp-w (autres séquences de Santa Ynez Peak) restent à la position de la caméra,
 ± 10 km : sans calibration, l'inclinaison nominale de 0° place la fumée au-dessus de l'horizon.
@@ -630,7 +637,10 @@ dans `develop` :
   et le backend, fusionnés dans `develop` avec la PR #35
   [contracts/openapi.yaml, docs/model_cards/m4_false_alarms.md].
 - La position n'est fiable que pour les caméras calibrées : seule la séquence Whittier 2017 a une
-  calibration datée ; syp-w reste à ± 10 km (section 5).
+  calibration datée ; syp-w reste à ± 10 km (section 5). Même calibrée, la position n'est
+  illustrée que sur cette séquence : 3,6 km d'erreur par rapport au point B pour la tuile M3
+  (8,1 km sans étalonnage) ; les 0,67 km de la boîte YOLO de la démo sont hors protocole
+  [docs/rapport/m5_geolocalisation.md].
 - La prévision ne part pas de la position de l'alerte. La démonstration montre deux feux de deux
   années différentes : la détection du feu de Whittier (2017) et la prévision du feu d'Alisal
   (2021).

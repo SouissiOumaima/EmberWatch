@@ -293,7 +293,9 @@ La prévision de la démo est celle de l'Alisal Fire (`i6_calibrated_santa_barba
 (hors Git, `FORECASTS_DIR`). L'API la lit au démarrage ; la carte l'affiche dans la couche
 « Prévision de propagation », autour de Santa Ynez Peak. L'ancienne prévision
 (`i6_calibrated.zip`, `fire_25410483`, nord de la Californie) est rangée dans
-`data/forecasts_archive/`.
+`data/forecasts_archive/`. Saher montre donc l'Alisal Fire, alors que l'exemple d'export I6 du
+chapitre M6 d'Oumaima est cet autre feu (`fire_25410483`, prévision du 15 août 2021)
+[docs/rapport/m6_prevision.md].
 
 ## Options utiles
 
@@ -413,9 +415,14 @@ est placée à 18 km au nord. La fiche de l'alerte affiche, sous la position :
 
 > « Caméra calibrée sur le relief. Boîte YOLO (+4 min) : 0,67 km du point B (Wikipédia) ; tuile du détecteur temporel (+6 min) : 3,6 km. Une seule séquence : une illustration, pas une mesure de précision. »
 
-Les deux chiffres sont ceux du chapitre M5 (test de Whittier) : distance au point de référence B
-pour la boîte YOLO M2 de la démo (+240 s) et pour la tuile du détecteur temporel M3 (+360 s), avec
-le même étalonnage. La phrase n'est affichée que pour cette alerte, à cette position.
+Les deux chiffres viennent du chapitre M5 (test de Whittier), avec le même étalonnage. Le
+**chiffre principal** de ce chapitre est l'erreur par rapport au point B (position Wikipédia) de
+la tuile du détecteur temporel M3 à +360 s : **8,1 km** avec les paramètres nominaux de la caméra,
+**3,6 km** après étalonnage. La boîte YOLO de Saher (+240 s, 273 × 95 px) tombe à 0,67 km de B :
+c'est **hors protocole, pas une précision**. La phrase n'est affichée que pour cette alerte, à
+cette position. L'incertitude vient de `locate()` : 724,3 m avec les détections en cache (mode
+maquette, `build_demo_mocks.py`), 724,9 m en direct sur GPU, affichés ± 724 m et ± 725 m
+(vérifié le 22 décembre).
 
 **Crédit des images.** Les images de preuve sont des images FIgLib (CC BY-NC 4.0) : la plateforme
 affiche sous chacune « Data courtesy of HPWREN, University of California San Diego
