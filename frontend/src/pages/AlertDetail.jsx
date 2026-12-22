@@ -54,8 +54,9 @@ function TriangulationCard({ t }) {
             <dd>{t.ranges_m.map(km).join(' et ')}</dd>
           </dl>
           <p className="muted small">
-            Azimut = cap de la caméra + position de la boîte dans l'image (champ horizontal I5) ;
-            l'incertitude vient de la largeur de la boîte. Le cap I5 lui-même n'est pas vérifié.
+            Azimut = cap de la caméra + position de la boîte dans l'image (champ horizontal I5).
+            L'ellipse à 95 % ne couvre que la largeur de la boîte, pas l'erreur de cap : le cap I5
+            lui-même n'est pas vérifié.
           </p>
         </>
       ) : (
@@ -79,7 +80,7 @@ function TriangulationLayer({ t, cameras }) {
         <Polyline key={c.camera_id} positions={[[c.lat, c.lon], [t.lat, t.lon]]} pathOptions={{ color, weight: 1.5, dashArray: '3 5' }} />
       ))}
       <Polygon positions={t.polygon} pathOptions={{ color, weight: 2, fillOpacity: 0.12 }}>
-        <Tooltip sticky>Ellipse d'incertitude à 95 %</Tooltip>
+        <Tooltip sticky>Ellipse à 95 % : largeur de la boîte seulement, pas l'erreur de cap</Tooltip>
       </Polygon>
       <CircleMarker center={[t.lat, t.lon]} radius={6} pathOptions={{ color: '#fff', weight: 2, fillColor: color, fillOpacity: 1 }}>
         <Tooltip>Position triangulée</Tooltip>
