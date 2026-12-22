@@ -906,6 +906,12 @@ tbody tr:hover {
   min-width: 0;
 }
 
+.topbar-parent {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
 .topbar-title strong {
   color: var(--text);
   font-weight: 600;
@@ -3508,6 +3514,15 @@ a.user-chip:focus-visible {
     text-overflow: ellipsis;
     white-space: nowrap;
     flex: 1 1 auto;
+  }
+  /* On a phone only the page name stays, cut with an ellipsis if needed. */
+  .topbar-parent {
+    display: none;
+  }
+  .topbar-title strong {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .content {
     padding: 1rem 1rem 2rem;
