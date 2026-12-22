@@ -8,6 +8,8 @@ import {
   formatDateTime,
   formatDuration,
   sortByUrgency,
+  utcClock,
+  utcHourLabel,
 } from './platform.js';
 
 const base = {
@@ -114,5 +116,20 @@ describe('statistics', () => {
     const s = computeStats([base], []);
     expect(s.confirmationRate).toBeNull();
     expect(s.meanDecisionDelayMs).toBeNull();
+  });
+});
+
+describe('utcHourLabel', () => {
+  it('gives the hour in UTC, whatever the time zone of the PC', () => {
+    expect(utcHourLabel('2026-12-22T12:00:00Z')).toBe('12 h UTC');
+    expect(utcHourLabel('2026-12-22T14:00:00+02:00')).toBe('12 h UTC');
+    expect(utcHourLabel('2026-12-22T03:00:00Z')).toBe('03 h UTC');
+  });
+});
+
+describe('utcClock', () => {
+  it('gives the time of day in UTC to the second', () => {
+    expect(utcClock('2026-12-22T11:40:08Z')).toBe('11:40:08 UTC');
+    expect(utcClock('2026-12-22T13:40:08+02:00')).toBe('11:40:08 UTC');
   });
 });

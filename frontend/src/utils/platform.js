@@ -201,3 +201,15 @@ export function computeStats(alerts, decisions) {
 }
 
 export { describeLocation };
+
+// Hour of a server timestamp in UTC, like every other time of the platform (not the PC's hour).
+export function utcHourLabel(iso) {
+  return `${String(new Date(iso).getUTCHours()).padStart(2, '0')} h UTC`;
+}
+
+// Time of day of a server timestamp, in UTC, to the second: « 11:40:08 UTC ».
+export function utcClock(iso) {
+  const d = new Date(iso);
+  const two = (n) => String(n).padStart(2, '0');
+  return `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}:${two(d.getUTCSeconds())} UTC`;
+}
