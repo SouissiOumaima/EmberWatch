@@ -115,7 +115,14 @@ démonstration ; ils ne sont **pas** affichés à l'écran de connexion :
 | Opérateur | `operateur` | `emberwatch-operateur` | Tableau de bord, alertes, caméras, Tunisie ; confirmer ou rejeter |
 | Admin | `admin` | `emberwatch-admin` | En plus : analyse, labo du seuil, couverture, santé, journal d'audit, utilisateurs, caméras |
 
-`EMBERWATCH_DEMO_ACCOUNTS=0` empêche leur création. Le mode sans serveur du tableau de bord
+`EMBERWATCH_DEMO_ACCOUNTS=0` empêche leur création. **Hors démo, ces deux comptes ne doivent pas
+rester actifs** : leurs mots de passe sont publics (ce fichier, `accounts.py`). La variable ne joue
+qu'à la création de la base. Avec `EMBERWATCH_DEMO_ACCOUNTS=0` sur une base neuve, l'API démarre
+sans aucun compte, et l'API n'a pas encore de commande pour créer le premier admin : personne ne
+pourrait valider les inscriptions. Pour une base réelle, en attendant : lancer une fois sans la
+variable, créer son vrai compte par `/inscription`, le valider en admin avec `admin`, puis
+désactiver `admin` et `operateur` dans **Utilisateurs** ; ensuite, lancer l'API avec
+`EMBERWATCH_DEMO_ACCOUNTS=0`. Le mode sans serveur du tableau de bord
 (`VITE_USE_MOCKS=true`) connaît les mêmes comptes.
 
 **Créer un compte** (`/inscription`) : nom, e-mail, mot de passe (au moins 10 caractères, une
@@ -208,7 +215,8 @@ le téléphone et la plateforme l'indique. Rien n'est déployé : le PC sert la 
 **Triangulation** : quand deux caméras différentes ont une alerte à moins de 10 minutes
 (`TRIANGULATION_WINDOW_MIN`), le détail de l'alerte croise leurs lignes de visée (cap I5 +
 position de la boîte dans l'image + champ horizontal) et donne la position avec une ellipse à
-95 % ; sinon la position reste approximative à ± 10 km. Portée maximale :
+95 %. Cette ellipse ne couvre que la largeur de la boîte, pas l'erreur de cap (le cap I5 n'est pas
+vérifié), et la fiche de l'alerte le dit à côté ; sinon la position reste approximative à ± 10 km. Portée maximale :
 `TRIANGULATION_MAX_RANGE_KM` (40 km par défaut).
 
 Raccourcis clavier (aide : touche `?`) : `Ctrl K` palette de commandes (aller à une page, ouvrir
@@ -323,7 +331,9 @@ feux différents, et l'écran le dit (légende de la carte) :
   vraie alerte M2 ;
 - **prévision** : la prévision calibrée d'Oumaima pour l'**Alisal Fire** (`fire_25639187`, pour le
   2021-10-13, modèle `convlstm-spread@convlstm-v1-cal`), affichée dans la couche « Prévision de
-  propagation ». 2021 est l'année de test de son pli 1 : le modèle n'a pas vu ce feu.
+  propagation ». 2021 est l'année de test de son pli 1 : le modèle n'a pas vu ce feu. Ce feu est
+  un choix de démo, pour sa proximité avec Santa Ynez Peak : la prévision de ce jour-là n'a pas été
+  évaluée à part, et la démo ne lui attribue aucune mesure de qualité.
 
 FIgLib ne contient aucune image de l'Alisal Fire (ni `contracts/figlib_splits.csv`, ni l'index
 FIgLib en ligne), et l'archive HPWREN n'était pas accessible (20 décembre 2026) : ce feu n'est
@@ -354,7 +364,7 @@ python -u scripts/frame_detection/demo_replay.py --wait --dated-calibrations --s
 à 4,4 km de la caméra ; sans l'option, la même alerte
 est placée à 18 km au nord. La fiche de l'alerte affiche, sous la position :
 
-> « Caméra calibrée sur le relief : 0,67 km du point de référence avec la boîte YOLO, 3,6 km avec la tuile du détecteur temporel. Une seule séquence : une illustration, pas une mesure de précision. »
+> « Caméra calibrée sur le relief. Boîte YOLO (+4 min) : 0,67 km du point B (Wikipédia) ; tuile du détecteur temporel (+6 min) : 3,6 km. Une seule séquence : une illustration, pas une mesure de précision. »
 
 Les deux chiffres sont ceux du chapitre M5 (test de Whittier) : distance au point de référence B
 pour la boîte YOLO M2 de la démo (+240 s) et pour la tuile du détecteur temporel M3 (+360 s), avec
@@ -362,12 +372,15 @@ le même étalonnage. La phrase n'est affichée que pour cette alerte, à cette 
 
 **Crédit des images.** Les images de preuve sont des images FIgLib (CC BY-NC 4.0) : la plateforme
 affiche sous chacune « Data courtesy of HPWREN, University of California San Diego
-(https://www.hpwren.ucsd.edu/) » ; la vidéo et les slides doivent le garder visible.
+(https://www.hpwren.ucsd.edu/) » ; la vidéo et les slides doivent le garder visible. HPWREN demande
+aussi, dans toute publication, la phrase reprise dans le rapport : « HPWREN data are not intended
+to be used as a decision-making tool, or as a replacement for such tools. » Elle accompagne le
+crédit dans les slides et au générique de la vidéo.
 
 **Mode maquette.** Sans API (`VITE_USE_MOCKS=true`), le tableau de bord montre le même scénario :
 caméras syp-n et syp-w, l'alerte Whittier produite par le vrai pipeline (détections M2 en cache,
 règle 2 sur 5, calibration datée, `locate()` avec le MNT) et la grille de la prévision Alisal,
-calculée par le lecteur de raster de l'API ; tout est régénéré par
+calculée par le lecteur de raster de l'API ; tout est recalculé par
 `python scripts/frame_detection/build_demo_mocks.py`. Les anciennes caméras tunisiennes CAM-01 à
 CAM-07 ne restent que dans l'exemple du contrat (`contracts/examples/`, non modifié) ; sur
 l'accueil, l'illustration de la Tunisie porte la mention « Caméras simulées ».
