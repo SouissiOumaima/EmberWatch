@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { canMoveTo, imageDateFromFrame, isLocalOrigin, itineraryUrl, missionLabel, missionStep } from './missions.js';
+import { canMoveTo, imageDateFromFrame, isLocalOrigin, itineraryUrl, missionAlert, missionLabel, missionStep } from './missions.js';
 
 describe('missions', () => {
   it('orders the statuses and only moves forward', () => {
@@ -28,5 +28,22 @@ describe('missions', () => {
     expect(imageDateFromFrame('x/1532980000_-00060.jpg').getUTCFullYear()).toBe(2018);
     expect(imageDateFromFrame('frame.jpg')).toBeNull();
     expect(imageDateFromFrame(undefined)).toBeNull();
+  });
+});
+
+describe('missionAlert', () => {
+  const mission = { alert_id: '14cdc715-0000-4000-8000-000000000000' };
+  it('links a mission to its alert when this server has it', () => {
+    const shown = missionAlert(mission, { [mission.alert_id]: { camera_id: 'syp-n-mobo-c' } }, false);
+    expect(shown).toEqual({ title: 'Caméra syp-n-mobo-c', link: `/plateforme/alertes/${mission.alert_id}`, note: null });
+  });
+  it('explains a mission whose alert was lost with a restart, without a dead link', () => {
+    const shown = missionAlert(mission, {}, false);
+    expect(shown.link).toBeNull();
+    expect(shown.title).toBe('Alerte 14cdc715');
+    expect(shown.note).toContain('perdues au redémarrage');
+  });
+  it('says nothing while the alerts are loading', () => {
+    expect(missionAlert(mission, {}, true).note).toBeNull();
   });
 });

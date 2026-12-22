@@ -189,6 +189,13 @@ triangulation restent lisibles sans compte : la page terrain s'en sert avec son 
 | Caméras | `/plateforme/cameras` |
 | Tunisie | `/plateforme/tunisie` |
 | Missions terrain · Rejeu · Rapport de garde | `/plateforme/missions` · `/plateforme/rejeu` · `/plateforme/rapport-de-garde` |
+
+Une mission ne revient jamais en arrière (créée → en route → sur place → maîtrisé ; une étape
+peut être sautée). Les missions sont gardées dans la base des comptes, les alertes en mémoire :
+après un redémarrage de l'API, une mission dont l'alerte n'existe plus l'indique, sans lien.
+La fiche d'une alerte et la liste des alertes disent quel détecteur l'a produite (champ
+`models` de l'alerte : M2, YOLO + SAHI, pour le rejeu de démonstration ; M3, détecteur
+temporel, pour le worker du membre 1).
 | Mon profil | `/plateforme/profil` |
 | Analyse · Labo du seuil · Couverture (admin) | `/plateforme/analyse` · `/plateforme/labo-seuil` · `/plateforme/couverture` |
 | Santé du système · Journal d'audit · Utilisateurs (admin) | `/plateforme/sante` · `/plateforme/journal` · `/plateforme/utilisateurs` |

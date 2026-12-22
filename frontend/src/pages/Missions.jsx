@@ -5,12 +5,12 @@ import { MissionProgress } from '../components/MissionPanel.jsx';
 import { EmptyState, Notice, PageHeader } from '../components/ui.jsx';
 import { useLive } from '../state/live.jsx';
 import { useMissions } from '../state/missions.jsx';
-import { missionLabel } from '../utils/missions.js';
+import { missionAlert, missionLabel } from '../utils/missions.js';
 import { formatDateTime } from '../utils/platform.js';
 
 export default function Missions() {
   const { missions, error } = useMissions();
-  const { alerts } = useLive();
+  const { alerts, loading } = useLive();
   const byId = Object.fromEntries(alerts.map((a) => [a.alert_id, a]));
   return (
     <>
@@ -28,15 +28,18 @@ export default function Missions() {
       ) : (
         <div className="mission-list">
           {missions.map((m) => {
-            const alert = byId[m.alert_id];
+            const shown = missionAlert(m, byId, loading);
             return (
               <article key={m.id} className="card mission-card">
                 <header>
-                  <strong>{alert ? `Caméra ${alert.camera_id}` : `Alerte ${m.alert_id.slice(0, 8)}`}</strong>
-                  <Link to={`/plateforme/alertes/${m.alert_id}`} className="small">
-                    Voir l'alerte
-                  </Link>
+                  <strong>{shown.title}</strong>
+                  {shown.link && (
+                    <Link to={shown.link} className="small">
+                      Voir l'alerte
+                    </Link>
+                  )}
                 </header>
+                {shown.note && <p className="muted small">{shown.note}</p>}
                 <MissionProgress status={m.status} />
                 <ol className="mission-history small">
                   {m.history.map((h, i) => (
