@@ -8,16 +8,34 @@ export function median(values) {
   return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
 }
 
-// `alerts`: Alert records; `decisions`: GET /decisions rows (received_at, decided_at, operator…).
+// `alerts`: Alert records; `decisions`: GET /decisions rows (received_at, decided_at, operator…),
+// which list decided alerts only; `receivedById`: reception times of every alert, decided or not
+// (GET /alerts-timeline), so that a pending alert is counted too.
 // An alert belongs to the shift when it was received in [from, to]; one with no reception time
 // (not recorded by this server) is left out and counted apart.
-// A datetime-local field has minute precision: its end includes the whole minute, so an alert
-// received during the current minute is not left out of a report that ends "now".
-export function endOfMinute(localValue) {
-  return new Date(new Date(localValue).getTime() + 59_999).toISOString();
+
+// The period fields are in UTC, like every time of the platform: value of a datetime-local
+// field <-> instant.
+export function utcInput(date) {
+  return date.toISOString().slice(0, 16);
 }
 
-export function shiftReport(alerts, decisions, from, to, operator = '') {
+// null when the field is empty or incomplete
+export function fromUtcInput(value) {
+  // checked by hand: V8 reads ':00Z' as 1 January 2000 instead of an invalid date
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value ?? '')) return null;
+  const d = new Date(`${value}:00Z`);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+// A datetime-local field has minute precision: its end includes the whole minute, so an alert
+// received during the current minute is not left out of a report that ends "now".
+export function endOfMinute(utcValue) {
+  const start = fromUtcInput(utcValue);
+  return start && new Date(new Date(start).getTime() + 59_999).toISOString();
+}
+
+export function shiftReport(alerts, decisions, from, to, operator = '', receivedById = new Map()) {
   const start = ms(from);
   const end = ms(to);
   const byAlert = new Map(decisions.map((d) => [d.alert_id, d]));
@@ -25,7 +43,7 @@ export function shiftReport(alerts, decisions, from, to, operator = '') {
   let unrecorded = 0;
   alerts.forEach((a) => {
     const d = byAlert.get(a.alert_id);
-    const received = ms(d?.received_at ?? a.received_at);
+    const received = ms(d?.received_at ?? receivedById.get(a.alert_id) ?? a.received_at);
     if (received == null) {
       unrecorded += 1;
       return;
