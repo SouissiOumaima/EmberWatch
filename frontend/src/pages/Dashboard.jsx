@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, Camera, CheckCircle2, CloudSun, ExternalLink, XCircle } from 'lucide-react';
 import LiveMap from '../components/LiveMap.jsx';
 import { useToast } from '../components/Toasts.jsx';
@@ -68,6 +68,7 @@ export default function Dashboard() {
   const [message, setMessage] = useState(null);
   const toast = useToast();
   const navigate = useNavigate();
+  const location = useLocation();
   const queue = useMemo(() => sortByUrgency(alerts), [alerts]);
   const counts = useMemo(
     () => ({
@@ -131,6 +132,9 @@ export default function Dashboard() {
           hint="Liste des caméras du projet ; leur état en ligne n'est pas encore remonté"
         />
       </div>
+      {location.state?.denied && (
+        <Notice kind="error">Cette page est réservée aux administrateurs : retour au tableau de bord.</Notice>
+      )}
       {message && <Notice>{message}</Notice>}
       <div className="dashboard-grid">
         <div className="card map-card" data-tour="map">

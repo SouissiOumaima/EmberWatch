@@ -46,6 +46,9 @@ export default function Login() {
           compte.
         </Notice>
       )}
+      {location.state?.from && !location.state?.registered && !error && (
+        <Notice>Connectez-vous pour ouvrir cette page.</Notice>
+      )}
       {error && <Notice kind="error">{error}</Notice>}
       <form onSubmit={submit} noValidate>
         <FloatField

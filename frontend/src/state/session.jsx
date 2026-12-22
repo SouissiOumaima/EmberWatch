@@ -96,7 +96,7 @@ export function RequireAuth({ children, admin = false }) {
   const location = useLocation();
   if (checking) return <Loading variant="spinner" label="Vérification de la session…" />;
   if (!user) return <Navigate to="/connexion" replace state={{ from: location.pathname }} />;
-  if (admin && !isAdmin) return <Navigate to="/plateforme" replace />;
+  if (admin && !isAdmin) return <Navigate to="/plateforme" replace state={{ denied: location.pathname }} />;
   return children;
 }
 
