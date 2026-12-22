@@ -41,7 +41,8 @@ def reset_email(name: str, link: str, minutes: int) -> tuple[str, str, str]:
         "Une réinitialisation du mot de passe de votre compte Saher a été demandée.\n"
         f"Ouvrez ce lien (valable {minutes} minutes, une seule fois) :\n{link}\n\n"
         "Si vous n'êtes pas à l'origine de cette demande, ignorez ce message.\n\n"
-        "Saher, veille sur nos forêts de jour ; la nuit, la détection est suspendue (plateforme du projet EmberWatch)."
+        "Saher, veille sur nos forêts de jour ; la nuit, la détection est suspendue "
+        "(plateforme du projet EmberWatch)."
     )
     html = Template(TEMPLATE.read_text(encoding="utf-8")).substitute(
         name=escape(name), link=escape(link), minutes=minutes
