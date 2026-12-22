@@ -408,7 +408,9 @@ PC de Hadil, CPU, une exécution (encodeur + M3, par image) :
 - **La boîte d'une alerte est une tuile entière** (224 px, soit 370 × 330 px dans une image de 3072 × 2048), pas
   une boîte serrée sur la fumée. `locate()` vise le bas-centre de la boîte : quand le bas de la tuile tombe sous la
   base du panache, sur un relief plus proche, la position calculée est trop près de la caméra. Sur le feu de
-  Whittier (test quasi indépendant du membre 3, chapitre M5), le bas de la tuile est environ 100 px sous la base
+  Whittier (test quasi indépendant du membre 3, chapitre M5 ; alerte du worker dans la configuration de la démo,
+  c'est-à-dire le modèle de référence ResNet-34 image seule avec la règle calibrée, à +360 s ; M3 alerte sur
+  cette séquence à +420 s), le bas de la tuile est environ 100 px sous la base
   visible du panache et touche la crête du premier plan à 1,4 km de la caméra, alors que le feu est à 5,0 km :
   l'erreur passe de 8,1 km avec les paramètres nominaux de la caméra à 3,6 km après son étalonnage, et c'est
   surtout une erreur de distance. Pistes : viser le point de fumée le plus bas dans la tuile (carte des scores ou
