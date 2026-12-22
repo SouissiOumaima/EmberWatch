@@ -134,6 +134,15 @@ test('an alert is shown with its evidence frames and its position uncertainty', 
   await page.screenshot({ path: path.join(SHOTS, '02_detail_alerte.png') });
 });
 
+test('without Internet the map says so and the alert stays usable', async ({ page }) => {
+  // basemap tiles fail from now on (page routes win over the context's simulated tiles)
+  await page.route(/\/tile\/\d+\/\d+\/\d+/, (route) => route.abort('internetdisconnected'));
+  await page.locator('.alert-card', { hasText: 'CAM-03' }).getByRole('link', { name: /Voir le détail/ }).click();
+  await expect(page.locator('.map-offline')).toContainText("pas d'accès à Internet");
+  await expect(page.locator('.evidence-frame')).toHaveCount(4);
+  await expect(page.getByRole('button', { name: /Confirmer/ })).toBeEnabled();
+});
+
 test('the output of locate() (camera position) is shown as a coarse position', async ({
   page,
 }) => {

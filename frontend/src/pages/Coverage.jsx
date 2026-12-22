@@ -8,6 +8,7 @@ import { useLive } from '../state/live.jsx';
 import { usePrefs } from '../state/session.jsx';
 import { DEFAULT_RANGE_KM, camerasBounds, coverageGrid } from '../utils/coverage.js';
 import MapFocus from '../components/MapFocus.jsx';
+import BasemapStatus from '../components/BasemapStatus.jsx';
 
 const CELLS = 40;
 
@@ -67,6 +68,7 @@ export default function Coverage() {
         <MapContainer bounds={bounds} className="map" scrollWheelZoom preferCanvas>
           <TileLayer url={base.url} attribution={base.attribution} maxNativeZoom={base.maxNativeZoom} maxZoom={18} />
           <MapFocus />
+        <BasemapStatus />
           {grid.cells
             .filter((c) => !c.covered)
             .map((c) => (
