@@ -427,6 +427,11 @@ cd frontend
 npx playwright test e2e/demo.spec.js
 ```
 
+Les tests de bout en bout n'ont pas besoin d'Internet : les tuiles de la carte sont remplacées
+par une tuile grise unie, et toute autre requête externe est refusée
+([frontend/e2e/helpers.js](../frontend/e2e/helpers.js)). Seule la vidéo
+(`demo_video.spec.js`) garde le vrai fond de carte.
+
 Captures (hors Git) dans `data/interim/screenshots/` : `08_demo_avant_alerte.png`,
 `09_demo_alerte_recue.png` et `10_demo_carte_alerte.png`.
 

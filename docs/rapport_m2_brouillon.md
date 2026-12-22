@@ -398,6 +398,10 @@ motif de rejet au journal [notes personnelles, hors dépôt]. Le moteur Docker D
 étant en erreur [notes personnelles, hors dépôt], les deux tests PostGIS sur une base réelle
 [tests/test_alerts_create_postgres.py] ont été exécutés par le membre 1 sur son poste : ils
 réussissent tous les deux [résultat transmis par le membre 1, sans journal dans le dépôt].
+Le 22 décembre, le moteur Docker ne répondait toujours pas sur ce poste (aucun processus Docker
+Desktop actif) : la démonstration n'y a pas tourné sur une base PostGIS, et la conservation d'une
+alerte et de sa décision après un redémarrage du backend n'y a pas été vérifiée
+[`docker info`, 22 décembre].
 
 État des fusions au 18 décembre : la préparation de D-Fire (PR #17), la correction des modèles
 de base de données (PR #21), les corrections de relecture (PR #33), la persistance avec
@@ -453,11 +457,14 @@ une carte [frontend/]. Les fonctions ajoutées dans la dernière phase sont les 
   backend, la couche de prévision restant désactivée lorsqu'aucun raster n'est disponible
   [frontend/src/api/client.js].
 
-Le tableau de bord est couvert par 86 tests unitaires (Vitest) et par 12 tests de bout en bout
+Le tableau de bord est couvert par 94 tests unitaires (Vitest) et par 12 tests de bout en bout
 exécutés dans un navigateur réel (Playwright, Chrome sans interface) contre le backend en mémoire,
 dont 11 lancés à chaque exécution et 1, l'enregistrement de la vidéo, à la demande
 [frontend/e2e/dashboard.spec.js, demo.spec.js, latency.spec.js, saher.spec.js, demo_video.spec.js ;
-`npx vitest run` et `npx playwright test`, 21 décembre ; 18 décembre : 28 et 6]. Les premiers tests de bout en bout vérifient l'affichage d'une alerte avec ses
+`npx vitest run` et `npx playwright test`, 22 décembre ; 18 décembre : 28 et 6]. Ces tests ne
+dépendent pas d'Internet : chaque tuile de la carte est remplacée par une tuile grise unie et
+toute autre requête externe est refusée [frontend/e2e/helpers.js] ; seul l'enregistrement de la
+vidéo garde le vrai fond de carte. Les premiers tests de bout en bout vérifient l'affichage d'une alerte avec ses
 preuves et son incertitude, l'affichage grossier de la sortie actuelle de `locate()` pour une
 caméra réelle (± 20 km), l'obligation de choisir un motif de rejet et sa transmission au
 backend, et le passage de l'indicateur de « Live » à « Reconnecting » puis à nouveau à « Live »
@@ -634,6 +641,9 @@ dans `develop` :
   contrat I3 [contracts/openapi.yaml].
 - L'envoi des alertes par le worker (`POST /alerts`) et le flux en direct (`/ws/alerts`) restent
   sans session : le contrat I3 ne prévoit pas d'authentification.
+- La démonstration n'a tourné qu'avec les alertes en mémoire : le stockage PostGIS n'a pas été
+  essayé sur le poste du membre 2 (moteur Docker hors service), ni la conservation d'une alerte et
+  de sa décision après un redémarrage du backend (section 4).
 - Aucun essai M3 → Saher n'est encore prouvé : la démonstration utilise le détecteur image par
   image M2. Le worker du membre 1 sait envoyer ses alertes à l'API, mais ses poids ne sont pas sur
   le PC du membre 2.
