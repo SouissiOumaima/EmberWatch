@@ -1,0 +1,41 @@
+# Alarm rule after YOLO frozen on FIgLib val (docs/m2_regles_alarme.md). Do not edit:
+# the test was run once with this rule.
+frozen_at: '2026-12-22T18:09:03Z'
+protocol: docs/m2_regles_alarme.md
+rule:
+  tau_on: 0.1534
+  tau_off: 0.05
+  k: 2
+  n: 5
+  spatial: true
+  fixed_presence: null
+baseline:
+  tau_on: 0.1534
+  tau_off: 0.1534
+  k: 2
+  n: 5
+  spatial: false
+  fixed_presence: null
+val:
+  rule:
+    false_alarms: 40
+    camera_days: 2.0064988425925927
+    false_alarms_per_camera_day: 19.935222064875994
+    recall: 0.7621130551816958
+    precision: 0.6615070093457944
+    detected: 66
+    n_sequences: 74
+    detection_rate: 0.8918918918918919
+    median_delay_min: 3.0
+  baseline:
+    false_alarms: 46
+    camera_days: 2.0064988425925927
+    false_alarms_per_camera_day: 22.925505374607393
+    recall: 0.7059219380888291
+    precision: 0.6997998665777185
+    detected: 66
+    n_sequences: 74
+    detection_rate: 0.8918918918918919
+    median_delay_min: 3.0
+val_cache_sha256: 608a7618bf9916b1dd05bead3f15c6356077513515d20639afab6a606ab27ea5
+grid_size: 216
