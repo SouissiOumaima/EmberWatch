@@ -95,10 +95,9 @@ totalement aveugle à ce choix. Les deux résultats sont rapportés.
 Le fichier I4 transmis au membre 1 contient le score de persistance « 2 sur 5 » de chaque image
 de test (5 611 lignes, version `yolo-smoke-sahi-k2of5@0.1`, SHA-256
 `41b2b71fe4c50110d98d0646d46ec685738daea6e97848bdc06f5b6ef86d86c3`)
-[data/processed/frame_detection/figlib_persistence_report.json]. **[À COMPLÉTER : date d'envoi
-au membre 1 et confirmation de réception. Note : date inconnue, aucune trace de l'envoi dans le
-dépôt ; le chapitre M3 indique que la comparaison avec M2 a été calculée par le membre 2 avec le
-`evaluate.py` du membre 1 (docs/rapport/m3_detection_temporelle.md, section 4).]**
+[data/processed/frame_detection/figlib_persistence_report.json]. Le membre 1 l'a reçu le
+10 décembre 2026 par e-mail et a envoyé le même jour au membre 2 ses prédictions de la référence
+ResNet-34 et de M3 (validation et test), utilisées à la section 3.3 ter.
 
 ### 2.5 Résultats
 
@@ -243,10 +242,22 @@ confiance supérieure ou égale à 0,05 et reçoivent un score nul, traité comm
 [docs/model_cards/m4_false_alarms.md]. Avec 74 séquences, une séquence représente 1,4 point de
 rappel et aucun test de significativité n'a été mené. La ligne « 2 sur 5 » applique la règle du
 membre 1 à des scores déjà persistants (double persistance) et n'est donnée qu'à titre indicatif.
-Ces valeurs ne se comparent pas au tableau de référence de M2 (règle 2 sur 5 relancée à
-l'ignition, comme au §2.5, mais seuil choisi par F1 image par image). Une première évaluation, qui cherchait le seuil parmi les
+Une première évaluation, qui cherchait le seuil parmi les
 scores observés plutôt que sur la grille du membre 1, donnait pour M2 image seule un seuil de
 0,413 et un F1 de 0,851 ; elle est remplacée par le tableau ci-dessus.
+
+**Pourquoi M2 a deux séries de chiffres.** Les deux séries partent des mêmes scores de test de M2
+et comptent les fausses alarmes de la même façon : une alerte avant l'heure d'ignition, rapportée
+au temps de caméra observé avant cette heure. Ce qui change, c'est le réglage choisi sur la
+validation : mon protocole prend la règle 2 sur 5 et le seuil 0,1534 (meilleur F1 image par
+image), d'où 23,9 fausses alarmes par caméra-jour et 72 feux sur 74 ; celui du membre 1 prend la
+règle 2 sur 3 et le seuil 0,40 (meilleur F1 de séquence), d'où 7,8 fausses alarmes, 63 feux sur 74
+et un F1 de 0,846. C'est surtout le seuil qui joue : au même seuil 0,1534, la règle 2 sur 3
+détecte aussi 72 feux sur 74, avec 26,6 fausses alarmes par caméra-jour ; un seuil plus bas
+détecte plus de feux mais déclenche plus de fausses alarmes. [recalculé le 22 décembre avec
+`emberwatch.temporal_detection.evaluate.sequence_metrics` du membre 1 sur
+data/processed/frame_detection/frame_predictions_frame_test.csv ;
+src/emberwatch/frame_detection/persistence_baseline.py, `sequence_metrics`]
 
 ### 3.4 Galerie des erreurs et protocole de validation
 
@@ -696,7 +707,16 @@ dans `develop` :
   pour le modèle de référence et pour M3 : la chaîne fonctionne, mais l'alerte de M3 n'y est
   localisée qu'à la position de la caméra (± 10 km), et la règle calibrée a été reconstruite à
   partir des paramètres publiés. La démonstration principale reste celle du détecteur M2.
-- **[À COMPLÉTER : perspectives retenues avec l'équipe.]**
+**Perspectives (à valider par l'équipe).**
+
+- Ajouter la cohérence de position entre images à la règle de persistance, pour exiger une
+  détection « au même endroit » (section 2.7).
+- Calibrer les autres caméras, à commencer par syp-w, et mesurer l'erreur de position sur
+  plusieurs séquences et non sur la seule séquence Whittier (section 5).
+- Faire tourner la démonstration sur PostGIS, avec un redémarrage du backend pour vérifier que les
+  alertes et les décisions sont conservées (section 4).
+- Faire partir la prévision de la position de l'alerte, sur un même feu, au lieu de montrer deux
+  feux de deux années différentes.
 
 ## Annexe : reproduction
 
