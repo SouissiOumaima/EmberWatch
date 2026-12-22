@@ -624,6 +624,44 @@ dans `develop` :
   des modèles du membre 1 et les exports réels du membre 3 ne sont pas sur le poste du membre 2.
   L'essai valide donc les interfaces I3 et I6 de bout en bout, pas les modèles. Sans MNT, la
   position est celle de la caméra, ± 10 km [essai local, journal hors dépôt].
+- **Essai réel worker du membre 1 → Saher (22 décembre).** Avec les poids du membre 1
+  (`baseline_best.pt`, `m3_t5_best.pt`, `encoder.onnx`, `m3.onnx`, SHA-256 vérifiées contre les
+  empreintes qu'elle a envoyées), son worker, non modifié, a rejoué la séquence FIgLib test
+  `20170708_Whittier_syp-n-mobo-c` contre l'API de la plateforme (ONNX FP32, vitesse 20, calibration
+  datée, sans le rejeu M2 en parallèle). Les deux modèles sont distincts :
+
+  | | Modèle de référence « 1 image » (modèle de la démo du membre 1) | M3 temporel (T = 5) |
+  |---|---|---|
+  | Version affichée | `baseline-resnet34-onnx@0.1` | `m3-lstm-transformer-t5-onnx@0.1` |
+  | Règle (point « meilleur F1 ») | 2 sur 4, 0,75 / 0,55 | 3 sur 4, 0,525 / 0,325 |
+  | Alerte (image d'origine) | +360 s | +420 s |
+  | Score max sur la séquence | 0,9987 | 0,9986 |
+  | Position affichée | 34,5388 N, −119,9730, ± 1,2 km (`DEM_RAY`) | position de la caméra, ± 10 km (`CAMERA_POSITION`) |
+  | Colonne « Détecteur » | « Worker · réf. 1 image » | « M3 · temporel » |
+  | Image traitée → alerte sur le flux du tableau de bord | 1,11 s | 1,16 s |
+  | Décision (image → score), max | 1,37 s | 2,29 s |
+
+  Dans les deux cas, l'alerte est arrivée en direct sur le tableau de bord ouvert, sans
+  rechargement (badge « Nouvelle »), avec ses images de preuve FIgLib et la ligne de crédit
+  HPWREN ; l'opérateur l'a confirmée depuis Saher et le journal d'audit a enregistré la décision,
+  signée `operateur`. Aucune fausse alarme avant l'ignition sur cette séquence. L'alerte de
+  référence à +360 s reproduit celle du test du membre 1 (même image, même score maximal 0,9987)
+  ; sa boîte est celle du test de Whittier du chapitre M5 (3,6 km du point B). Pour M3, la tuile
+  la plus forte est au bord gauche de l'image et non sur la fumée : le rayon ne coupe pas le
+  relief et `locate()` revient à la position de la caméra. Une seule séquence : une preuve que la
+  chaîne fonctionne pour les deux modèles, pas une mesure de performance. Réserves : le fichier
+  `alert_rules.json` n'a pas été transmis, les deux règles ont été reconstruites à partir des
+  paramètres publiés au chapitre M3 (seuils et coefficients de Platt arrondis à 3 décimales ;
+  seuil brut de la référence 0,69668, contre 0,69665 dans le rapport du membre 1) ; l'heure de
+  détection affichée est celle du rejeu, l'image d'origine est donnée à côté (l'option
+  `--alert-time image` du worker arrive dans la prochaine PR du membre 1). Un premier passage à la
+  vitesse 60 avait sauté 12 images trop tardives sur ce PC (alerte de référence à +420 s) ; seuls
+  les passages à la vitesse 20, sans image sautée, sont rapportés
+  [`_wiem_tools/essai_m3/`, rapports du worker et captures, hors dépôt].
+- **Test de charge à 10 caméras (mesure du membre 1).** Modèle de référence ONNX, rejeu à la
+  vitesse 2 : décision en 8,5 s au plus, alerte sur le tableau de bord en 0,1 s au plus,
+  9 séquences détectées sur 10 et 1 fausse alarme [`replay_10cam_onnx_speed2.json`, transmis par
+  le membre 1, hors dépôt].
 - **Prédictions M3 (I4).** Le membre 1 a transmis le 10 décembre ses prédictions de validation
   et de test (référence ResNet-34 et M3, SHA-256 vérifiées, toutes les images couvertes) ; la
   comparaison des quatre détecteurs avec son protocole figure en section 3.3 ter
@@ -654,9 +692,10 @@ dans `develop` :
 - La démonstration n'a tourné qu'avec les alertes en mémoire : le stockage PostGIS n'a pas été
   essayé sur le poste du membre 2 (moteur Docker hors service), ni la conservation d'une alerte et
   de sa décision après un redémarrage du backend (section 4).
-- Aucun essai M3 → Saher n'est encore prouvé : la démonstration utilise le détecteur image par
-  image M2. Le worker du membre 1 sait envoyer ses alertes à l'API, mais ses poids ne sont pas sur
-  le PC du membre 2.
+- Le worker du membre 1 → Saher n'est essayé que sur une séquence (Whittier 2017, section 6),
+  pour le modèle de référence et pour M3 : la chaîne fonctionne, mais l'alerte de M3 n'y est
+  localisée qu'à la position de la caméra (± 10 km), et la règle calibrée a été reconstruite à
+  partir des paramètres publiés. La démonstration principale reste celle du détecteur M2.
 - **[À COMPLÉTER : perspectives retenues avec l'équipe.]**
 
 ## Annexe : reproduction
@@ -678,6 +717,7 @@ dans `develop` :
 | Comparaison des quatre détecteurs (protocole du membre 1) | `python scripts/frame_detection/m4_protocol_compare.py --hadil-dir ../data/interim/hadil_m3 --check-metrics ../data/interim/hadil_m3/m3_t5_metrics.json` |
 | Démonstration | `python scripts/frame_detection/demo_replay.py --wait` (voir `docs/demo.md`) |
 | Démonstration Whittier calibrée | `python -u scripts/frame_detection/demo_replay.py --wait --dated-calibrations --sequence 20170708_Whittier_syp-n-mobo-c` |
+| Essai worker du membre 1 → Saher (référence, puis M3) | voir `docs/demo.md`, « Essai réel du 22 décembre » |
 | Données du mode maquette (Whittier / Alisal) | `python scripts/frame_detection/build_demo_mocks.py` |
 | Jeu de réentraînement (lot 2.8) | `python scripts/frame_detection/build_hn_dataset.py` (après la revue des tuiles) |
 | Choix du point de contrôle sur la validation (lot 2.8) | `python scripts/frame_detection/eval_hn_figlib.py --select-on-val ep1=<caches> --out data/interim/frame_detection/hn_ia_val_choice.json` |

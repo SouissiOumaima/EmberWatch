@@ -343,8 +343,32 @@ python -m backend.app.workers.inference_worker --frames-root data/interim/figlib
 - `--report` garde le rapport du rejeu hors de Git (par défaut, `replay_report.json` à la racine
   du dépôt).
 
-Ces commandes reprennent les exemples et les options du code du worker. Elles n'ont pas été
-exécutées sur le poste du membre 2, faute des modèles du membre 1.
+**Essai réel du 22 décembre (Whittier, une séquence).** Les poids de Hadil (`baseline_best.pt`,
+`m3_t5_best.pt`, `onnx/encoder.onnx`, `onnx/m3.onnx`, SHA-256 vérifiées) étaient dans `models/`
+(ignoré par Git). `alert_rules.json` n'ayant pas été transmis, chaque règle a été écrite dans un
+fichier `AlertRuleConfig` d'après les paramètres publiés au chapitre M3 (section 5), hors Git :
+
+```powershell
+# data/interim/essai_m3/rule_baseline_best_f1.json
+# {"k": 2, "n": 4, "on_probability": 0.75, "off_probability": 0.55, "rearm": null, "calibration_a": 0.869, "calibration_b": 0.376}
+# data/interim/essai_m3/rule_m3_t5_best_f1.json
+# {"k": 3, "n": 4, "on_probability": 0.525, "off_probability": 0.325, "rearm": null, "calibration_a": 0.454, "calibration_b": -0.191}
+
+# Terminal 1 : API + images, sans appuyer sur Entrée (pas de rejeu M2)
+$env:ACCOUNTS_DATABASE_URL="sqlite:///data/demo_soutenance_accounts.sqlite3"
+python -u scripts/frame_detection/demo_replay.py --wait --cached --dated-calibrations --sequence 20170708_Whittier_syp-n-mobo-c
+# Terminal 3, modèle de référence (modèle de la démo de Hadil), puis M3 temporel
+python -m backend.app.workers.inference_worker --frames-root data/interim/figlib_1040x1856 --encoder models/baseline_best.pt --alert-rule data/interim/essai_m3/rule_baseline_best_f1.json --onnx models/onnx --sequences 20170708_Whittier_syp-n-mobo-c --speed 20 --api-url http://127.0.0.1:8000 --dated-calibrations --watch-dashboard --report data/interim/essai_m3/report_ref_1image_v20.json
+python -m backend.app.workers.inference_worker --frames-root data/interim/figlib_1040x1856 --encoder models/baseline_best.pt --m3 models/m3_t5_best.pt --alert-rule data/interim/essai_m3/rule_m3_t5_best_f1.json --onnx models/onnx --sequences 20170708_Whittier_syp-n-mobo-c --speed 20 --api-url http://127.0.0.1:8000 --dated-calibrations --watch-dashboard --report data/interim/essai_m3/report_m3_temporel_v20.json
+```
+
+Résultat : alerte de référence à +360 s (comme dans le test de Hadil), ± 1,2 km, « Worker · réf.
+1 image » ; alerte M3 à +420 s, position de la caméra ± 10 km, « M3 · temporel » ; les deux reçues
+en direct, décidées par l'opérateur et inscrites au journal (rapport, section 6). **Vitesse 20 et
+pas 60** : sur ce PC, une image prend environ 1,2 s (référence) à 1,6 s (M3) ; à la vitesse 60, le
+worker saute les images en retard (12 sur 81 lors d'un premier essai), ce qui décale l'alerte.
+L'heure de détection affichée est celle du rejeu ; l'option `--alert-time image` arrive dans la
+prochaine PR de Hadil.
 
 **Caméras en mode dégradé dans la page Santé.** Le worker signale une caméra dégradée (image
 absente, trop sombre, uniforme, trou, vue déplacée, retard ; PR #38) et, avec
