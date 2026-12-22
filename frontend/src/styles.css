@@ -531,6 +531,13 @@ tbody tr:hover {
   color: var(--muted);
 }
 
+/* a long file path or model version wraps instead of widening the page on a phone */
+.content p,
+.content li,
+.content dd {
+  overflow-wrap: anywhere;
+}
+
 .empty svg {
   margin-bottom: 0.5rem;
   opacity: 0.8;
@@ -919,6 +926,7 @@ tbody tr:hover {
 .content {
   padding: 1.5rem 1.6rem 2.5rem;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.1rem;
   align-content: start;
   max-width: 1600px;
@@ -1119,6 +1127,32 @@ tbody tr:hover {
 .alert-card-meta {
   font-size: 0.83rem;
   color: var(--muted);
+}
+
+.alert-card-select {
+  font: inherit;
+  font-weight: 700;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0.2rem 0;
+  min-height: 28px;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* big enough for a finger */
+.alert-card-link {
+  display: inline-block;
+  padding: 0.35rem 0;
+}
+
+@media (pointer: coarse) {
+  .content td a,
+  .auth-row a {
+    display: inline-block;
+    padding: 0.4rem 0;
+  }
 }
 
 /* pulsing marker of a new alert */
@@ -2316,7 +2350,7 @@ kbd {
 
 .report-frames {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.4rem;
 }
 
@@ -3320,7 +3354,7 @@ a.user-chip:focus-visible {
 @media (max-width: 900px) {
   .lab-grid,
   .lab-charts {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 

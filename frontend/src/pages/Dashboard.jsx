@@ -15,19 +15,29 @@ const CARD_CLASS = {
   DISMISSED: 'dismissed',
 };
 
+// The card is not itself a control (a link inside a button is invalid and was announced
+// badly): the camera name is the button that selects the alert, a click anywhere on the card
+// does the same with the mouse, and « Voir le détail » stays a separate link.
 export function AlertCard({ alert, selected, isNew, onSelect }) {
   const loc = describeLocation(alert.location);
   return (
     <div
       className={`alert-card ${CARD_CLASS[alert.status] ?? ''}${selected ? ' selected' : ''}`}
-      role="button"
-      tabIndex={0}
-      aria-pressed={selected}
       onClick={() => onSelect(alert.alert_id)}
-      onKeyDown={(e) => e.key === ' ' && onSelect(alert.alert_id)}
     >
       <div className="alert-card-head">
-        <span>{alert.camera_id}</span>
+        <button
+          type="button"
+          className="alert-card-select"
+          aria-pressed={selected}
+          aria-label={`Sélectionner l'alerte de ${alert.camera_id}`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelect(alert.alert_id);
+          }}
+        >
+          {alert.camera_id}
+        </button>
         <StatusBadge status={alert.status} />
       </div>
       <div className="alert-card-meta">
@@ -43,7 +53,7 @@ export function AlertCard({ alert, selected, isNew, onSelect }) {
       </div>
       <Link
         to={`/plateforme/alertes/${alert.alert_id}`}
-        className="small"
+        className="small alert-card-link"
         onClick={(e) => e.stopPropagation()}
       >
         Voir le détail <ExternalLink size={12} aria-hidden="true" />
