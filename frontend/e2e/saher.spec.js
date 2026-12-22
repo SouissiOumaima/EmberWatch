@@ -31,6 +31,7 @@ test.beforeAll(async () => {
         ACCOUNTS_DATABASE_URL: `sqlite:///${path.join(TMP, 'accounts.sqlite3').replace(/\\/g, '/')}`,
         PROFILE_PHOTOS_DIR: path.join(TMP, 'photos'),
         EMBERWATCH_BCRYPT_ROUNDS: '4',
+        EMBERWATCH_REQUIRE_LOGIN: '1', // as in the demo: alerts read and decided after login
         CORS_ORIGINS: 'http://127.0.0.1:5174',
         WORKER_STATUS_FILE: path.join(TMP, 'worker_status.json'),
         PYTHONPATH: `${path.join(REPO, 'src')}${path.delimiter}${REPO}`,

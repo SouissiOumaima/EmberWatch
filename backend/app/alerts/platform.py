@@ -195,7 +195,9 @@ class DecisionEntry(BaseModel):
 
 @router.get("/alerts/{alert_id}/history", response_model=list[HistoryEvent])
 def alert_history(
-    alert_id: UUID, service: AlertService = Depends(get_alert_service)
+    alert_id: UUID,
+    _: User = Depends(current_user),
+    service: AlertService = Depends(get_alert_service),
 ) -> list[HistoryEvent]:
     events = service.history(alert_id)
     if events is None:
@@ -204,7 +206,10 @@ def alert_history(
 
 
 @router.get("/decisions", response_model=list[DecisionEntry])
-def decisions(service: AlertService = Depends(get_alert_service)) -> list[DecisionEntry]:
+def decisions(
+    _: User = Depends(current_user), service: AlertService = Depends(get_alert_service)
+) -> list[DecisionEntry]:
+    """Every decision with the operator's name: for logged-in users only."""
     return [DecisionEntry.model_validate(e) for e in service.decision_log()]
 
 

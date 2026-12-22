@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import os
 import socket
 from pathlib import Path
 
@@ -27,6 +28,16 @@ ROOT = Path(__file__).resolve().parents[2]
 CAMERA = "syp-w-mobo-c"
 SEQ = f"20990101_FIRE_{CAMERA}"
 T0 = 4070908800  # 2099-01-01T00:00:00Z
+DEMO_ENV = ("ALERTS_BACKEND", "CORS_ORIGINS", "EMBERWATCH_REQUIRE_LOGIN")
+
+
+@pytest.fixture(autouse=True)
+def demo_env_stays_here(monkeypatch):
+    """main() sets the demo's environment in os.environ: undo it after each test, so the
+    other test modules keep their own settings (EMBERWATCH_REQUIRE_LOGIN in particular)."""
+    for name in DEMO_ENV:
+        monkeypatch.setenv(name, "")
+        monkeypatch.delenv(name)
 
 
 def frame_name(offset_s: int) -> str:
@@ -278,3 +289,12 @@ def test_demo_forecasts_leave_out_the_contract_example(tmp_path, monkeypatch):
     fresh = load_script().demo_forecasts()
     assert [str(f.forecast_id) for f in fresh.list()] == ["00000000-0000-4000-8000-000000000001"]
     assert forecasts.get_forecast_service() is fresh
+
+
+def test_demo_api_needs_a_login_to_read_or_decide(monkeypatch):
+    load_script().demo_environment()
+    assert os.environ["ALERTS_BACKEND"] == "memory"
+    assert os.environ["EMBERWATCH_REQUIRE_LOGIN"] == "1"
+    monkeypatch.setenv("EMBERWATCH_REQUIRE_LOGIN", "0")  # an explicit choice is kept
+    load_script().demo_environment()
+    assert os.environ["EMBERWATCH_REQUIRE_LOGIN"] == "0"

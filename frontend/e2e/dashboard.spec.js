@@ -33,6 +33,7 @@ async function startBackend() {
         // throw-away accounts and audit log, not the demo database
         ACCOUNTS_DATABASE_URL: `sqlite:///${path.join(REPO, 'data', 'interim', 'e2e_dashboard_accounts.sqlite3').replace(/\\/g, '/')}`,
         EMBERWATCH_BCRYPT_ROUNDS: '4',
+        EMBERWATCH_REQUIRE_LOGIN: '1', // as in the demo: alerts read and decided after login
         CORS_ORIGINS: 'http://127.0.0.1:5174',
         PYTHONPATH: `${path.join(REPO, 'src')}${path.delimiter}${REPO}`,
       },
@@ -184,7 +185,18 @@ test('dismissing an alert requires a reason, which reaches the backend', async (
     operator: 'operateur',
   });
   await expect(page.locator('h1 .badge')).toHaveText('Rejetée');
-  const stored = await (await fetch(`${API}/alerts/${ALERT_ID}`)).json();
+  // the API needs a session to read alerts (EMBERWATCH_REQUIRE_LOGIN=1, as in the demo)
+  expect((await fetch(`${API}/alerts/${ALERT_ID}`)).status).toBe(401);
+  const session = await (
+    await fetch(`${API}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: 'operateur', password: 'emberwatch-operateur' }),
+    })
+  ).json();
+  const stored = await (
+    await fetch(`${API}/alerts/${ALERT_ID}`, { headers: { Authorization: `Bearer ${session.token}` } })
+  ).json();
   expect(stored.status).toBe('DISMISSED');
   // the audit trail shows who decided, and why
   await expect(page.getByText('Alerte rejetée : Brouillard / nuage bas')).toBeVisible();

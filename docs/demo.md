@@ -159,8 +159,17 @@ En développement, Mailpit montre les e-mails sans rien envoyer :
 est demandé).
 
 Les jetons de session sont gardés en mémoire par l'API et perdus à son redémarrage (il suffit de
-se reconnecter). Les routes I3 (`/alerts`, `/ws/alerts`) restent ouvertes, comme avant, pour le
-worker.
+se reconnecter).
+
+**Qui peut lire et décider les alertes.** Les routes de la plateforme (journal des décisions,
+historique d'une alerte, chronologie du rejeu, mesure de latence) demandent toujours une session.
+Le contrat I3 figé ne déclare pas d'authentification : `POST /alerts` (le worker) et `/ws/alerts`
+restent ouverts. Avec `EMBERWATCH_REQUIRE_LOGIN=1`, lire les alertes (`GET /alerts`,
+`GET /alerts/<id>`) et décider (`POST /alerts/<id>/decision`) demandent une session ; le rejeu de
+démonstration met cette variable par défaut, et les tests de bout en bout aussi. Dans tous les
+cas, une décision envoyée avec une session est signée par l'utilisateur connecté, pas par le nom
+envoyé dans la requête, et une session invalide est refusée. La boîte de preuve et la
+triangulation restent lisibles sans compte : la page terrain s'en sert avec son seul jeton.
 
 | Page | Adresse |
 |---|---|

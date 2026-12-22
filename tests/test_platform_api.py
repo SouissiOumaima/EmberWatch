@@ -78,23 +78,27 @@ def test_users_are_listed_for_admins_only(client):
 
 
 def test_history_keeps_reception_then_decision_with_operator(client):
-    history = client.get(f"/alerts/{EXAMPLE_ID}/history").json()
+    headers = operator(client)
+    assert client.get(f"/alerts/{EXAMPLE_ID}/history").status_code == 401
+    history = client.get(f"/alerts/{EXAMPLE_ID}/history", headers=headers).json()
     assert [e["kind"] for e in history] == ["received"] and history[0]["at"]
     client.post(
         f"/alerts/{EXAMPLE_ID}/decision",
         json={"decision": "DISMISS", "reason_code": "haze", "operator": "operateur"},
     )
-    history = client.get(f"/alerts/{EXAMPLE_ID}/history").json()
+    history = client.get(f"/alerts/{EXAMPLE_ID}/history", headers=headers).json()
     assert [e["kind"] for e in history] == ["received", "decision"]
     assert history[1]["decision"] == "DISMISS" and history[1]["operator"] == "operateur"
     assert history[1]["reason_code"] == "haze" and history[1]["at"] >= history[0]["at"]
-    assert client.get(f"/alerts/{uuid4()}/history").status_code == 404
+    assert client.get(f"/alerts/{uuid4()}/history", headers=headers).status_code == 404
 
 
 def test_decision_log_gives_camera_reason_and_times(client):
-    assert client.get("/decisions").json() == []
+    headers = operator(client)
+    assert client.get("/decisions").status_code == 401  # names of the operators: logged-in only
+    assert client.get("/decisions", headers=headers).json() == []
     client.post(f"/alerts/{EXAMPLE_ID}/decision", json={"decision": "CONFIRM"})
-    (entry,) = client.get("/decisions").json()
+    (entry,) = client.get("/decisions", headers=headers).json()
     assert entry["camera_id"] == "CAM-03" and entry["decision"] == "CONFIRM"
     assert entry["received_at"] <= entry["decided_at"]
 

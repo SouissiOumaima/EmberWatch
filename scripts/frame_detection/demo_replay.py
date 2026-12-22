@@ -167,12 +167,19 @@ def start_frame_server(root: Path, host: str, port: int) -> None:
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
 
-def main(argv: list[str] | None = None) -> int:
-    args = parse_args(argv)
-    sys.stdout.reconfigure(encoding="utf-8")
+def demo_environment() -> None:
+    """Settings of the API the demo starts (in this process)."""
     os.environ["ALERTS_BACKEND"] = "memory"  # the demo never writes to a database
     # the dashboard may be opened as localhost or 127.0.0.1
     os.environ.setdefault("CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
+    # alerts are read and decided by logged-in users only (the replay posts in-process)
+    os.environ.setdefault("EMBERWATCH_REQUIRE_LOGIN", "1")
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = parse_args(argv)
+    sys.stdout.reconfigure(encoding="utf-8")
+    demo_environment()
 
     from backend.app.alerts.cameras import load_cameras
     from backend.app.alerts.publish import publish_alert

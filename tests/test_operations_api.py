@@ -243,7 +243,9 @@ def test_health_counts_alerts_and_display_latency(client):
     received = alert_service.get_alert_service().received_at
     first = next(iter(received))
     displayed = received[first].timestamp() * 1000 + 42
-    client.post("/metrics/display", json={"alert_id": example, "displayed_at_ms": displayed})
+    report = {"alert_id": example, "displayed_at_ms": displayed}
+    assert client.post("/metrics/display", json=report).status_code == 401
+    client.post("/metrics/display", json=report, headers=headers)
     health = client.get("/health/system", headers=headers).json()
     assert health["alerts_total"] >= 1 and health["alerts_last_hour"] >= 1
     assert len(health["alerts_per_hour"]) == 24
@@ -408,7 +410,8 @@ def test_route_triangulates_two_cameras_within_the_window(client):
 
 
 def test_timeline_lists_reception_times(client):
-    timeline = client.get("/alerts-timeline").json()
+    assert client.get("/alerts-timeline").status_code == 401
+    timeline = client.get("/alerts-timeline", headers=operator(client)).json()
     assert timeline and timeline[0]["received_at"] and "status" in timeline[0]
 
 
