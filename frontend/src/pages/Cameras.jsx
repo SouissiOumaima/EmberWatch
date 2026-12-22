@@ -177,7 +177,7 @@ export default function Cameras() {
                     {c.lat.toFixed(4)}, {c.lon.toFixed(4)} · {Math.round(c.height_m)} m
                   </td>
                   <td className="small" data-label="Cap · champ">
-                    {c.heading_deg}° · {c.hfov_deg}°{c.orientation_uncertain ? ' (cap incertain)' : ''}
+                    {String(c.heading_deg).replace('.', ',')}° · {String(c.hfov_deg).replace('.', ',')}°{c.orientation_uncertain ? ' (cap incertain)' : ''}
                   </td>
                   <td className="small" data-label="Image">
                     {c.image_width} × {c.image_height}
