@@ -15,6 +15,7 @@ import {
   useMap,
 } from 'react-leaflet';
 import { usePrefs } from '../state/session.jsx';
+import MapFocus from './MapFocus.jsx';
 import { viewPoints } from '../utils/mapView.js';
 import { MIN_DISPLAYED_PROBABILITY, PROBABILITY_BINS, probabilityColor } from '../utils/probability.js';
 import { STATUS_LABELS } from '../utils/platform.js';
@@ -154,6 +155,7 @@ export default function LiveMap({
   return (
     <>
       <MapContainer center={[36.8, 9.2]} zoom={8} className="map" scrollWheelZoom>
+        <MapFocus />
         <FitToPoints points={points} />
         <LayersControl position="topright">
           <LayersControl.BaseLayer checked name="Plan (clair)">

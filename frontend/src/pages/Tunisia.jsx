@@ -8,6 +8,7 @@ import { DEFAULT_RANGE_KM, coverageGrid } from '../utils/coverage.js';
 import melloulaFigure from '../../../docs/rapport/figures/melloula_tabarka_jours.png';
 import elKribFigure from '../../../docs/rapport/figures/el_krib_siliana_cumul.png';
 import terrainFigure from '../../../docs/rapport/figures/terrain_occupation_sol.png';
+import MapFocus from '../components/MapFocus.jsx';
 
 // Zones of the case study: the "keep" boxes of scripts/forecasting/tunisia_case_study.py
 // (west, south, east, north), i.e. where the VIIRS detections of each fire were kept.
@@ -64,6 +65,7 @@ function TunisiaMap({ towers, onPlace, placing, rangeM }) {
       style={{ minHeight: 420 }}
     >
       <TileLayer url={base.url} attribution={base.attribution} maxNativeZoom={16} />
+      <MapFocus />
       <PlaceTower enabled={placing} onPlace={onPlace} />
       {ZONES.map((z) => (
         <Rectangle key={z.name} bounds={zoneBounds(z)} pathOptions={{ color: '#c40012', weight: 2, fillOpacity: 0.12 }}>

@@ -7,6 +7,7 @@ import { EmptyState, Loading, Notice, PageHeader } from '../components/ui.jsx';
 import { useLive } from '../state/live.jsx';
 import { usePrefs } from '../state/session.jsx';
 import { DEFAULT_RANGE_KM, camerasBounds, coverageGrid } from '../utils/coverage.js';
+import MapFocus from '../components/MapFocus.jsx';
 
 const CELLS = 40;
 
@@ -65,6 +66,7 @@ export default function Coverage() {
       <div className="card map-card coverage-map">
         <MapContainer bounds={bounds} className="map" scrollWheelZoom preferCanvas>
           <TileLayer url={base.url} attribution={base.attribution} maxNativeZoom={base.maxNativeZoom} maxZoom={18} />
+          <MapFocus />
           {grid.cells
             .filter((c) => !c.covered)
             .map((c) => (
