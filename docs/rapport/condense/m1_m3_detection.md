@@ -169,7 +169,8 @@ plateforme. Aucune image propre n'est signalée à tort (2 312 images de validat
 | caméra tournée de 100 px | non | toutes | 8/10 |
 | surcharge (5 fois la charge) | non | 175 images sautées, jamais deux de suite | 9/10, délai maximal **22 s** au lieu de 494 s |
 
-**Export ONNX et INT8 (lot 1.9).** Sur CPU, par image : PyTorch 1 030 ms, **ONNX FP32 770 ms** avec des scores
+**Export ONNX et INT8 (lot 1.9).** Sur CPU, par image (exportation finale ; les temps varient jusqu'à un
+facteur 2,7 d'une exécution à l'autre, les rapports de vitesse restent proches) : PyTorch 1 030 ms, **ONNX FP32 770 ms** avec des scores
 identiques (version par défaut), **ONNX INT8 379 ms** (2,7 fois plus rapide, 4 fois plus léger, mais 2 décisions
 sur 100 changent au seuil de 0,95). L'exigence « au moins une image toutes les 10 s sur CPU » est largement
 tenue [M3 §8].
