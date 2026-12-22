@@ -555,12 +555,12 @@ La carte montre deux feux différents, et la légende le dit
   (`DEM_RAY`, ± 724 m avec les détections en cache, ± 725 m en direct sur GPU : 724,3 m et
   724,9 m en sortie de `locate()`) [`scripts/frame_detection/build_demo_mocks.py` ; rejeu sur GPU,
   22 décembre]. Le **chiffre principal** de géolocalisation pour Whittier est celui du chapitre
-  M5 : l'erreur par rapport au point B (position Wikipédia) de la tuile du détecteur temporel M3 à
-  +360 s, **8,1 km** avec les paramètres nominaux de la caméra, puis **3,6 km** après étalonnage.
+  M5 : l'erreur par rapport au point B (position Wikipédia) de la tuile du modèle de référence
+  (ResNet-34), à +6 min, **8,1 km** avec les paramètres nominaux de la caméra, puis **3,6 km** après étalonnage.
   La boîte YOLO de Saher (+240 s) tombe à 0,67 km de B : ce résultat est **hors protocole, ce
   n'est pas une précision** (une seule séquence, résultat qui dépend de quelques dizaines de
   pixels et de l'inclinaison) [docs/rapport/m5_geolocalisation.md]. La fiche de l'alerte affiche
-  [frontend/src/utils/referenceFires.js] : « Caméra calibrée sur le relief. Boîte YOLO (+4 min) : 0,67 km du point B (Wikipédia) ; tuile du détecteur temporel (+6 min) : 3,6 km. Une seule séquence : une illustration, pas une mesure de précision. » ;
+  [frontend/src/utils/referenceFires.js] : « Caméra calibrée sur le relief. Boîte YOLO (+4 min) : 0,67 km du point B (Wikipédia) ; tuile du modèle de référence (ResNet-34), à +6 min : 3,6 km. Une seule séquence : une illustration, pas une mesure de précision. » ;
 - **prévision** : la prévision calibrée du membre 3 pour l'**Alisal Fire** (`fire_25639187`,
   pour le 13 octobre 2021), dans la couche de prévision. L'origine du feu (CAL FIRE) est à
   14,71 km de Santa Ynez Peak, dans le champ nominal de syp-w
@@ -648,7 +648,7 @@ dans `develop` :
   | Alerte (image d'origine) | +360 s | +420 s |
   | Score max sur la séquence | 0,9987 | 0,9986 |
   | Position affichée | 34,5388 N, −119,9730, ± 1,2 km (`DEM_RAY`) | position de la caméra, ± 10 km (`CAMERA_POSITION`) |
-  | Colonne « Détecteur » | « Worker · réf. 1 image » | « M3 · temporel » |
+  | Colonne « Détecteur » (libellés actuels) | « Référence ResNet-34 (1 image) » | « M3 temporel » |
   | Image traitée → alerte sur le flux du tableau de bord | 1,11 s | 1,16 s |
   | Décision (image → score), max | 1,37 s | 2,29 s |
 
@@ -663,12 +663,28 @@ dans `develop` :
   chaîne fonctionne pour les deux modèles, pas une mesure de performance. Réserves : le fichier
   `alert_rules.json` n'a pas été transmis, les deux règles ont été reconstruites à partir des
   paramètres publiés au chapitre M3 (seuils et coefficients de Platt arrondis à 3 décimales ;
-  seuil brut de la référence 0,69668, contre 0,69665 dans le rapport du membre 1) ; l'heure de
-  détection affichée est celle du rejeu, l'image d'origine est donnée à côté (l'option
-  `--alert-time image` du worker arrive dans la prochaine PR du membre 1). Un premier passage à la
-  vitesse 60 avait sauté 12 images trop tardives sur ce PC (alerte de référence à +420 s) ; seuls
-  les passages à la vitesse 20, sans image sautée, sont rapportés
+  seuil brut de la référence 0,69668, contre 0,69665 dans le rapport du membre 1). Un premier
+  passage à la vitesse 60 avait sauté 12 images trop tardives sur ce PC (alerte de référence à
+  +420 s) ; seuls les passages sans image sautée avant l'alerte sont rapportés
   [`_wiem_tools/essai_m3/`, rapports du worker et captures, hors dépôt].
+- **Second essai, avec l'heure de l'image (22 décembre au soir).** Même chaîne, avec l'option
+  `--alert-time image` du worker (PR #52 du membre 1, fusionnée) et la calibration datée. Le
+  champ `t_first_detection` reçu par l'API est l'heure de l'image FIgLib, en UTC, et Saher
+  l'affiche partout (file, fiche, liste) :
+  - modèle de référence ResNet-34 (1 image), `baseline-resnet34-onnx@0.1`, vitesse 20, aucune image
+    sautée : alerte à +360 s, `t_first_detection` = 2017-07-08T20:43:43Z (image
+    `1499546623_+00360.jpg`), boîte [1350,6 ; 818,0 ; 1721,4 ; 1147,6], position ± 1,2 km
+    (`DEM_RAY`) ; la boîte du test de Whittier du chapitre M5 (8,1 puis 3,6 km du point B) est
+    donc celle du modèle de référence, et non de M3, ce que le membre 1 a confirmé ;
+  - M3 temporel, `m3-lstm-transformer-t5-onnx@0.1`, vitesse 10 : alerte à +420 s,
+    `t_first_detection` = 2017-07-08T20:44:43Z (image `1499546683_+00420.jpg`), tuile du bord
+    gauche [0 ; 517,9 ; 370,8 ; 847,4], position de la caméra (± 10 km). Deux images sur 81 ont
+    été sautées parce qu'elles étaient en retard, avant l'alerte ; deux passages à la vitesse 20,
+    pendant lesquels le PC était chargé, avaient sauté 19 et 38 images et alerté à +540 et
+    +600 s : ils ne sont pas retenus.
+  Le worker écrit toujours le modèle dans la case `M3` du champ `models`, même pour la référence ;
+  Saher lit la valeur (`baseline-…` : « Référence ResNet-34 (1 image) », sinon « M3 temporel »)
+  [frontend/src/utils/alertDisplay.js].
 - **Test de charge à 10 caméras (mesure du membre 1).** Modèle de référence ONNX, rejeu à la
   vitesse 2 : décision en 8,5 s au plus, alerte sur le tableau de bord en 0,1 s au plus,
   9 séquences détectées sur 10 et 1 fausse alarme [`replay_10cam_onnx_speed2.json`, transmis par
@@ -687,8 +703,8 @@ dans `develop` :
   [contracts/openapi.yaml, docs/model_cards/m4_false_alarms.md].
 - La position n'est fiable que pour les caméras calibrées : seule la séquence Whittier 2017 a une
   calibration datée ; syp-w reste à ± 10 km (section 5). Même calibrée, la position n'est
-  illustrée que sur cette séquence : 3,6 km d'erreur par rapport au point B pour la tuile M3
-  (8,1 km sans étalonnage) ; les 0,67 km de la boîte YOLO de la démo sont hors protocole
+  illustrée que sur cette séquence : 3,6 km d'erreur par rapport au point B pour la tuile du modèle de
+  référence (ResNet-34), à +6 min (8,1 km sans étalonnage) ; les 0,67 km de la boîte YOLO de la démo sont hors protocole
   [docs/rapport/m5_geolocalisation.md].
 - La prévision ne part pas de la position de l'alerte. La démonstration montre deux feux de deux
   années différentes : la détection du feu de Whittier (2017) et la prévision du feu d'Alisal
