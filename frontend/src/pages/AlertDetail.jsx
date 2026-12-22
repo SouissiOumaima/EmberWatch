@@ -28,7 +28,7 @@ function useTriangulation(alertId, count) {
   return result;
 }
 
-function TriangulationCard({ t }) {
+function TriangulationCard({ t, kept }) {
   if (!t) return null;
   return (
     <div className="card" data-tour="triangulation">
@@ -61,7 +61,8 @@ function TriangulationCard({ t }) {
         </>
       ) : (
         <p className="small">
-          Pas de triangulation : {t.reason}. Position approximative ± 10 km conservée.
+          Pas de triangulation : {t.reason}.{' '}
+          {kept ? `La position de l'alerte est conservée (${kept}).` : "L'alerte n'a pas encore de position."}
           {t.azimuth_deg != null && (
             <span className="muted"> Azimut de la boîte : {t.azimuth_deg.toFixed(1).replace('.', ',')}°.</span>
           )}
@@ -337,7 +338,7 @@ export default function AlertDetail() {
               </p>
             )}
           </div>
-          <TriangulationCard t={triangulation} />
+          <TriangulationCard t={triangulation} kept={loc.uncertainty} />
           <MissionPanel alert={alert} />
           <div className="card">
             <h2>Historique</h2>
