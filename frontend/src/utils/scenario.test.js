@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { detectionLabel, forecastLabel, scenarioCaption } from './scenario.js';
+import { calibrationLabel, detectionLabel, forecastLabel, scenarioCaption } from './scenario.js';
 import { isFigLibFrame } from './credits.js';
 
 describe('scenario caption', () => {
@@ -33,5 +33,13 @@ describe('FIgLib frames', () => {
     expect(isFigLibFrame('t0.jpg')).toBe(false);
     expect(isFigLibFrame('t-3min.jpg')).toBe(false);
     expect(isFigLibFrame(undefined)).toBe(false);
+  });
+});
+
+describe('forecast calibration', () => {
+  it('says whether the I6 probabilities are calibrated', () => {
+    expect(calibrationLabel({ calibrated: true })).toBe('probabilités calibrées');
+    expect(calibrationLabel({ calibrated: false })).toBe('probabilités non calibrées');
+    expect(calibrationLabel({})).toBeNull();
   });
 });

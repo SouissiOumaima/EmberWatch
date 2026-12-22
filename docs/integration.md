@@ -179,8 +179,12 @@ supposent les dalles du MNT dans `data/raw/dem`. Les autres caméras gardent `ca
 Pour la vidéo, Whittier seule :
 
 ```
-python -m backend.app.workers.inference_worker --frames-root data/interim/figlib_1040x1856 --encoder models/baseline_best.pt --alert-rule models/alert_rules.json --onnx models/onnx --sequences 20170708_Whittier_syp-n-mobo-c --speed 60 --api-url http://127.0.0.1:8000 --dated-calibrations --report data/interim/whittier_report.json
+python -m backend.app.workers.inference_worker --frames-root data/interim/figlib_1040x1856 --encoder models/baseline_best.pt --alert-rule models/alert_rules.json --onnx models/onnx --sequences 20170708_Whittier_syp-n-mobo-c --speed 60 --api-url http://127.0.0.1:8000 --dated-calibrations --alert-time image --report data/interim/whittier_report.json
 ```
+
+`--alert-time image` donne à l'alerte l'heure de l'image qui l'a déclenchée (l'heure du feu
+enregistré, 8 juillet 2017), comme la démo du membre 2. Par défaut (`replay`), c'est l'heure du
+rejeu, comme pour une caméra en direct : c'est ce que mesure le test à 10 caméras.
 
 Ou la démo M2 de Wiem, autonome : `python scripts/frame_detection/demo_replay.py` (voir
 `docs/demo.md`).

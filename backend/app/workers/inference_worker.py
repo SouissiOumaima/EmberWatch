@@ -10,8 +10,10 @@ tile, bearing and elevation, `locate()` for the position, I2) and sends it with
 Publishing follows the route agreed with member 2: 201 created, 200 same alert already
 there (safe retry), 409 same id with other content, 422 invalid alert (a bug, not retried).
 With `--dry-run FILE` the alerts are written as JSON lines instead, to work without the API.
-The alert time (`t_first_detection`) is the time of the replay, so the operator sees fresh
-alerts; the report keeps the offsets from the first visible smoke.
+The alert time (`t_first_detection`) is the time of the replay by default, so the operator sees
+fresh alerts; with `--alert-time image` it is the time of the frame that raised the alert (the time
+of the recorded fire, as in member 2's demo). The report keeps the offsets from the first visible
+smoke either way.
 
 At the end a report (JSON) gives per sequence the first alert (minutes after the first
 visible smoke, or a false alarm before it) and the latency per frame (mean, p50, p95, max).
@@ -492,6 +494,7 @@ def run(
     max_lag_s: float | None = None,
     status_file: Path | None = None,
     calibrations: Path | None = None,
+    alert_time: str = "replay",
 ) -> dict:
     """Replay `frames` (from `frame_table`) through `detector`; return the report.
 
@@ -626,6 +629,7 @@ def run(
                 seen[-max(detector.n_frames, EVIDENCE_FRAMES) :],
                 detector.model_version,
                 detector.threshold,
+                now=frame.timestamp.to_pydatetime() if alert_time == "image" else None,
                 frame_size=frame_sizes.get(frame.sequence_id),
             )
             status, reason = _publish(publisher, alert)
@@ -694,6 +698,7 @@ def run(
         "frames_late_over_1s": late_frames,
         "cameras_missing_from_cameras_json": missing,
         "dated_calibrations": sorted(calibrated),
+        "alert_time": alert_time,
         "sequences_without_frame_size": no_size,
         "alerts_not_published": sum(
             a["status"] in ("rejected", "failed") for e in report.values() for a in e["alerts"]
@@ -766,6 +771,13 @@ def build_parser() -> argparse.ArgumentParser:
         const=CALIBRATIONS_JSON,
         help="Apply the dated heading and tilt of camera_calibrations.json (member 3) to the "
         "alerts of the sequences it lists. Without a path: the file of the package.",
+    )
+    parser.add_argument(
+        "--alert-time",
+        choices=("replay", "image"),
+        default="replay",
+        help="t_first_detection of the alerts: time of the replay (default, live-like) or time "
+        "of the frame that raised the alert (time of the recorded fire).",
     )
     parser.add_argument(
         "--frame-sizes",
@@ -865,6 +877,7 @@ def main(argv: list[str] | None = None) -> int:
             max_lag_s=args.max_lag or None,
             status_file=args.status_file,
             calibrations=args.dated_calibrations,
+            alert_time=args.alert_time,
         )
     finally:
         if watch is not None:

@@ -323,8 +323,8 @@ spectre croisé est gardée, si bien qu'un changement de lumière ne déplace pa
 la scène le déplace. Une caméra passe en **mode dégradé** au premier statut anormal et en sort quand son historique
 est de nouveau rempli. Chaque changement est affiché (`DEGRADED caméra : raison`, `RECOVERED caméra`), gardé dans le
 rapport (périodes, nombre d'images par statut) et écrit dans un fichier JSON (`--status-file`) que l'API ou le
-tableau de bord peuvent lire. Le tableau de bord ne l'affiche pas : c'est une perspective, décidée avec le
-membre 2 pour garder le temps de la soutenance.
+tableau de bord peuvent lire. La page Santé de la plateforme du membre 2 le lit (variable `WORKER_STATUS_FILE`)
+et liste les caméras dégradées avec leur motif ; la date « depuis » est celle de l'image, pas celle du rejeu.
 
 *Seuils.* Sur les 2 312 images propres de validation présentes sur le disque (30 séquences), aucune image n'est
 signalée. La luminosité minimale est de 79,6 (seuil 25), l'écart-type minimal de 46,9 (seuil 4), le décalage
@@ -386,7 +386,10 @@ PC de Hadil, CPU, une exécution (encodeur + M3, par image) :
 - INT8 est 2,7 fois plus rapide et 4 fois plus léger. Il garde le classement (AUC non dégradée, sur seulement
   100 images) mais déplace fortement quelques scores : 2 décisions sur 100 changent au seuil de 0,95. L'écart vient
   de l'encodeur (garder M3 en FP32 donne les mêmes chiffres). Le calibrage au centile fait mieux que le min-max
-  (97 % d'accord, AUC 0,782).
+  (97 % d'accord, AUC 0,782). Le fichier `export_report.json` de la première exportation, faite avec le min-max,
+  donne 2 819 ms (PyTorch), 1 783 ms (ONNX FP32) et 800 ms (INT8) : sur ce PC, les temps varient jusqu'à un
+  facteur 2,7 d'une exécution à l'autre, alors que les rapports de vitesse restent proches (ONNX FP32 de 1,3 à
+  1,6 fois plus rapide, INT8 de 2,7 à 3,5 fois). Le tableau donne l'exportation finale, au centile.
 - Limites : images de calibration tirées des séquences présentes localement (tous splits confondus ; seules les
   plages de valeurs sont apprises, pas les étiquettes) ; vérification sur 100 images seulement ; pas de vérification
   de l'INT8 sur des séquences entières avec la règle d'alerte.
@@ -465,6 +468,9 @@ fumée nouvelle ressort en clair. FIgLib ne donne pas la distance des feux : ell
 images.
 
 ![Les 7 feux ratés du test, 30 min après l'ignition](figures/m3_feux_rates.jpg)
+
+*Data courtesy of HPWREN, University of California San Diego (https://www.hpwren.ucsd.edu/). FIgLib : Dewangan et
+al. (2022).*
 
 | Feu | Ce que montrent les images | Score max après ignition (référence / M3) | Où regarde l'encodeur | Cause |
 |---|---|---|---|---|

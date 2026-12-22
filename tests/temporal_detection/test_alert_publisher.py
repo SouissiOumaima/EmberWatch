@@ -293,6 +293,51 @@ def test_alerts_carry_the_last_frames_as_evidence():
     assert sent[0].evidence_frames == ["s1/2.jpg", "s1/3.jpg", "s1/4.jpg", "s1/5.jpg"]
 
 
+def test_alert_time_is_the_replay_by_default_or_the_frame_on_request():
+    from datetime import UTC, datetime, timedelta
+
+    import pandas as pd
+
+    class OneFrameDetector(_FakeDetector):
+        n_frames = 1
+
+        def update(self, camera_id, frame, timestamp):
+            result = super().update(camera_id, frame, timestamp)
+            result.alert = self.seen[camera_id] == 6
+            return result
+
+    frames = pd.DataFrame(
+        {
+            "sequence_id": ["s1"] * 6,
+            "camera_id": ["cam-a"] * 6,
+            # 2017-07-08 20:38:43 UTC, then one frame per minute (Whittier-like)
+            "timestamp": pd.to_datetime(
+                [1499546323 + 60 * i for i in range(6)], unit="s", utc=True
+            ),
+            "path": [f"r/s1/{i}.jpg" for i in range(6)],
+            "offset_s": [60 * (i - 3) for i in range(6)],
+        }
+    )
+
+    class Keep:
+        def __init__(self):
+            self.sent = []
+
+        def publish(self, alert):
+            self.sent.append(alert)
+            return "created"
+
+    times = {}
+    for mode in ("replay", "image"):
+        keep = Keep()
+        report = run(OneFrameDetector(), frames, keep, cameras={}, speed=0,
+                     loader=lambda p: None, frames_root=[Path("r")], alert_time=mode)  # fmt: skip
+        assert report["alert_time"] == mode
+        times[mode] = keep.sent[0].t_first_detection
+    assert abs(times["replay"] - datetime.now(UTC)) < timedelta(minutes=1)
+    assert times["image"] == datetime(2017, 7, 8, 20, 43, 43, tzinfo=UTC)  # the 6th frame
+
+
 def _two_camera_frames():
     import pandas as pd
 

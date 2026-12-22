@@ -278,6 +278,9 @@ def run_model(name: str, val: pd.DataFrame, test: pd.DataFrame, budgets, out: Pa
 
 
 COLORS = {0: "#257de0", 1: "#f47230", 2: "#00b894", 3: "#f2a600"}  # categorical slots, in order
+# The figures go into the French report: labels in French, model names as in the report.
+MODEL_LABELS = {"baseline": "référence (image seule)", "m3_t5": "M3, 5 images"}
+SPLIT_LABELS = {"val": "validation", "test": "test"}
 
 
 def plot_fronts(out: Path, curves: dict[str, dict[str, pd.DataFrame]], report: dict) -> list[Path]:
@@ -291,12 +294,12 @@ def plot_fronts(out: Path, curves: dict[str, dict[str, pd.DataFrame]], report: d
                          "xtick.color": "#666666", "ytick.color": "#666666"})  # fmt: skip
     figures = []
     specs = [
-        ("detection", "recall", True, "Fires detected (share of sequences)"),
+        ("detection", "recall", True, "Feux détectés (part des séquences)"),
         (
             "within_10min",
             f"detected_within_{WITHIN_MIN}_min",
             True,
-            f"Fires detected within {WITHIN_MIN} min of first smoke",
+            f"Feux détectés en {WITHIN_MIN} min au plus",
         ),
     ]
     for tag, column, maximise, ylabel in specs:
@@ -305,7 +308,8 @@ def plot_fronts(out: Path, curves: dict[str, dict[str, pd.DataFrame]], report: d
             for i, (model, by_split) in enumerate(curves.items()):
                 front = pareto(by_split[split], "false_alarms_per_camera_day", column, maximise)
                 ax.step(front["false_alarms_per_camera_day"], front[column], where="post",
-                        color=COLORS[i], linewidth=2, label=model)  # fmt: skip
+                        color=COLORS[i], linewidth=2,
+                        label=MODEL_LABELS.get(model, model))  # fmt: skip
                 for label, point in report[model]["operating_points"].items():
                     if label == "best_f1":
                         continue
@@ -314,8 +318,8 @@ def plot_fronts(out: Path, curves: dict[str, dict[str, pd.DataFrame]], report: d
                         m["false_alarms_per_camera_day"], m[column], "o", markersize=8,
                         color=COLORS[i], markeredgecolor="white", markeredgewidth=2,
                     )  # fmt: skip
-            ax.set_title(f"{split}", color="#191919")
-            ax.set_xlabel("False alarms per camera-day")
+            ax.set_title(SPLIT_LABELS[split], color="#191919")
+            ax.set_xlabel("Fausses alarmes par jour-caméra")
             ax.set_xlim(-0.3, 15)
             ax.set_ylim(0, 1.02)
             ax.grid(color="#e5e5e5", linewidth=0.8)
@@ -324,11 +328,7 @@ def plot_fronts(out: Path, curves: dict[str, dict[str, pd.DataFrame]], report: d
                 ax.spines[side].set_visible(False)
         axes[0].set_ylabel(ylabel)
         axes[0].legend(frameon=False)
-        fig.suptitle(
-            "Lines: best rule of the grid at each false-alarm level. "
-            "Dots: rules chosen on val for the false-alarm budgets.",
-            color="#191919", fontsize=10,
-        )  # fmt: skip
+        # No title: the caption in the report says what the lines and dots are.
         fig.tight_layout()
         path = out / f"tradeoff_{tag}.png"
         fig.savefig(path, dpi=150, facecolor="white")

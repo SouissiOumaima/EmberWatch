@@ -9,6 +9,7 @@ import melloulaFigure from '../../../docs/rapport/figures/melloula_tabarka_jours
 import elKribFigure from '../../../docs/rapport/figures/el_krib_siliana_cumul.png';
 import terrainFigure from '../../../docs/rapport/figures/terrain_occupation_sol.png';
 import MapFocus from '../components/MapFocus.jsx';
+import { SIMULATED_CAMERAS_BADGE, SIMULATED_CAMERAS_NOTICE } from '../utils/simulation.js';
 import BasemapStatus from '../components/BasemapStatus.jsx';
 
 // Zones of the case study: the "keep" boxes of scripts/forecasting/tunisia_case_study.py
@@ -145,6 +146,9 @@ export default function Tunisia() {
         title="Tunisie"
         subtitle="Étude de cas des incendies de juillet 2023 dans le nord-ouest, et feuille de route du déploiement."
       />
+      <Notice kind="info">
+        <strong>{SIMULATED_CAMERAS_BADGE}</strong> : {SIMULATED_CAMERAS_NOTICE}
+      </Notice>
       <Notice kind="warning">
         Étude <strong>qualitative</strong> : aucun modèle d'EmberWatch n'a encore tourné sur des données
         tunisiennes (les produits VIIRS nécessaires n'ont pas été téléchargés). Les cartes ci-dessous
