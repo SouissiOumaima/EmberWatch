@@ -9,21 +9,21 @@ export function evidenceSrc(frame, baseUrl = '') {
 }
 
 export const LOCATION_METHODS = {
-  DEM_RAY: 'Ray / terrain intersection',
-  TRIANGULATION: 'Triangulation (several cameras)',
-  CAMERA_POSITION: 'Camera position only (direction not resolved)',
+  DEM_RAY: 'Rayon de visée sur le relief (MNT)',
+  TRIANGULATION: 'Triangulation (plusieurs caméras)',
+  CAMERA_POSITION: 'Position de la caméra seulement (direction non résolue)',
 };
 
 export function formatDistance(meters) {
-  if (meters == null || Number.isNaN(meters)) return 'unknown';
+  if (meters == null || Number.isNaN(meters)) return 'inconnue';
   if (meters < 1000) return `${Math.round(meters)} m`;
-  return `${(meters / 1000).toFixed(meters < 10000 ? 1 : 0)} km`;
+  return `${(meters / 1000).toFixed(meters < 10000 ? 1 : 0).replace('.', ',')} km`;
 }
 
 // Short description of where the fire is and how precise that is.
 export function describeLocation(location) {
   if (!location) {
-    return { text: 'Not located yet', uncertainty: null, coarse: true };
+    return { text: 'Pas encore localisée', uncertainty: null, coarse: true };
   }
   const { lat, lon, uncertainty_m: uncertainty, method } = location;
   return {

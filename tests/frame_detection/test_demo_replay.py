@@ -244,3 +244,37 @@ def test_demo_end_to_end_publishes_the_alert(tmp_path, monkeypatch):
         and run["frames"] == 6
         and run["alert_id"] == str(alert.alert_id)
     )
+
+
+def test_dated_calibration_applies_only_to_its_sequence():
+    script = load_script()
+    cameras = load_cameras()
+    calibrations = ROOT / "src/emberwatch/geolocation/camera_calibrations.json"
+    whittier = "20170708_Whittier_syp-n-mobo-c"
+    nominal = script.camera_for_sequence(cameras, "syp-n-mobo-c", whittier)
+    dated = script.camera_for_sequence(cameras, "syp-n-mobo-c", whittier, calibrations)
+    assert nominal is cameras["syp-n-mobo-c"]
+    assert dated.heading_deg == pytest.approx(22.43) and dated.tilt_deg == pytest.approx(-10.19)
+    assert dated.lat == nominal.lat and dated.hfov_deg == nominal.hfov_deg
+    other = script.camera_for_sequence(
+        cameras, "syp-w-mobo-c", "20180718_FIRE_syp-w-mobo-c", calibrations
+    )
+    assert other.heading_deg == cameras["syp-w-mobo-c"].heading_deg
+    assert script.camera_for_sequence(cameras, "unknown", whittier, calibrations) is None
+
+
+def test_demo_forecasts_leave_out_the_contract_example(tmp_path, monkeypatch):
+    from backend.app.forecasts import service as forecasts
+
+    example = json.loads(
+        (ROOT / "contracts" / "examples" / "forecast.json").read_text(encoding="utf-8")
+    )
+    (tmp_path / "demo_forecast.json").write_text(
+        json.dumps({**example, "forecast_id": "00000000-0000-4000-8000-000000000001"}),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("FORECASTS_DIR", str(tmp_path))
+    monkeypatch.setattr(forecasts, "_service", None)
+    fresh = load_script().demo_forecasts()
+    assert [str(f.forecast_id) for f in fresh.list()] == ["00000000-0000-4000-8000-000000000001"]
+    assert forecasts.get_forecast_service() is fresh

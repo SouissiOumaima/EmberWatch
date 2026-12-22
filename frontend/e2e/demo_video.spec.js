@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { API_PORT } from '../playwright.config.js';
+import { login } from './helpers.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..', '..');
@@ -134,8 +135,8 @@ test('demo video: replay, live alert, evidence, M4 dismissal, reconnection', asy
   // 1. empty dashboard, live connection
   startDemo(FIRST[0], true);
   await waitForOutput(/Press Enter to start the replay/);
-  await page.goto('/');
-  await expect(page.getByRole('status')).toHaveText('Live');
+  await login(page);
+  await expect(page.locator('.connection')).toHaveText('En direct');
   await expect(page.locator('.leaflet-tile-loaded').first()).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(8_000);
 
@@ -148,35 +149,37 @@ test('demo video: replay, live alert, evidence, M4 dismissal, reconnection', asy
   stopFollow();
   await page.waitForTimeout(6_000);
 
-  // 3. evidence frames and position uncertainty
-  await card.locator('.evidence').scrollIntoViewIfNeeded();
-  await card.locator('.evidence-frame').first().hover();
-  await page.waitForTimeout(8_000);
-  await card.locator('.location').scrollIntoViewIfNeeded();
-  await card.locator('.location').hover();
-  await page.waitForTimeout(8_000);
+  // 3. alert detail: rule-based summary, evidence time-lapse with the box, position
+  await card.getByRole('link', { name: /Voir le détail/ }).click();
+  await expect(page.locator('.evidence-frame')).toHaveCount(4);
+  await page.waitForTimeout(10_000);
+  await page.locator('.location').scrollIntoViewIfNeeded();
+  await page.locator('.location').hover();
+  await page.waitForTimeout(6_000);
 
-  // 4. dismissal with an M4 reason
-  await card.getByRole('button', { name: 'Dismiss…' }).click();
+  // 4. dismissal with an M4 reason and a note
+  await page.getByRole('button', { name: /Rejeter…/ }).click();
+  await page.waitForTimeout(3_000);
+  await page.locator('select#reason').selectOption('fog_low_cloud');
+  await page.waitForTimeout(2_000);
+  await page
+    .getByLabel("Note de l'opérateur (facultative)")
+    .pressSequentially('nuage bas sur la crête', { delay: 80 });
+  await page.waitForTimeout(2_000);
+  await page.getByRole('button', { name: "Rejeter l'alerte" }).click();
+  await expect(page.locator('h1 .badge')).toHaveText('Rejetée');
+  await page.waitForTimeout(6_000);
+  await page.getByRole('link', { name: 'Tableau de bord' }).first().click();
   await page.waitForTimeout(4_000);
-  await card.locator('select').selectOption('fog_low_cloud');
-  await page.waitForTimeout(2_000);
-  await card.getByPlaceholder('Comment (optional)').pressSequentially('low cloud on the ridge', {
-    delay: 80,
-  });
-  await page.waitForTimeout(2_000);
-  await card.getByRole('button', { name: 'Dismiss alert' }).click();
-  await expect(card).toContainText('DISMISSED');
-  await page.waitForTimeout(8_000);
 
   // 5. the backend stops: reconnection, then back to live with a new replay
   await stopDemo();
-  const status = page.getByRole('status');
-  await expect(status).toContainText('Reconnecting', { timeout: 15_000 });
+  const status = page.locator('.connection');
+  await expect(status).toContainText('Reconnexion', { timeout: 15_000 });
   await page.waitForTimeout(8_000);
   startDemo(SECOND[0], true);
   await waitForOutput(/Press Enter to start the replay/);
-  await expect(status).toHaveText('Live', { timeout: 60_000 });
+  await expect(status).toHaveText('En direct', { timeout: 60_000 });
   await page.waitForTimeout(5_000);
   const stopFollow2 = followReplay(page, SECOND[0]);
   demo.stdin.write('\n');

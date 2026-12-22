@@ -90,7 +90,18 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Wait for Enter before the replay starts (time to open the dashboard).",
     )
     parser.add_argument(
-        "--keep-example", action="store_true", help="Keep the example alert of contracts/."
+        "--keep-example",
+        action="store_true",
+        help="Keep the example alert and the example forecast of contracts/.",
+    )
+    parser.add_argument(
+        "--dated-calibrations",
+        nargs="?",
+        type=Path,
+        const=Path("src/emberwatch/geolocation/camera_calibrations.json"),
+        default=None,
+        help="Use the heading and tilt of the day (member 3's camera_calibrations.json) for the "
+        "sequences it lists, as the worker's option of the same name (Whittier 2017 on syp-n).",
     )
     parser.add_argument(
         "--exit-when-done",
@@ -104,6 +115,29 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--log", type=Path, default=DEFAULT_LOG)
     return parser.parse_args(argv)
+
+
+def demo_forecasts():
+    """Forecast service holding only the records of FORECASTS_DIR, without the example of
+    contracts/ (whose raster is not shipped): the forecast panel then lists the demo forecast
+    only. The shared service module is not modified; its instance is replaced for this process."""
+    from backend.app.forecasts import service as forecasts
+
+    fresh = forecasts.ForecastService()
+    fresh.seed_from_dir(forecasts.forecasts_dir())
+    forecasts._service = fresh
+    return fresh
+
+
+def camera_for_sequence(cameras: dict, camera_id: str, sequence_id: str, calibrations=None):
+    """Camera of an alert; with `calibrations`, the heading and tilt of the entry that lists
+    exactly this sequence replace those of cameras.json (other sequences are unchanged)."""
+    camera = cameras.get(camera_id)
+    if camera is None or calibrations is None:
+        return camera
+    from emberwatch.geolocation.calibrations import calibrated_camera
+
+    return calibrated_camera(camera, sequence_id=sequence_id, path=Path(calibrations))
 
 
 def start_api(host: str, port: int) -> asyncio.AbstractEventLoop:
@@ -183,6 +217,7 @@ def main(argv: list[str] | None = None) -> int:
     service = get_alert_service()
     if not args.keep_example:
         service.clear()
+        demo_forecasts()
     loop = start_api(args.host, args.port)
     start_frame_server(args.root, args.host, args.evidence_port)
     print(f"API     http://{args.host}:{args.port}  (memory mode)")
@@ -220,7 +255,9 @@ def main(argv: list[str] | None = None) -> int:
                 alert = build_alert(
                     step,
                     seen[-args.evidence :],
-                    cameras.get(str(step.frame["camera_id"])),
+                    camera_for_sequence(
+                        cameras, str(step.frame["camera_id"]), seq, args.dated_calibrations
+                    ),
                     locate=locate,
                     frame_size=frame_sizes.get(seq),
                 )

@@ -1,9 +1,10 @@
-"""Camera metadata endpoints (I5, read only).
+"""Camera metadata endpoints (I5).
 
 The cameras come from the I5 file maintained by member 3 (`src/emberwatch/geolocation/
 cameras.json`): a document with a `cameras` map `camera_id -> CameraMeta`. The file is only
-read, never written. `CAMERAS_FILE` points to another file (tests, deployment). The router is
-included by the alerts router, so `backend/app/main.py` (shared) does not change.
+read, never written; cameras added or edited by an administrator stay in memory.
+`CAMERAS_FILE` points to another file (tests, deployment). The router is included by the
+alerts router, so `backend/app/main.py` (shared) does not change.
 """
 
 from __future__ import annotations
@@ -55,11 +56,31 @@ def load_cameras(path: Path | None = None) -> dict[str, CameraMeta]:
     return _load(str(path), mtime_ns)
 
 
+# Cameras added or edited by an administrator from the dashboard. Kept in memory only, on top of
+# the I5 file, which is never written: they are lost when the API restarts.
+_edits: dict[str, CameraMeta] = {}
+
+
+def set_camera(camera: CameraMeta) -> CameraMeta:
+    """Add or replace one camera on top of the I5 file (memory only)."""
+    _edits[camera.camera_id] = camera
+    return camera
+
+
+def edited_camera_ids() -> set[str]:
+    return set(_edits)
+
+
+def clear_camera_edits() -> None:
+    _edits.clear()
+
+
 def _cameras_or_503() -> dict[str, CameraMeta]:
     try:
-        return load_cameras()
+        cameras = load_cameras()
     except CamerasUnavailableError as error:
         raise HTTPException(status_code=503, detail=str(error)) from None
+    return dict(sorted({**cameras, **_edits}.items())) if _edits else cameras
 
 
 @router.get("/cameras", response_model=list[CameraMeta])

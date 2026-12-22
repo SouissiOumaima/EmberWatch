@@ -8,6 +8,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { API_PORT } from '../playwright.config.js';
+import { login } from './helpers.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..', '..');
@@ -82,8 +83,8 @@ test('the replayed sequence raises an alert that reaches the dashboard live', as
     if (!fs.existsSync(file)) return route.fulfill({ status: 404 });
     return route.fulfill({ path: file, contentType: 'image/jpeg' });
   });
-  await page.goto('/');
-  await expect(page.getByRole('status')).toHaveText('Live');
+  await login(page);
+  await expect(page.locator('.connection')).toHaveText('En direct');
   await expect(page.locator('.alert-card')).toHaveCount(0); // example alert removed
   await page.screenshot({ path: path.join(SHOTS, '08_demo_avant_alerte.png') });
 
@@ -91,15 +92,17 @@ test('the replayed sequence raises an alert that reaches the dashboard live', as
   await waitForOutput(/alert .* published, .* min after ignition/);
   const card = page.locator('.alert-card', { hasText: CAMERA });
   await expect(card).toBeVisible({ timeout: 15_000 });
-  await expect(card).toContainText('PENDING_CONFIRMATION');
-  await expect(card.locator('.evidence-frame')).toHaveCount(4);
-  await expect(card.locator('.evidence-frame img').last()).toHaveJSProperty('complete', true);
-  await expect(card.locator('.location')).toContainText('Camera position only');
+  await expect(card).toContainText('En attente');
+  await expect(card).toContainText('Nouvelle'); // arrived live: pulses on the map
   await expect(page.locator('.leaflet-tile-loaded').first()).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(1500); // end of the zoom animation to the uncertainty circle
   await page.waitForLoadState('networkidle').catch(() => {});
   await page.screenshot({ path: path.join(SHOTS, '09_demo_alerte_recue.png') });
-  await card.screenshot({ path: path.join(SHOTS, '10_demo_carte_alerte.png') });
+  await card.getByRole('link', { name: /Voir le détail/ }).click();
+  await expect(page.locator('.evidence-frame')).toHaveCount(4);
+  await expect(page.locator('.evidence-frame img').last()).toHaveJSProperty('complete', true);
+  await expect(page.locator('.location')).toContainText('Position de la caméra seulement');
+  await page.screenshot({ path: path.join(SHOTS, '10_demo_detail_alerte.png') });
 
   await waitForOutput(/Summary/);
   expect(output).toMatch(new RegExp(`${SEQUENCE}: 1\\.0 min`));

@@ -1,5 +1,8 @@
 # Démo de soutenance : de l'image FIgLib à l'alerte dans le tableau de bord
 
+La plateforme s'appelle **Saher** (« Saher — veille sur nos forêts, jour et nuit ») : c'est la
+plateforme du projet EmberWatch.
+
 La démo rejoue des séquences FIgLib **test** image par image. Chaque image passe dans YOLO + SAHI,
 puis dans la règle de persistance figée sur val (2 sur les 5 dernières images, score ≥ 0,1534).
 Au déclenchement, l'alerte (contrat I3) est enregistrée par le backend en mode mémoire et poussée
@@ -80,19 +83,172 @@ python scripts/frame_detection/demo_replay.py --wait
 
 1. Attendre « Press Enter to start the replay. » dans le terminal 2 (chargement du modèle :
    quelques secondes).
-2. Ouvrir http://localhost:5173 : l'indicateur affiche **Live** et la liste des alertes est vide.
+2. Ouvrir http://localhost:5173 (page d'accueil), cliquer sur « Accéder à la plateforme » et se
+   connecter avec un compte de démonstration (ci-dessous, absent de l'écran de connexion). Le tableau de bord indique **En direct**
+   et la file d'alertes est vide.
 3. Appuyer sur Entrée dans le terminal 2. Chaque séquence démarre 10 minutes avant l'ignition, à
    une image par seconde (une minute de caméra par seconde). Le terminal affiche, pour chaque
    image, son heure par rapport à l'ignition, son score et le nombre d'images positives sur les
    5 dernières.
-4. Au déclenchement (« ALERT »), l'alerte apparaît dans le tableau de bord : caméra, confiance,
-   4 images de preuve (les plus anciennes d'abord), cercle d'incertitude sur la carte.
+4. Au déclenchement (« ALERT »), l'alerte apparaît dans le tableau de bord sans recharger la page :
+   carte dans la file d'alertes, point qui pulse et cercle d'incertitude sur la carte, notification
+   dans la page (avec un lien vers le détail), notification du navigateur et son discret
+   (désactivable). « Voir le détail » ouvre le résumé, le time-lapse
+   des 4 images de preuve avec la boîte de détection, et les boutons de décision.
 5. Après 3 images de plus, la séquence suivante démarre (pause de 5 s). Durée par séquence :
    15 à 17 s.
-6. À la fin, les serveurs restent ouverts : montrer la confirmation d'une alerte, puis le rejet
-   d'une autre, qui exige un motif de la taxonomie M4. Arrêter avec Ctrl+C.
+6. À la fin, les serveurs restent ouverts : montrer la confirmation d'une alerte (touche `C`), puis
+   le rejet d'une autre (touche `R`), qui exige un motif de la taxonomie M4, et son historique.
+   Arrêter avec Ctrl+C.
 
 Durée mesurée du rejeu complet des 3 séquences, chargement du modèle compris : 1 min 43 s.
+
+## Comptes et pages de la plateforme
+
+La plateforme (en français) demande une connexion. Les comptes sont stockés dans une base
+(`ACCOUNTS_DATABASE_URL`, par défaut `data/accounts.sqlite3`, hors Git), mots de passe hachés avec
+bcrypt [backend/app/alerts/accounts.py]. Sur une base vide, l'API crée deux comptes de
+démonstration ; ils ne sont **pas** affichés à l'écran de connexion :
+
+| Rôle | Identifiant | Mot de passe | Accès |
+|---|---|---|---|
+| Opérateur | `operateur` | `emberwatch-operateur` | Tableau de bord, alertes, caméras, Tunisie ; confirmer ou rejeter |
+| Admin | `admin` | `emberwatch-admin` | En plus : analyse, labo du seuil, couverture, santé, journal d'audit, utilisateurs, caméras |
+
+`EMBERWATCH_DEMO_ACCOUNTS=0` empêche leur création. **Hors démo, ces deux comptes ne doivent pas
+rester actifs** : leurs mots de passe sont publics (ce fichier, `accounts.py`). La variable ne joue
+qu'à la création de la base. Avec `EMBERWATCH_DEMO_ACCOUNTS=0` sur une base neuve, l'API démarre
+sans aucun compte, et l'API n'a pas encore de commande pour créer le premier admin : personne ne
+pourrait valider les inscriptions. Pour une base réelle, en attendant : lancer une fois sans la
+variable, créer son vrai compte par `/inscription`, le valider en admin avec `admin`, puis
+désactiver `admin` et `operateur` dans **Utilisateurs** ; ensuite, lancer l'API avec
+`EMBERWATCH_DEMO_ACCOUNTS=0`. Le mode sans serveur du tableau de bord
+(`VITE_USE_MOCKS=true`) connaît les mêmes comptes.
+
+**Créer un compte** (`/inscription`) : nom, e-mail, mot de passe (au moins 10 caractères, une
+lettre et un chiffre) et rôle demandé. Le compte reste **en attente** : la connexion est refusée
+avec un message clair tant qu'un admin ne l'a pas validé dans **Utilisateurs** (valider avec le
+rôle demandé ou un autre, refuser, désactiver, réactiver, changer le rôle). Un compte désactivé
+est déconnecté aussitôt. Pour la soutenance : créer un compte, montrer le refus de connexion, le
+valider avec `admin`, se connecter.
+
+**Mot de passe oublié** (`/mot-de-passe-oublie`) : sans SMTP configuré, la page le dit (503) et
+renvoie vers un administrateur, qui peut créer un lien depuis la fiche de l'utilisateur. Avec un
+SMTP, l'API envoie un e-mail HTML aux couleurs de Saher : lien `/reinitialiser?jeton=…` à usage
+unique, valable 30 minutes ; seule l'empreinte SHA-256 du jeton est gardée en base. La réponse
+est la même que l'adresse existe ou non.
+
+Configuration (variables d'environnement de l'API, à mettre dans un `.env` **jamais commité**) :
+
+| Variable | Exemple | Rôle |
+|---|---|---|
+| `SMTP_HOST` | `smtp.gmail.com` | Active l'envoi (absent : 503 honnête) |
+| `SMTP_PORT` | `587` | Port du serveur |
+| `SMTP_SECURITY` | `starttls` | `starttls`, `ssl` (port 465) ou `none` (Mailpit) |
+| `SMTP_USER` / `SMTP_PASSWORD` | adresse Gmail / mot de passe d'application | Identifiants (Gmail : compte avec validation en deux étapes, puis « Mots de passe des applications ») |
+| `SMTP_FROM` | `Saher <adresse@gmail.com>` | Expéditeur |
+| `PUBLIC_URL` | `http://192.168.1.20:5173` | Adresse de la plateforme mise dans les liens |
+
+En développement, Mailpit montre les e-mails sans rien envoyer :
+`docker run -d -p 1025:1025 -p 8025:8025 axllent/mailpit`, puis `SMTP_HOST=127.0.0.1`,
+`SMTP_PORT=1025`, `SMTP_SECURITY=none`, et les e-mails sont lisibles sur http://localhost:8025.
+
+**Mon profil** (clic sur l'avatar, en haut à droite) : photo recadrée en carré dans le navigateur
+(JPEG ou PNG, 512 Ko au plus, gardée en 256 × 256 dans `PROFILE_PHOTOS_DIR`, par défaut
+`data/profile_photos/`, hors Git), nom, e-mail, téléphone, organisation, mot de passe (l'ancien
+est demandé).
+
+Les jetons de session sont gardés en mémoire par l'API et perdus à son redémarrage (il suffit de
+se reconnecter). Les routes I3 (`/alerts`, `/ws/alerts`) restent ouvertes, comme avant, pour le
+worker.
+
+| Page | Adresse |
+|---|---|
+| Accueil public | `/` |
+| Connexion · Créer un compte · Mot de passe oublié | `/connexion` · `/inscription` · `/mot-de-passe-oublie` |
+| Tableau de bord | `/plateforme` |
+| Alertes (historique, filtres, export CSV) | `/plateforme/alertes` |
+| Détail d'une alerte · rapport imprimable | `/plateforme/alertes/<id>` · `/plateforme/alertes/<id>/rapport` |
+| Caméras | `/plateforme/cameras` |
+| Tunisie | `/plateforme/tunisie` |
+| Missions terrain · Rejeu · Rapport de garde | `/plateforme/missions` · `/plateforme/rejeu` · `/plateforme/rapport-de-garde` |
+| Mon profil | `/plateforme/profil` |
+| Analyse · Labo du seuil · Couverture (admin) | `/plateforme/analyse` · `/plateforme/labo-seuil` · `/plateforme/couverture` |
+| Santé du système · Journal d'audit · Utilisateurs (admin) | `/plateforme/sante` · `/plateforme/journal` · `/plateforme/utilisateurs` |
+| Page terrain (sans compte, par jeton) · Nouveau mot de passe | `/terrain/<jeton>` · `/reinitialiser?jeton=…` |
+
+**Visite guidée** : au premier login de chaque compte, des bulles montrent les zones de l'écran
+(visite différente pour un opérateur et un admin). « Ne plus afficher » est coché par défaut ; on
+la relance depuis **Aide et raccourcis** ou `Ctrl K` → « Relancer la visite guidée ».
+
+**Mission terrain** : sur une alerte **confirmée**, « Envoyer une équipe » crée un lien expirant
+(12 h) et son QR code. Le téléphone ouvre une page sans compte : carte, position (triangulée si
+possible), images de preuve, bouton **Itinéraire** (Google Maps) et boutons **En route**,
+**Sur place**, **Maîtrisé**. Chaque statut arrive en direct dans la salle (notification, page
+Missions) et dans le journal d'audit. La page s'installe comme une application (PWA, icône
+Saher).
+
+**Tester la mission sur un vrai téléphone (même Wi-Fi)** : une seule adresse, celle du PC sur le
+réseau (par exemple `http://192.168.1.20:5173`), règle tout :
+
+| Variable | Où | Rôle |
+|---|---|---|
+| `PUBLIC_URL` | API (`demo_replay.py`, uvicorn) | ajoutée automatiquement à `CORS_ORIGINS` |
+| `VITE_PUBLIC_URL` | site (Vite) | adresse mise dans le lien et le QR code de mission |
+| `VITE_API_URL` | site | API, par exemple `http://192.168.1.20:8000` ; le WebSocket suit (`ws://…`). Sans valeur : hôte de la page, port 8000 |
+| `VITE_EVIDENCE_BASE_URL` | site | `/__evidence` : les images passent par le serveur Vite (pas de port 8001 à ouvrir) |
+
+```powershell
+$ip = "192.168.1.20"   # adresse Wi-Fi du PC (ipconfig)
+$env:PUBLIC_URL = "http://${ip}:5173"
+python -u scripts/frame_detection/demo_replay.py --host 0.0.0.0 --wait
+# autre terminal, dans frontend/
+$env:VITE_USE_MOCKS = "false"; $env:VITE_PUBLIC_URL = "http://${ip}:5173"
+$env:VITE_API_URL = "http://${ip}:8000"; $env:VITE_EVIDENCE_BASE_URL = "/__evidence"
+npx vite --host 0.0.0.0 --port 5173
+```
+
+Le pare-feu Windows doit laisser entrer 5173 et 8000 sur le réseau privé (le profil du Wi-Fi doit
+être « Privé »). Sans `VITE_PUBLIC_URL` et en ouvrant `localhost`, le lien n'est pas ouvrable par
+le téléphone et la plateforme l'indique. Rien n'est déployé : le PC sert la page tant qu'il tourne.
+
+**Triangulation** : quand deux caméras différentes ont une alerte à moins de 10 minutes
+(`TRIANGULATION_WINDOW_MIN`), le détail de l'alerte croise leurs lignes de visée (cap I5 +
+position de la boîte dans l'image + champ horizontal) et donne la position avec une ellipse à
+95 %. Cette ellipse ne couvre que la largeur de la boîte, pas l'erreur de cap (le cap I5 n'est pas
+vérifié), et la fiche de l'alerte le dit à côté ; sinon la position reste approximative à ± 10 km. Portée maximale :
+`TRIANGULATION_MAX_RANGE_KM` (40 km par défaut).
+
+Raccourcis clavier (aide : touche `?`) : `Ctrl K` palette de commandes (aller à une page, ouvrir
+une alerte en attente, changer le thème), `[` replier ou déplier le menu, `C` confirmer, `R`
+rejeter, flèches haut et bas pour la file d'alertes, flèches gauche et droite pour les images de
+preuve, Entrée pour ouvrir le détail. Les animations s'arrêtent si le système demande de réduire
+les animations.
+
+### Rejeu avec des alertes en attente et une triangulation réelle
+
+Le jeu de test FIgLib contient des feux vus par plusieurs caméras. Pour montrer à la fois des
+alertes confirmées et des alertes en attente, et une vraie triangulation (feu du 27/07/2018 vu
+par `wc-n`, `mg-w` et `bl-e`) :
+
+```powershell
+python scripts/frame_detection/demo_replay.py --pause 2 --sequence 20180718_FIRE_syp-w-mobo-c 20261015_HendersonFire_buff-s-mobo-c 20180728_FIRE_rm-w-mobo-c 20180727_FIRE_wc-n-mobo-c 20180727_FIRE_mg-w-mobo-c 20180727_FIRE_bl-e-mobo-c 20171010_FIRE_rm-e-mobo-c 20171010_FIRE_hp-n-mobo-c
+```
+
+L'API de démo garde les alertes en mémoire : à chaque redémarrage, les décisions sont perdues.
+Confirmer à nouveau `syp-w`, `buff-s` et `rm-w` avec `operateur` pour retrouver les trois
+confirmées de la démo ; les cinq autres restent en attente. La séquence `buff-s-mobo-c` est bien
+datée de 2026 dans FIgLib (dossier `20261015_HendersonFire_buff-s-mobo-c`) : le détail de
+l'alerte affiche la date de l'image d'origine, lue dans le nom du fichier.
+
+### Couche de prévision (Oumaima)
+
+La prévision de la démo est celle de l'Alisal Fire (`i6_calibrated_santa_barbara.zip`, voir
+« Scénario de la vidéo d'équipe » plus bas) : ses deux fichiers vont dans `data/forecasts/`
+(hors Git, `FORECASTS_DIR`). L'API la lit au démarrage ; la carte l'affiche dans la couche
+« Prévision de propagation », autour de Santa Ynez Peak. L'ancienne prévision
+(`i6_calibrated.zip`, `fire_25410483`, nord de la Californie) est rangée dans
+`data/forecasts_archive/`.
 
 ## Options utiles
 
@@ -143,6 +299,14 @@ python -m backend.app.workers.inference_worker --frames-root data/interim/figlib
 Ces commandes reprennent les exemples et les options du code du worker. Elles n'ont pas été
 exécutées sur le poste du membre 2, faute des modèles du membre 1.
 
+**Caméras en mode dégradé dans la page Santé.** Le worker signale une caméra dégradée (image
+absente, trop sombre, uniforme, trou, vue déplacée, retard ; PR #38) et, avec
+`--status-file data/interim/worker_status.json`, écrit l'état courant dans ce fichier. Démarrer
+l'API avec `$env:WORKER_STATUS_FILE = "data/interim/worker_status.json"` : la page Santé
+(Administration) lit le fichier à chaque rafraîchissement et liste les caméras dégradées, leur
+motif et depuis quand. Sans la variable, ou tant que le worker n'a pas écrit le fichier, la page
+le dit, sans rien afficher d'autre.
+
 ## Vidéo de soutenance
 
 Le test [frontend/e2e/demo_video.spec.js](../frontend/e2e/demo_video.spec.js) enregistre la vidéo :
@@ -158,10 +322,78 @@ $env:RECORD_VIDEO="1"; $env:DEMO_CACHED="1"; npx playwright test e2e/demo_video.
 La vidéo est écrite dans `data/interim/video/demo_emberwatch.webm` (hors Git). Sans MNT dans
 `data/raw/dem`, elle montre la position de la caméra, ± 10 km.
 
+### Scénario de la vidéo d'équipe : Santa Ynez Peak et l'Alisal Fire
+
+**Le scénario : « Whittier 2017 (détection) / Alisal 2021 (prévision) ».** La carte mélange deux
+feux différents, et l'écran le dit (légende de la carte) :
+
+- **détection** : le rejeu de la séquence FIgLib `20170708_Whittier_syp-n-mobo-c` (caméra syp-n),
+  vraie alerte M2 ;
+- **prévision** : la prévision calibrée d'Oumaima pour l'**Alisal Fire** (`fire_25639187`, pour le
+  2021-10-13, modèle `convlstm-spread@convlstm-v1-cal`), affichée dans la couche « Prévision de
+  propagation ». 2021 est l'année de test de son pli 1 : le modèle n'a pas vu ce feu. Ce feu est
+  un choix de démo, pour sa proximité avec Santa Ynez Peak : la prévision de ce jour-là n'a pas été
+  évaluée à part, et la démo ne lui attribue aucune mesure de qualité.
+
+FIgLib ne contient aucune image de l'Alisal Fire (ni `contracts/figlib_splits.csv`, ni l'index
+FIgLib en ligne), et l'archive HPWREN n'était pas accessible (20 décembre 2026) : ce feu n'est
+**jamais présenté comme une détection**.
+
+| Élément | Valeur | Source |
+|---|---|---|
+| Origine de l'Alisal Fire | 34,553 N, −120,136 ; départ 2021-10-11 21:30:12 UTC (14 h 30, heure du Pacifique) ; 16 970 acres | CAL FIRE (page de l'incident et API des incidents) |
+| Distance depuis Santa Ynez Peak | 14,71 km, azimut 281,3° ; dans le champ de **syp-w**, pas de syp-n | `python scripts/frame_detection/alisal_scenario.py` (`cameras.json` nominal) |
+| Prévision | raster 287 × 293 cellules (≈ 375 m), probabilité max 0,937 ; grille de la carte 64 × 64, max 0,818 | `README.txt` d'Oumaima, relu avec `backend/app/forecasts/raster.py` |
+
+**Installer la prévision** (hors Git) : décompresser `i6_calibrated_santa_barbara.zip` et mettre
+`fire_25639187_2021-10-13_forecast.json` et `fire_25639187_2021-10-13_prob.tif` dans
+`data/forecasts/` (`FORECASTS_DIR`). Retirer de ce dossier les autres prévisions pour que la carte
+ne montre que celle-ci (l'ancienne, `fire_25410483`, est rangée dans `data/forecasts_archive/`).
+L'API lit le dossier au démarrage.
+
+**Rejeu à lancer pour la vidéo** :
+
+```powershell
+python -u scripts/frame_detection/demo_replay.py --wait --dated-calibrations --sequence 20170708_Whittier_syp-n-mobo-c
+```
+
+`--dated-calibrations` applique le cap et l'inclinaison mesurés par Oumaima pour cette séquence
+(22,43° et −10,19° au lieu de 0° et 0°, PR #44), comme l'option du même nom du worker de Hadil
+(PR #46). L'alerte YOLO se déclenche à +4 min (image `1499546503_+00240.jpg`) et tombe à
+34,5627 N, −119,9581 (± 724 m avec les détections en cache, ± 725 m en direct sur GPU, `DEM_RAY`),
+à 4,4 km de la caméra ; sans l'option, la même alerte
+est placée à 18 km au nord. La fiche de l'alerte affiche, sous la position :
+
+> « Caméra calibrée sur le relief. Boîte YOLO (+4 min) : 0,67 km du point B (Wikipédia) ; tuile du détecteur temporel (+6 min) : 3,6 km. Une seule séquence : une illustration, pas une mesure de précision. »
+
+Les deux chiffres sont ceux du chapitre M5 (test de Whittier) : distance au point de référence B
+pour la boîte YOLO M2 de la démo (+240 s) et pour la tuile du détecteur temporel M3 (+360 s), avec
+le même étalonnage. La phrase n'est affichée que pour cette alerte, à cette position.
+
+**Crédit des images.** Les images de preuve sont des images FIgLib (CC BY-NC 4.0) : la plateforme
+affiche sous chacune « Data courtesy of HPWREN, University of California San Diego
+(https://www.hpwren.ucsd.edu/) » ; la vidéo et les slides doivent le garder visible. HPWREN demande
+aussi, dans toute publication, la phrase reprise dans le rapport : « HPWREN data are not intended
+to be used as a decision-making tool, or as a replacement for such tools. » Elle accompagne le
+crédit dans les slides et au générique de la vidéo.
+
+**Mode maquette.** Sans API (`VITE_USE_MOCKS=true`), le tableau de bord montre le même scénario :
+caméras syp-n et syp-w, l'alerte Whittier produite par le vrai pipeline (détections M2 en cache,
+règle 2 sur 5, calibration datée, `locate()` avec le MNT) et la grille de la prévision Alisal,
+calculée par le lecteur de raster de l'API ; tout est recalculé par
+`python scripts/frame_detection/build_demo_mocks.py`. Les anciennes caméras tunisiennes CAM-01 à
+CAM-07 ne restent que dans l'exemple du contrat (`contracts/examples/`, non modifié) ; sur
+l'accueil, l'illustration de la Tunisie porte la mention « Caméras simulées ».
+
+**Autres caméras syp.** Les séquences syp-w (`20180718_FIRE`, `20180720_FIRE`,
+`20200614_DrumCanyon`) restent à la position de la caméra, ± 10 km : avec l'inclinaison nominale
+de 0°, le bas de la fumée est au-dessus de l'horizon et le rayon ne touche pas le sol (syp-w n'a
+pas de calibration datée).
+
 ## Vérification automatique
 
 Le test Playwright [frontend/e2e/demo.spec.js](../frontend/e2e/demo.spec.js) lance le rejeu en
-mode `--cached`, ouvre le tableau de bord, attend l'état **Live**, puis démarre le rejeu : l'alerte
+mode `--cached`, se connecte, attend l'état **En direct**, puis démarre le rejeu : l'alerte
 ne peut donc arriver que par WebSocket. Il vérifie la carte de l'alerte (caméra, statut, 4 images
 de preuve chargées, position grossière) et le délai de 1,0 min.
 
@@ -178,7 +410,7 @@ Captures (hors Git) dans `data/interim/screenshots/` : `08_demo_avant_alerte.png
 - **« address already in use »** : un autre backend tourne sur le port 8000. L'arrêter, ou
   lancer avec `--port 8010 --evidence-port 8011` et adapter `VITE_API_URL` et
   `VITE_EVIDENCE_BASE_URL`.
-- **L'indicateur reste sur « Reconnecting »** : le script n'est pas lancé, ou le frontend vise un
+- **L'indicateur reste sur « Reconnexion »** : le script n'est pas lancé, ou le frontend vise un
   autre port que celui de l'API (vérifier `VITE_API_URL`).
 - **Images de preuve affichées comme simples noms** : `VITE_EVIDENCE_BASE_URL` n'était pas
   défini au lancement de `npm run dev` (les variables `VITE_` sont lues au démarrage).

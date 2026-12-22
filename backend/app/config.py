@@ -20,16 +20,31 @@ class Settings:
     alerts_backend: str = "memory"
 
 
+def cors_origins_from_env(origins: str | None, public_url: str | None) -> list[str]:
+    """CORS origins: CORS_ORIGINS (comma-separated) or the default, plus PUBLIC_URL when set.
+
+    PUBLIC_URL is the address other devices use to open the dashboard (e.g. a phone on the
+    same Wi-Fi scanning a field-mission QR code), so the API must accept it as an origin.
+    """
+    allowed = [o.strip() for o in origins.split(",") if o.strip()] if origins else []
+    if not allowed:
+        allowed = list(Settings().cors_origins)
+    if public_url and public_url.strip():
+        public = public_url.strip().rstrip("/")
+        if public not in allowed:
+            allowed.append(public)
+    return allowed
+
+
 @lru_cache
 def get_settings() -> Settings:
     """Build settings once from the environment (defaults suit local development)."""
     defaults = Settings()
-    origins = os.getenv("CORS_ORIGINS")
     return Settings(
         database_url=os.getenv("DATABASE_URL", defaults.database_url),
         api_port=int(os.getenv("API_PORT", defaults.api_port)),
         data_dir=Path(os.getenv("DATA_DIR", defaults.data_dir)),
         contracts_dir=Path(os.getenv("CONTRACTS_DIR", defaults.contracts_dir)),
-        cors_origins=origins.split(",") if origins else defaults.cors_origins,
+        cors_origins=cors_origins_from_env(os.getenv("CORS_ORIGINS"), os.getenv("PUBLIC_URL")),
         alerts_backend=os.getenv("ALERTS_BACKEND", defaults.alerts_backend),
     )

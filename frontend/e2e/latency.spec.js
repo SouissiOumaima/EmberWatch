@@ -12,6 +12,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { API_PORT } from '../playwright.config.js';
+import { login } from './helpers.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..', '..');
@@ -103,8 +104,8 @@ test('each demo alert is shown on the dashboard within 10 s of its frame', async
     new MutationObserver(seen).observe(document, { childList: true, subtree: true });
   }, Object.values(SEQUENCES));
 
-  await page.goto('/');
-  await expect(page.getByRole('status')).toHaveText('Live');
+  await login(page);
+  await expect(page.locator('.connection')).toHaveText('En direct');
   await expect(page.locator('.alert-card')).toHaveCount(0);
 
   demo.stdin.write('\n');

@@ -5,15 +5,15 @@
 // Python test checks that this list holds the same codes as the backend.
 
 export const DISMISS_REASONS = [
-  { code: 'cloud', label: 'Cloud' },
-  { code: 'fog_low_cloud', label: 'Fog / low cloud' },
-  { code: 'haze', label: 'Haze' },
-  { code: 'dust', label: 'Dust' },
-  { code: 'sun_glare', label: 'Sun glare' },
-  { code: 'lens_obstruction', label: 'Lens obstruction (dirt, drops, insects)' },
-  { code: 'industrial_agricultural_smoke', label: 'Industrial or agricultural smoke' },
-  { code: 'vehicle_dust', label: 'Vehicle dust' },
-  { code: 'other', label: 'Other' },
+  { code: 'cloud', label: 'Nuage' },
+  { code: 'fog_low_cloud', label: 'Brouillard / nuage bas' },
+  { code: 'haze', label: 'Brume' },
+  { code: 'dust', label: 'Poussière' },
+  { code: 'sun_glare', label: 'Reflet du soleil' },
+  { code: 'lens_obstruction', label: 'Objectif obstrué (saleté, gouttes, insectes)' },
+  { code: 'industrial_agricultural_smoke', label: 'Fumée industrielle ou agricole' },
+  { code: 'vehicle_dust', label: 'Poussière de véhicule' },
+  { code: 'other', label: 'Autre' },
 ];
 
 const CODES = new Set(DISMISS_REASONS.map((r) => r.code));
@@ -26,4 +26,8 @@ export function dismissalPayload(code, comment = '') {
   }
   const text = comment.trim();
   return text ? { reason_code: code, reason: text } : { reason_code: code };
+}
+
+export function reasonLabel(code) {
+  return DISMISS_REASONS.find((r) => r.code === code)?.label ?? code ?? '—';
 }

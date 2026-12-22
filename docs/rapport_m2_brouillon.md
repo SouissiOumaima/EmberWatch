@@ -26,6 +26,11 @@ qu'aucune image n'appartienne à deux partitions [data/processed/smoke_boxes/rep
 Certaines boîtes de D-Fire débordent de l'image : 8 boîtes de test de largeur ou de hauteur
 supérieure à 1, et 220 autres boîtes de fumée dont un coin sort de l'image ; leurs coins ont été
 ramenés dans l'image et les boîtes devenues vides supprimées [docs/model_cards/m2_frame_detector.md].
+D-Fire est publié sous licence CC0 1.0 (domaine public), avec deux conditions données par le
+dépôt officiel : citer l'article de de Venâncio et al. (2022), et respecter les conditions
+d'origine des images dont le nom commence par `PublicDataset` (dont des images HPWREN / FIgLib)
+[docs/dataset_cards/dfire_smoke.md, fichier `LICENSE` lu le 20 décembre 2026]. Ni les images ni
+l'archive ne sont redistribuées.
 
 Une recherche de quasi-doublons par empreinte perceptuelle (pHash 64 bits, distance de Hamming
 inférieure ou égale à 4) montre que 1 973 des 4 306 images de test, soit 45,8 %, ont un
@@ -37,6 +42,14 @@ Le jeu FIgLib (HPWREN) sert uniquement à l'évaluation, selon la partition I1 d
 séquences de validation et 74 de test, prétraitées en 1 040 × 1 856 pixels
 [docs/model_cards/m2_frame_detector.md]. Les séquences de test représentent 5 611 images
 [data/processed/frame_detection/figlib_persistence_report.json].
+Les images de FIgLib sont sous licence CC BY-NC 4.0 (usage non commercial, dont la recherche et
+l'évaluation de modèles) et toute image montrée porte la ligne de crédit demandée par HPWREN
+[https://www.hpwren.ucsd.edu/cc.html, lu le 20 décembre 2026 ; docs/dataset_cards/figlib_m1.md].
+Comme le demande HPWREN pour toute publication de résultats : « HPWREN data are not intended to
+be used as a decision-making tool, or as a replacement for such tools. » FIgLib : Dewangan et
+al., « FIgLib & SmokeyNet », *Remote Sensing* 14(4), 1007, 2022.
+
+*Data courtesy of HPWREN, University of California San Diego (https://www.hpwren.ucsd.edu/).*
 
 ### 2.2 Modèle et entraînement
 
@@ -83,7 +96,9 @@ Le fichier I4 transmis au membre 1 contient le score de persistance « 2 sur 5 �
 de test (5 611 lignes, version `yolo-smoke-sahi-k2of5@0.1`, SHA-256
 `41b2b71fe4c50110d98d0646d46ec685738daea6e97848bdc06f5b6ef86d86c3`)
 [data/processed/frame_detection/figlib_persistence_report.json]. **[À COMPLÉTER : date d'envoi
-au membre 1 et confirmation de réception. Note : aucune trace de l'envoi dans le dépôt.]**
+au membre 1 et confirmation de réception. Note : date inconnue, aucune trace de l'envoi dans le
+dépôt ; le chapitre M3 indique que la comparaison avec M2 a été calculée par le membre 2 avec le
+`evaluate.py` du membre 1 (docs/rapport/m3_detection_temporelle.md, section 4).]**
 
 ### 2.5 Résultats
 
@@ -151,10 +166,12 @@ Le cahier des charges demande de réduire de 30 % les fausses alarmes par camér
 Neuf catégories ont été proposées à l'équipe : `cloud`, `fog_low_cloud`, `haze`, `dust`,
 `sun_glare`, `lens_obstruction`, `industrial_agricultural_smoke`, `vehicle_dust` et `other`
 [docs/model_cards/m4_false_alarms.md]. Elles sont regroupées dans une seule constante du tableau
-de bord. Sur la branche `feature/m4-taxonomy-v2`, ces neuf codes remplacent la liste provisoire
-du contrat comme valeurs de `Decision.reason_code` [contracts/openapi.yaml], et le backend
-utilise les mêmes codes [backend/app/alerts/service.py]. **[À COMPLÉTER : accord de l'équipe sur
-ce changement du contrat, à obtenir à la revue de la PR.]**
+de bord. Ces neuf codes remplacent la liste provisoire du contrat comme valeurs de
+`Decision.reason_code` [contracts/openapi.yaml], et le backend utilise les mêmes codes
+[backend/app/alerts/service.py]. Ce changement du contrat a été accepté à la revue de la PR #35
+(branche `feature/m4-taxonomy-v2`) : approuvée par le membre 1 le 17 décembre, puis par le
+membre 3 le 18 décembre après une première demande de modifications, et fusionnée dans `develop`
+le 18 décembre [PR #35 sur GitHub, commit de fusion 19ec57d].
 
 ### 3.3 Niveau de référence
 
@@ -226,8 +243,8 @@ confiance supérieure ou égale à 0,05 et reçoivent un score nul, traité comm
 [docs/model_cards/m4_false_alarms.md]. Avec 74 séquences, une séquence représente 1,4 point de
 rappel et aucun test de significativité n'a été mené. La ligne « 2 sur 5 » applique la règle du
 membre 1 à des scores déjà persistants (double persistance) et n'est donnée qu'à titre indicatif.
-Ces valeurs ne se comparent pas au tableau de référence de M2 (règle 2 sur 5 sans relance,
-seuil choisi par F1 image par image). Une première évaluation, qui cherchait le seuil parmi les
+Ces valeurs ne se comparent pas au tableau de référence de M2 (règle 2 sur 5 relancée à
+l'ignition, comme au §2.5, mais seuil choisi par F1 image par image). Une première évaluation, qui cherchait le seuil parmi les
 scores observés plutôt que sur la grille du membre 1, donnait pour M2 image seule un seuil de
 0,413 et un F1 de 0,851 ; elle est remplacée par le tableau ci-dessus.
 
@@ -237,15 +254,32 @@ Les faux positifs de M2 au seuil retenu, c'est-à-dire les boîtes de confiance 
 antérieures à l'ignition, ont été extraits sur la validation et le test de FIgLib : 2 181 boîtes
 (1 184 en validation, 997 en test), regroupées en 271 groupes de boîtes qui se recouvrent au sein
 d'une même séquence, sur 87 séquences [data/interim/frame_detection/gallery/false_positives.csv].
-Une catégorie a été proposée pour chaque groupe par examen visuel automatisé ; elle est
-explicitement marquée « proposée par IA, à valider » et n'a donné lieu à aucune statistique.
+Une catégorie a été proposée pour chaque groupe par examen visuel automatisé ; cette proposition
+automatique est marquée « à valider » dans la galerie, n'a pas eu de revue humaine en dehors de
+l'échantillon ci-dessous et n'a donné lieu à aucune statistique.
 
 La validation humaine porte sur 57 groupes : les 17 groupes que l'annotation automatique signale
 comme ressemblant à une fumée réelle antérieure à l'ignition, et 40 groupes tirés au hasard parmi
 les autres (graine 0, tirage stratifié par catégorie proposée avec au moins un groupe par
 catégorie) [data/interim/frame_detection/gallery/validation_sample.csv]. Le taux d'accord est
-calculé séparément pour les deux strates, la strate aléatoire étant repondérée par la taille des
-catégories ; les groupes jugés « vraie fumée » sont exclus de l'accord et listés à part.
+donné séparément pour les deux strates ; les groupes jugés « vraie fumée » sont exclus de l'accord
+et listés à part.
+
+**Taux d'accord, strate aléatoire.** Sur les 40 groupes tirés au hasard, la catégorie validée est
+celle de la proposition automatique pour 39 groupes sur 40 (97,5 %). Le seul désaccord est le
+groupe V33 (`20231027.145511-FIRE-bh-s-mobo-c`), proposé `cloud` et validé `haze`
+[data/interim/frame_detection/gallery/validation_sample.csv et fichier des propositions
+automatiques du même dossier, hors dépôt ; notes de la validation du 10 décembre].
+
+**Strate signalée, à part.** Les 17 groupes signalés comme ressemblant à une fumée réelle ont été
+jugés ainsi : 12 « vraie fumée » avant l'ignition officielle, 3 incertains, 1 `vehicle_dust` et
+1 `fog_low_cloud`.
+
+**Limites de cette validation.** Une seule annotatrice ; la proposition automatique était visible
+pendant la validation, ce qui expose à un effet d'ancrage et peut gonfler l'accord ; les chiffres
+sont repris des notes de la validation du 10 décembre, car le fichier de réponses est introuvable
+(la colonne `categorie_validee` de `validation_sample.csv` est vide) : ils ne peuvent pas être
+recalculés par `gallery_validation.py agreement`.
 
 **Groupes « vraie fumée ».** Parmi les 17 groupes signalés, 12 ont été jugés « vraie fumée » :
 une fumée réelle, visible avant l'heure d'ignition étiquetée. Ils se répartissent en 9 groupes
@@ -254,11 +288,9 @@ de validation et 3 de test, dans 7 séquences (6 de validation, 1 de test) : en 
 (2), `20230406-FireInMexico-om-s-mobo-c` (2), `20240718_EggStructureFire_bm-s-mobo-c` (1),
 `20240728_Border65Fire_om-e-mobo-c` (1), `20240728_Border65Fire_pi-s-mobo-c` (2) et
 `20260519_TusilFire_mlo-s-mobo-c` (1) [groupes : data/interim/frame_detection/gallery/validation_sample.csv ;
-décisions : validation humaine du 10 décembre, fichier de réponses hors dépôt]. La première boîte
+décisions : notes de la validation humaine du 10 décembre, fichier de réponses introuvable]. La première boîte
 de ces groupes précède l'ignition étiquetée de 1 à 40 minutes
-[data/interim/frame_detection/gallery/false_positives.csv]. **[À COMPLÉTER : taux d'accord par
-strate. Note : le fichier de réponses de la validation n'est pas dans le dépôt ; le joindre, puis
-lancer `gallery_validation.py agreement`.]**
+[data/interim/frame_detection/gallery/false_positives.csv].
 
 **Conclusion.** L'heure d'ignition de FIgLib est parfois tardive : des détections précoces et
 correctes sont comptées comme fausses alarmes, ce qui sous-estime la précision mesurée, pour M2
@@ -284,9 +316,10 @@ le détecteur produit au moins une boîte au seuil retenu, bien qu'aucune fumée
 Le découpage retient 348 tuiles, regroupées en 147 groupes et issues de 67 caméras
 [data/interim/frame_detection/figlib_detections_train.csv et
 data/interim/frame_detection/hard_negatives/revue_tuiles.csv, hors dépôt]. La revue humaine de
-ces tuiles n'a pas été faite : elles ont été triées par un agent IA, avec une règle
-conservatrice (au moindre doute de fumée, la tuile est retirée), qui en garde 264 et en retire 84
-[data/interim/frame_detection/hard_negatives/tri_ia.csv, hors dépôt ; notes personnelles, hors dépôt].
+ces tuiles n'a pas été faite : elles ont été triées automatiquement, sans revue humaine, avec une
+règle conservatrice (au moindre doute de fumée, la tuile est retirée), qui en garde 264 et en
+retire 84 [fichier du tri automatique dans data/interim/frame_detection/hard_negatives/, hors
+dépôt ; notes personnelles, hors dépôt].
 
 **Réentraînement.** Le détecteur a été affiné à partir du point de contrôle de M2, sur D-Fire
 train et les 264 tuiles gardées, sans boîte (20 époques, SGD, taux d'apprentissage 0,001, lot de
@@ -310,8 +343,29 @@ seuils sont ensuite figés et appliqués au test :
 
 Les fausses alarmes augmentent de 2,3 % au lieu de baisser : **l'objectif de −30 % (16,7 ou
 moins) n'est pas atteint.** Plusieurs causes sont possibles, sans avoir été testées séparément :
-peu de tuiles (264 pour 14 122 images D-Fire), un seul essai avec une seule graine, et un tri des
-tuiles fait par un agent IA plutôt que par une revue humaine.
+peu de tuiles (264 pour 14 122 images D-Fire), un seul essai avec une seule graine, et un tri
+automatique des tuiles, sans revue humaine.
+
+### 3.5 bis Comparaison avec la règle calibrée du membre 1
+
+Le membre 1 réduit les fausses alarmes de sa référence ResNet-34 par un autre levier : une règle
+d'alerte calibrée avec hystérésis (2 sur 4, seuils 0,75 / 0,55), qui les fait passer de 7,8 à
+5,5 par jour-caméra sur le test FIgLib, soit de 14 à 10 alarmes, sans perte de détection ni de
+délai [docs/rapport/m3_detection_temporelle.md, section 5]. En nombre d'alarmes, c'est −28,6 %
+(calculé : 4 sur 14) ; l'intervalle à 95 % de 5,5 va de 2,3 à 9,6.
+
+| Levier | Modèle | Avant | Après | Variation |
+|---|---|---|---|---|
+| Réentraînement sur négatifs difficiles (section 3.5) | M2 (YOLOv8s, D-Fire), 2 sur 5 | 23,9 | 24,4 | +2,3 % |
+| Règle calibrée avec hystérésis (membre 1) | Référence ResNet-34 (FIgLib) | 7,8 (14 alarmes) | 5,5 (10 alarmes) | −28,6 % des alarmes |
+
+**Ces deux variations ne sont pas comparables** : les modèles diffèrent, les leviers aussi (un
+réentraînement contre une règle d'alerte), et les points de fonctionnement ne sont pas les mêmes
+(rappel image par image fixé pour M2, F1 de séquence pour le membre 1). Le test ne contient que
+1,8 jour-caméra avant l'ignition [docs/rapport/m3_detection_temporelle.md, section 5] : quelques
+alarmes changent fortement ces taux. Réglé comme le membre 1 (2 sur 3, seuil 0,40), M2 fait aussi
+7,8 fausses alarmes par caméra-jour, mais ne détecte plus que 63 séquences sur 74 (section 3.3 ter).
+L'hystérésis n'a pas été essayée sur M2.
 
 ### 3.6 Limites
 
@@ -321,6 +375,8 @@ tuiles fait par un agent IA plutôt que par une revue humaine.
   0,846 contre 0,893 et 0,876, quatre séquences détectées de moins), pour un nombre de fausses
   alarmes par caméra-jour comparable (section 3.3 ter). Sur 74 séquences, ces écarts restent
   de quelques séquences, sans test de significativité.
+- L'accord de 39 sur 40 avec les propositions automatiques vient d'une seule annotatrice qui
+  voyait la proposition (risque d'ancrage), et ne peut pas être recalculé : le fichier de réponses est introuvable (section 3.4).
 - Les catégories de la galerie restent des propositions automatiques pour les 214 groupes non
   validés (271 moins 57, calculé) ; la taxonomie n'a pas de catégorie pour les plans d'eau, les
   structures ou le terrain, classés en `other`.
@@ -343,10 +399,12 @@ motif de rejet au journal [notes personnelles, hors dépôt]. Le moteur Docker D
 [tests/test_alerts_create_postgres.py] ont été exécutés par le membre 1 sur son poste : ils
 réussissent tous les deux [résultat transmis par le membre 1, sans journal dans le dépôt].
 
-État des fusions au 17 décembre : la préparation de D-Fire (PR #17), la correction des modèles
-de base de données (PR #21), les corrections de relecture (PR #33) et la persistance avec
-l'analyse M4 (PR #34) sont dans `develop`. La taxonomie dans le contrat et `POST /alerts`
-(PR #35, branche `feature/m4-taxonomy-v2`) attendent l'accord de l'équipe sur `contracts/`.
+État des fusions au 18 décembre : la préparation de D-Fire (PR #17), la correction des modèles
+de base de données (PR #21), les corrections de relecture (PR #33), la persistance avec
+l'analyse M4 (PR #34), puis la taxonomie dans le contrat et `POST /alerts` (PR #35, branche
+`feature/m4-taxonomy-v2`, fusionnée le 18 décembre après l'approbation des deux autres membres)
+sont dans `develop`. La plateforme Saher (branche `feature/ui-platform`) n'est pas encore
+proposée à la fusion.
 
 Trois services complètent l'API, hors du contrat I3 et sans modifier le fichier partagé
 `backend/app/main.py` [docs/api.md] :
@@ -361,8 +419,8 @@ Trois services complètent l'API, hors du contrat I3 et sans modifier le fichier
   systèmes de coordonnées avec le code 422 [docs/api.md]. Le chapitre M6 indique que ce lecteur
   lit le fichier exporté [docs/rapport/m6_prevision.md, section 7].
 - **Création d'alertes.** Le worker du membre 1 s'exécute dans un processus séparé. Une route
-  `POST /alerts`, spécifiée avec lui, a donc été préparée sur la branche `feature/m4-taxonomy-v2`
-  (version 1.1 de l'API, en attente de l'accord de l'équipe à la revue de la PR). Le worker,
+  `POST /alerts`, spécifiée avec lui, a donc été ajoutée sur la branche `feature/m4-taxonomy-v2`
+  (version 1.1 de l'API, fusionnée dans `develop` avec la PR #35). Le worker,
   déjà fusionné dans `develop` (PR #20), publie vers cette route : sans elle, sa première alerte
   reçoit une erreur 404 ou 405 [backend/app/workers/inference_worker.py]. Elle renvoie 201 à la création,
   200 avec l'alerte existante pour un nouvel essai identique (ni doublon ni nouvelle diffusion),
@@ -395,10 +453,11 @@ une carte [frontend/]. Les fonctions ajoutées dans la dernière phase sont les 
   backend, la couche de prévision restant désactivée lorsqu'aucun raster n'est disponible
   [frontend/src/api/client.js].
 
-Le tableau de bord est couvert par 19 tests unitaires (Vitest) et par 6 tests de bout en bout
-exécutés dans un navigateur réel (Playwright, Chrome sans interface) contre le backend en mémoire
-[frontend/e2e/dashboard.spec.js, frontend/e2e/demo.spec.js, frontend/e2e/latency.spec.js ;
-`npx vitest run` et `npx playwright test`, 17 décembre]. Ces derniers vérifient l'affichage d'une alerte avec ses
+Le tableau de bord est couvert par 86 tests unitaires (Vitest) et par 12 tests de bout en bout
+exécutés dans un navigateur réel (Playwright, Chrome sans interface) contre le backend en mémoire,
+dont 11 lancés à chaque exécution et 1, l'enregistrement de la vidéo, à la demande
+[frontend/e2e/dashboard.spec.js, demo.spec.js, latency.spec.js, saher.spec.js, demo_video.spec.js ;
+`npx vitest run` et `npx playwright test`, 21 décembre ; 18 décembre : 28 et 6]. Les premiers tests de bout en bout vérifient l'affichage d'une alerte avec ses
 preuves et son incertitude, l'affichage grossier de la sortie actuelle de `locate()` pour une
 caméra réelle (± 20 km), l'obligation de choisir un motif de rejet et sa transmission au
 backend, et le passage de l'indicateur de « Live » à « Reconnecting » puis à nouveau à « Live »
@@ -408,12 +467,47 @@ cadrait à la fois sur les alertes et sur les 123 caméras, et, après une recon
 d'erreur de la coupure restait affiché et la liste des alertes n'était pas rechargée
 [notes personnelles, hors dépôt].
 
-Les captures d'écran produites par ces tests (hors dépôt, `data/interim/screenshots/`) peuvent
-illustrer cette section : alerte avec preuves et incertitude (`01`, `02`), position grossière
-issue de `locate()` (`03`), formulaire de rejet (`04`), alerte rejetée (`05`), reconnexion (`06`)
-et retour en direct (`07`). **[À COMPLÉTER : choix des captures pour le rapport final.]** Les
-images de preuve affichées dans ces captures sont de vraies images FIgLib, substituées aux noms
-de fichiers de l'alerte d'exemple par le test.
+**Captures de la démonstration.** Les cinq captures suivantes viennent de rejeux réels de la
+démonstration, lancés avec les commandes de `docs/demo.md` (rejeu de
+`20170708_Whittier_syp-n-mobo-c` avec `--dated-calibrations`, YOLO + SAHI sur GPU, tableau de bord
+en mode réel, fenêtre de 1 440 × 900) : les quatre premières le 21 décembre, la cinquième le
+22 décembre. Seule la figure 5.5 montre une image FIgLib ; dans la plateforme, chaque image de
+preuve FIgLib porte la ligne de crédit de HPWREN, visible sous l'image de la figure 5.5.
+
+![Alerte Whittier sur la carte du tableau de bord](figures/saher_alerte_whittier.png)
+
+*Figure 5.1 – Tableau de bord à l'arrivée de l'alerte Whittier (caméra syp-n, confiance 65 %,
+position ± 725 m), déclenchée à +4 min de l'ignition, 21,8 s après le lancement du rejeu. La
+légende nomme le scénario : « Whittier 2017 (détection) / Alisal 2021 (prévision) ».*
+
+![Prévision de l'Alisal Fire sur la carte](figures/saher_prevision_alisal.png)
+
+*Figure 5.2 – Même carte après trois crans de zoom arrière : l'alerte (confirmée), le champ de
+vision de la caméra et la prévision calibrée du membre 3 pour l'Alisal Fire (`fire_25639187`, pour
+le 13 octobre 2021), un autre feu que celui détecté.*
+
+![Page Santé du système](figures/saher_sante.png)
+
+*Figure 5.3 – Page Santé (administration) pendant la démonstration : latence mesurée de référence
+(99 à 305 ms), latence serveur → écran en direct de cet essai (143 ms, une alerte), caméras en mode
+dégradé du worker (fichier d'état non configuré dans cet essai), alertes par heure.*
+
+![Rapport de garde](figures/saher_rapport_garde.png)
+
+*Figure 5.4 – Rapport de garde de la période : l'alerte reçue, confirmée par l'opérateur, avec un
+délai de décision de 7 s.*
+
+![Fiche de l'alerte Whittier](figures/saher_fiche_alerte_whittier.png)
+
+*Figure 5.5 – Fiche de l'alerte Whittier, en attente de décision : image de preuve FIgLib de la
+caméra syp-n avec la boîte de détection en rouge, ligne de crédit HPWREN sous l'image, position
+34.5627, −119.9581 ± 725 m et note de calibration.*
+
+*Data courtesy of HPWREN, University of California San Diego (https://www.hpwren.ucsd.edu/).*
+
+Les tests de bout en bout produisent d'autres captures, hors dépôt (`data/interim/screenshots/`) ;
+les images de preuve qu'ils affichent sont de vraies images FIgLib, substituées aux noms de
+fichiers de l'alerte d'exemple par le test.
 
 Une démonstration rejoue trois séquences de FIgLib test image par image, à une image par
 seconde, à travers YOLO + SAHI et la règle 2 sur 5 figée sur la validation ; au déclenchement,
@@ -430,6 +524,30 @@ preuves et incertitude, rejet avec un motif M4, reconnexion après un redémarra
 puis une seconde alerte, sur la séquence 4:3 [frontend/e2e/demo_video.spec.js ; vidéo hors dépôt].
 Elle a été enregistrée sans MNT : les alertes y montrent la position de la caméra, ± 10 km.
 
+**Scénario de la démonstration finale : « Whittier 2017 (détection) / Alisal 2021 (prévision) ».**
+La carte montre deux feux différents, et la légende le dit
+[frontend/src/utils/scenario.js, docs/demo.md] :
+
+- **détection** : le rejeu de la séquence FIgLib `20170708_Whittier_syp-n-mobo-c` (caméra
+  syp-n de Santa Ynez Peak), avec le MNT et la calibration datée de la caméra mesurée par le
+  membre 3 pour cette séquence (cap 22,43°, inclinaison −10,19°, au lieu de 0° et 0°)
+  [src/emberwatch/geolocation/camera_calibrations.json, PR #44 ; option `--dated-calibrations`
+  du rejeu, comme celle du worker du membre 1, PR #46]. L'alerte YOLO se déclenche à +4 min et
+  est placée à 34,5627 N, −119,9581 (± 724 m avec les détections en cache, ± 725 m en direct,
+  `DEM_RAY`). La fiche de l'alerte affiche
+  [frontend/src/utils/referenceFires.js] : « Caméra calibrée sur le relief. Boîte YOLO (+4 min) : 0,67 km du point B (Wikipédia) ; tuile du détecteur temporel (+6 min) : 3,6 km. Une seule séquence : une illustration, pas une mesure de précision. » Les deux chiffres viennent du test de
+  Whittier du chapitre M5, qui compare avec le même étalonnage la boîte YOLO M2 de la démo
+  (+240 s, boîte serrée) et la tuile du détecteur temporel M3 (+360 s)
+  [docs/rapport/m5_geolocalisation.md] ;
+- **prévision** : la prévision calibrée du membre 3 pour l'**Alisal Fire** (`fire_25639187`,
+  pour le 13 octobre 2021), dans la couche de prévision. L'origine du feu (CAL FIRE) est à
+  14,71 km de Santa Ynez Peak, dans le champ nominal de syp-w
+  [scripts/frame_detection/alisal_scenario.py]. FIgLib ne contient aucune image de ce feu : il
+  n'est jamais présenté comme une détection.
+
+Les alertes de syp-w (autres séquences de Santa Ynez Peak) restent à la position de la caméra,
+± 10 km : sans calibration, l'inclinaison nominale de 0° place la fumée au-dessus de l'horizon.
+
 **Position des boîtes pour les séquences en 4:3.** Les images de FIgLib sont stockées
 redimensionnées, sans garder leurs proportions. Pour une séquence enregistrée en 4:3, comme
 `20180728_FIRE_rm-w-mobo-c` (2 048 × 1 536, alors que la caméra est aujourd'hui en 3 072 × 2 048)
@@ -443,9 +561,17 @@ test, elle plaçait le bas de la boîte 15,8 pixels trop haut, ce qui biaise l'�
 **Latence d'affichage.** Un test de bout en bout mesure, pour chacune des trois alertes de la
 démonstration, le temps entre la fin du traitement de l'image qui déclenche l'alerte (YOLO + SAHI
 sur GPU, puis règle 2 sur 5) et l'affichage de la carte d'alerte dans le navigateur, sur
-l'horloge de la même machine. La latence la plus longue est de 25 ms, pour une exigence de 10 s
-[data/interim/frame_detection/latency_e2e.json, hors dépôt ; frontend/e2e/latency.spec.js,
-17 décembre]. Le temps de traitement de l'image lui-même (0,32 à 0,34 s sur GPU) n'est pas
+l'horloge de la même machine. Avec la plateforme Saher, les 9 alertes de 3 essais s'affichent
+entre 99 et 305 ms ; la première alerte d'un essai est la plus lente (275 à 305 ms), les autres
+restent entre 99 et 119 ms. Les mesures précédentes, sur des versions antérieures de l'interface,
+donnaient 38 à 137 ms (plateforme précédente), 46 à 60 ms (première version en français) et
+25 ms (première interface, 17 décembre). L'exigence est de 10 s
+[data/interim/frame_detection/latency_e2e_trials_2026-12-18.json, hors dépôt ;
+frontend/e2e/latency.spec.js, 18 décembre]. La page Santé de la plateforme mesure une autre
+latence, plus courte : de la réception de l'alerte par le serveur à son affichage sur un tableau
+de bord déjà ouvert (24 ms de médiane sur 8 alertes du rejeu de démonstration). L'accueil et la
+page Santé affichent tous deux la mesure de référence, 99 à 305 ms, la page Santé gardant à côté
+la valeur en direct, étiquetée « serveur → écran » [frontend/src/utils/latency.js]. Le temps de traitement de l'image lui-même (0,32 à 0,34 s sur GPU) n'est pas
 compté dans cette latence.
 
 
@@ -457,15 +583,17 @@ dans `develop` :
 - **Worker (membre 1).** Le worker de rejeu est fusionné dans `develop` (PR #20, puis PR #29
   pour la règle d'alerte calibrée et l'exécution ONNX). Il réessaie désormais les réponses trop
   lentes (`TimeoutError`), point bloquant relevé à la relecture [notes personnelles, hors dépôt ;
-  backend/app/workers/inference_worker.py]. Il crée les alertes par `POST /alerts`, qui arrive
-  avec la branche `feature/m4-taxonomy-v2` (section 4). La session d'intégration est décrite pas
+  backend/app/workers/inference_worker.py]. Il crée les alertes par `POST /alerts`, fusionnée avec la
+  PR #35 (section 4), et peut appliquer la calibration datée des caméras
+  (`--dated-calibrations`, PR #46). La session d'intégration est décrite pas
   à pas [docs/integration.md], et le lancement du worker à côté du rejeu M2 dans
   [docs/demo.md].
 - **`locate()` (membre 3).** La version finale intersecte le rayon de visée avec le modèle
   numérique de terrain (méthode `DEM_RAY`) et revient à la position de la caméra
   (`CAMERA_POSITION`) quand ce n'est pas possible [src/emberwatch/geolocation/locate.py]. Le
   tableau de bord affiche ce second cas comme une position grossière
-  [frontend/e2e/dashboard.spec.js].
+  [frontend/e2e/dashboard.spec.js]. Depuis la PR #44, une calibration datée (cap et inclinaison
+  du jour) existe pour la séquence Whittier 2017 ; la démonstration l'utilise (section 5).
 - **Caméras (I5).** Le fichier existe et est servi par l'API.
 - **Prévisions (I6).** Le format du GeoTIFF est fixé par l'export du membre 3 et correspond au
   lecteur du backend [docs/rapport/m6_prevision.md, section 7].
@@ -492,8 +620,10 @@ dans `develop` :
 - Le réentraînement sur négatifs difficiles n'atteint pas l'objectif de −30 % (section 3.5).
 - La cohérence de position entre images améliorerait la règle de persistance (section 2.7).
 - La taxonomie M4 est alignée dans le tableau de bord, le module `false_alarms.py`, le contrat
-  et le backend sur la branche `feature/m4-taxonomy-v2`, en attente de fusion
+  et le backend, fusionnés dans `develop` avec la PR #35
   [contracts/openapi.yaml, docs/model_cards/m4_false_alarms.md].
+- La position n'est fiable que pour les caméras calibrées : seule la séquence Whittier 2017 a une
+  calibration datée ; syp-w reste à ± 10 km (section 5).
 - **[À COMPLÉTER : perspectives retenues avec l'équipe.]**
 
 ## Annexe : reproduction
@@ -514,6 +644,8 @@ dans `develop` :
 | Scores image seule au format I4 | `python scripts/frame_detection/export_frame_i4.py` |
 | Comparaison des quatre détecteurs (protocole du membre 1) | `python scripts/frame_detection/m4_protocol_compare.py --hadil-dir ../data/interim/hadil_m3 --check-metrics ../data/interim/hadil_m3/m3_t5_metrics.json` |
 | Démonstration | `python scripts/frame_detection/demo_replay.py --wait` (voir `docs/demo.md`) |
+| Démonstration Whittier calibrée | `python -u scripts/frame_detection/demo_replay.py --wait --dated-calibrations --sequence 20170708_Whittier_syp-n-mobo-c` |
+| Données du mode maquette (Whittier / Alisal) | `python scripts/frame_detection/build_demo_mocks.py` |
 | Jeu de réentraînement (lot 2.8) | `python scripts/frame_detection/build_hn_dataset.py` (après la revue des tuiles) |
 | Choix du point de contrôle sur la validation (lot 2.8) | `python scripts/frame_detection/eval_hn_figlib.py --select-on-val ep1=<caches> --out data/interim/frame_detection/hn_ia_val_choice.json` |
 | Comparaison à rappel égal (lot 2.8) | `python scripts/frame_detection/eval_hn_figlib.py --candidate <caches du modèle>` |
