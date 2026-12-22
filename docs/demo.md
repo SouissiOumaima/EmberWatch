@@ -1,6 +1,6 @@
 # Démo de soutenance : de l'image FIgLib à l'alerte dans le tableau de bord
 
-La plateforme s'appelle **Saher** (« Saher — veille sur nos forêts, jour et nuit ») : c'est la
+La plateforme s'appelle **Saher** (« Saher — veille sur nos forêts de jour ; la nuit, la détection est suspendue ») : c'est la
 plateforme du projet EmberWatch.
 
 La démo rejoue des séquences FIgLib **test** image par image. Chaque image passe dans YOLO + SAHI,

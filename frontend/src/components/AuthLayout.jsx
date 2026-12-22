@@ -7,6 +7,7 @@ import { usePrefs } from '../state/session.jsx';
 import ForestScene from './ForestScene.jsx';
 import { EASE } from './motion.jsx';
 import { SaherMark } from './brand/SaherLogo.jsx';
+import { HOME_TITLE } from '../utils/pageTitle.js';
 
 export function AuthLayout({ children }) {
   const { theme, toggleTheme } = usePrefs();
@@ -25,7 +26,7 @@ export function AuthLayout({ children }) {
           transition={{ duration: 0.8, delay: 0.2, ease: EASE }}
         >
           <p>« Chaque minute gagnée sur un départ de feu protège la forêt. »</p>
-          <footer>Saher — veille sur nos forêts, jour et nuit</footer>
+          <footer>{HOME_TITLE}</footer>
         </motion.blockquote>
         <div className="auth-scene">
           <ForestScene />

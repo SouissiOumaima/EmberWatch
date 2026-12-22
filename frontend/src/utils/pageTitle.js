@@ -24,7 +24,7 @@ const TITLES = [
   [/^\/terrain\//, 'Mission terrain'],
 ];
 
-export const HOME_TITLE = 'Saher — veille sur nos forêts, jour et nuit';
+export const HOME_TITLE = 'Saher — veille sur nos forêts de jour ; la nuit, la détection est suspendue';
 
 export function pageTitle(pathname) {
   const match = TITLES.find(([re]) => re.test(pathname));

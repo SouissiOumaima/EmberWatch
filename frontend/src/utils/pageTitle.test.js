@@ -14,4 +14,9 @@ describe('pageTitle', () => {
     expect(pageTitle('/')).toBe(HOME_TITLE);
     expect(pageTitle('/inconnue')).toBe(HOME_TITLE);
   });
+  it('does not promise detection at night', () => {
+    // At night the worker suspends detection (dark frames, docs/rapport/m3_detection_temporelle.md).
+    expect(HOME_TITLE).not.toMatch(/jour et nuit/);
+    expect(HOME_TITLE).toContain('la nuit, la détection est suspendue');
+  });
 });

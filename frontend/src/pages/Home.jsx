@@ -20,6 +20,7 @@ import { usePrefs } from '../state/session.jsx';
 import { SaherMark } from '../components/brand/SaherLogo.jsx';
 import GhabaTeam from '../components/brand/GhabaTeam.jsx';
 import { LATENCY_REFERENCE, latencySourceText } from '../utils/latency.js';
+import { HOME_TITLE } from '../utils/pageTitle.js';
 
 const decimal = (digits) => (n) =>
   n.toLocaleString('fr-FR', { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -130,7 +131,7 @@ function Hero() {
             <FlagEmblem size={16} /> Conçu pour les forêts de Tunisie
           </motion.span>
           <h1 id="hero-title">
-            <Typewriter text="Saher — veille sur nos forêts, jour et nuit" onDone={() => setTyped(true)} />
+            <Typewriter text={HOME_TITLE} onDone={() => setTyped(true)} />
           </h1>
           <motion.p className="hero-lead" {...after(0)}>
             Saher, la plateforme du projet EmberWatch, repère la fumée d'un départ de feu dans les
