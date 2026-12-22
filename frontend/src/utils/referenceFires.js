@@ -7,8 +7,8 @@ import { distanceM } from './coverage.js';
 export const WHITTIER_SEQUENCE = '20170708_Whittier_syp-n-mobo-c';
 
 export const WHITTIER_NOTE =
-  'Caméra calibrée sur le relief : 0,67 km du point de référence avec la boîte YOLO, 3,6 km avec la ' +
-  'tuile du détecteur temporel. Une seule séquence : une illustration, pas une mesure de précision.';
+  'Caméra calibrée sur le relief. Boîte YOLO (+4 min) : 0,67 km du point B (Wikipédia) ; tuile du ' +
+  'détecteur temporel (+6 min) : 3,6 km. Une seule séquence : une illustration, pas une mesure de précision.';
 
 // Position of the demo alert those figures describe (M5 chapter: 34.5627, -119.9581, ± 724 m).
 export const WHITTIER_DEMO_POSITION = { lat: 34.5627, lon: -119.9581 };
