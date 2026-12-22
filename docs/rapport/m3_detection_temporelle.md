@@ -323,8 +323,8 @@ spectre croisé est gardée, si bien qu'un changement de lumière ne déplace pa
 la scène le déplace. Une caméra passe en **mode dégradé** au premier statut anormal et en sort quand son historique
 est de nouveau rempli. Chaque changement est affiché (`DEGRADED caméra : raison`, `RECOVERED caméra`), gardé dans le
 rapport (périodes, nombre d'images par statut) et écrit dans un fichier JSON (`--status-file`) que l'API ou le
-tableau de bord peuvent lire. Le tableau de bord ne l'affiche pas : c'est une perspective, décidée avec le
-membre 2 pour garder le temps de la soutenance.
+tableau de bord peuvent lire. La page Santé de la plateforme du membre 2 le lit (variable `WORKER_STATUS_FILE`)
+et liste les caméras dégradées avec leur motif ; la date « depuis » est celle de l'image, pas celle du rejeu.
 
 *Seuils.* Sur les 2 312 images propres de validation présentes sur le disque (30 séquences), aucune image n'est
 signalée. La luminosité minimale est de 79,6 (seuil 25), l'écart-type minimal de 46,9 (seuil 4), le décalage
