@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
-import { getMe, login as apiLogin, logout as apiLogout, setAuthToken } from '../api/client.js';
+import { getMe, login as apiLogin, logout as apiLogout, onSessionExpired, setAuthToken } from '../api/client.js';
 import { Loading } from '../components/ui.jsx';
 
 const SESSION_KEY = 'emberwatch.session';
@@ -30,6 +30,20 @@ const SessionContext = createContext(null);
 export function SessionProvider({ children }) {
   const [session, setSession] = useState(() => readStored(SESSION_KEY, null));
   const [checking, setChecking] = useState(Boolean(session));
+  // true after the API forgot the session (restart): the sign-in page says so
+  const [expired, setExpired] = useState(false);
+
+  useEffect(() => {
+    onSessionExpired(() => {
+      setAuthToken(null);
+      setSession((s) => {
+        if (s) setExpired(true);
+        return null;
+      });
+      writeStored(SESSION_KEY, null);
+    });
+    return () => onSessionExpired(() => {});
+  }, []);
 
   useEffect(() => {
     if (!session) return;
@@ -37,11 +51,12 @@ export function SessionProvider({ children }) {
     getMe()
       .then((user) => setSession((s) => (s ? { ...s, user } : s)))
       .catch((error) => {
-        // a restarted API forgets its tokens: ask to log in again
+        // a restarted API forgets its tokens: ask to log in again (onSessionExpired did it)
         if (error.status === 401) {
           setAuthToken(null);
           setSession(null);
           writeStored(SESSION_KEY, null);
+          setExpired(true);
         }
       })
       .finally(() => setChecking(false));
@@ -53,6 +68,7 @@ export function SessionProvider({ children }) {
     setAuthToken(result.token);
     setSession(result);
     writeStored(SESSION_KEY, result);
+    setExpired(false);
     return result.user;
   }, []);
 
@@ -78,11 +94,12 @@ export function SessionProvider({ children }) {
       user: session?.user ?? null,
       isAdmin: session?.user?.role === 'admin',
       checking,
+      expired,
       login,
       logout,
       updateUser,
     }),
-    [session, checking, login, logout, updateUser],
+    [session, checking, expired, login, logout, updateUser],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

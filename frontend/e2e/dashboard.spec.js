@@ -222,10 +222,17 @@ test('the live indicator shows the reconnection when the backend stops and resta
   await expect(status).toContainText('Reconnexion', { timeout: 15_000 });
   await page.screenshot({ path: path.join(SHOTS, '06_reconnexion.png') });
   await startBackend();
+  // the restarted API forgot the session (kept in memory): no page stuck on « erreur 401 », the
+  // operator is sent to the sign-in page with the reason, then finds the dashboard again
+  await expect(page.getByText(/Votre session a pris fin/)).toBeVisible({ timeout: 40_000 });
+  await expect(page).toHaveURL(/\/connexion/);
+  await page.screenshot({ path: path.join(SHOTS, '07a_session_terminee.png') });
+  await login(page);
   await expect(status).toHaveText('En direct', { timeout: 40_000 });
   // the restarted in-memory backend has the example alert pending again: the list is reloaded
   // and the error of the outage is gone
   await expect(page.locator('.alert-card', { hasText: 'CAM-03' })).toContainText('En attente');
+  await expect(page.getByText(/erreur 401/)).toHaveCount(0);
   await expect(page.getByText(/ne répond pas/)).toHaveCount(0);
   await waitForMapTiles(page);
   await page.screenshot({ path: path.join(SHOTS, '07_retour_en_direct.png') });

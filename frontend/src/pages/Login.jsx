@@ -6,7 +6,7 @@ import { Notice } from '../components/ui.jsx';
 import { useSession } from '../state/session.jsx';
 
 export default function Login() {
-  const { user, login } = useSession();
+  const { user, login, expired } = useSession();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState({});
@@ -46,7 +46,13 @@ export default function Login() {
           compte.
         </Notice>
       )}
-      {location.state?.from && !location.state?.registered && !error && (
+      {expired && !error && (
+        <Notice kind="warning">
+          Votre session a pris fin (le serveur Saher a peut-être redémarré) : reconnectez-vous pour
+          reprendre où vous en étiez.
+        </Notice>
+      )}
+      {location.state?.from && !location.state?.registered && !expired && !error && (
         <Notice>Connectez-vous pour ouvrir cette page.</Notice>
       )}
       {error && <Notice kind="error">{error}</Notice>}
