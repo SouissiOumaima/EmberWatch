@@ -7,7 +7,7 @@ import { EmptyState, Loading, Notice, PageHeader, StatCard, StatusBadge } from '
 import { useLive } from '../state/live.jsx';
 import { describeLocation } from '../utils/alertDisplay.js';
 import { formatDateTime, formatPercent, sortByUrgency } from '../utils/platform.js';
-import { forecastLabel } from '../utils/scenario.js';
+import { calibrationLabel, forecastLabel } from '../utils/scenario.js';
 
 const CARD_CLASS = {
   PENDING_CONFIRMATION: 'pending',
@@ -181,6 +181,7 @@ export default function Dashboard() {
                   <strong>{forecastLabel(f)}</strong>
                   {forecastLabel(f) !== f.fire_event_id && <span className="muted"> ({f.fire_event_id})</span>} · pour
                   le {f.issued_for} · {f.model}
+                  {calibrationLabel(f) && <> · {calibrationLabel(f)}</>}
                   <br />
                   <span className="muted">
                     {grids[f.forecast_id]
