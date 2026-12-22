@@ -624,6 +624,19 @@ dans `develop` :
   [contracts/openapi.yaml, docs/model_cards/m4_false_alarms.md].
 - La position n'est fiable que pour les caméras calibrées : seule la séquence Whittier 2017 a une
   calibration datée ; syp-w reste à ± 10 km (section 5).
+- La prévision ne part pas de la position de l'alerte. La démonstration montre deux feux de deux
+  années différentes : la détection du feu de Whittier (2017) et la prévision du feu d'Alisal
+  (2021).
+- La prévision est servie comme une seule image PNG et une grille, pas en tuiles
+  [backend/app/forecasts/router.py].
+- La connexion obligatoire pour lire et décider les alertes est activée par la variable
+  `EMBERWATCH_REQUIRE_LOGIN` (mise par le rejeu de démonstration). Elle n'est pas décrite dans le
+  contrat I3 [contracts/openapi.yaml].
+- L'envoi des alertes par le worker (`POST /alerts`) et le flux en direct (`/ws/alerts`) restent
+  sans session : le contrat I3 ne prévoit pas d'authentification.
+- Aucun essai M3 → Saher n'est encore prouvé : la démonstration utilise le détecteur image par
+  image M2. Le worker du membre 1 sait envoyer ses alertes à l'API, mais ses poids ne sont pas sur
+  le PC du membre 2.
 - **[À COMPLÉTER : perspectives retenues avec l'équipe.]**
 
 ## Annexe : reproduction
