@@ -184,22 +184,23 @@ triangulation restent lisibles sans compte : la page terrain s'en sert avec son 
 | Accueil public | `/` |
 | Connexion · Créer un compte · Mot de passe oublié | `/connexion` · `/inscription` · `/mot-de-passe-oublie` |
 | Tableau de bord | `/plateforme` |
-| Alertes (historique, filtres, détecteur M2 ou M3, export CSV avec les modèles) | `/plateforme/alertes` |
+| Alertes (historique, filtres, détecteur, export CSV avec les modèles) | `/plateforme/alertes` |
 | Détail d'une alerte · rapport imprimable | `/plateforme/alertes/<id>` · `/plateforme/alertes/<id>/rapport` |
 | Caméras | `/plateforme/cameras` |
 | Tunisie | `/plateforme/tunisie` |
 | Missions terrain · Rejeu · Rapport de garde | `/plateforme/missions` · `/plateforme/rejeu` · `/plateforme/rapport-de-garde` |
+| Mon profil | `/plateforme/profil` |
+| Analyse · Labo du seuil · Couverture (admin) | `/plateforme/analyse` · `/plateforme/labo-seuil` · `/plateforme/couverture` |
+| Santé du système · Journal d'audit · Utilisateurs (admin) | `/plateforme/sante` · `/plateforme/journal` · `/plateforme/utilisateurs` |
+| Page terrain (sans compte, par jeton) · Nouveau mot de passe | `/terrain/<jeton>` · `/reinitialiser?jeton=…` |
 
 Une mission ne revient jamais en arrière (créée → en route → sur place → maîtrisé ; une étape
 peut être sautée). Les missions sont gardées dans la base des comptes, les alertes en mémoire :
 après un redémarrage de l'API, une mission dont l'alerte n'existe plus l'indique, sans lien.
 La fiche d'une alerte et la liste des alertes disent quel détecteur l'a produite (champ
-`models` de l'alerte : M2, YOLO + SAHI, pour le rejeu de démonstration ; M3, détecteur
-temporel, pour le worker du membre 1).
-| Mon profil | `/plateforme/profil` |
-| Analyse · Labo du seuil · Couverture (admin) | `/plateforme/analyse` · `/plateforme/labo-seuil` · `/plateforme/couverture` |
-| Santé du système · Journal d'audit · Utilisateurs (admin) | `/plateforme/sante` · `/plateforme/journal` · `/plateforme/utilisateurs` |
-| Page terrain (sans compte, par jeton) · Nouveau mot de passe | `/terrain/<jeton>` · `/reinitialiser?jeton=…` |
+`models` de l'alerte : M2, YOLO + SAHI, pour le rejeu de démonstration ; pour le worker du
+membre 1, « Détecteur temporel M3 » si la tête M3 a tourné, sinon « référence 1 image et règle
+d'alerte calibrée », réglage de démo de la fiche du modèle M3).
 
 **Visite guidée** : au premier login de chaque compte, des bulles montrent les zones de l'écran
 (visite différente pour un opérateur et un admin). « Ne plus afficher » est coché par défaut ; on

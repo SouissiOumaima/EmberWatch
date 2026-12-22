@@ -42,10 +42,19 @@ export function describeLocation(location) {
   };
 }
 
-// Which detector produced the alert, from its `models` field (contract): the temporal detector
-// M3 of member 1 (worker) or the frame detector M2 of member 2 (YOLO + SAHI, demo replay).
+// Which detector produced the alert, from its `models` field (contract). The worker of member 1
+// always fills the key M3: its value says whether the M3 head ran (m3-…@…) or only the
+// single-frame baseline encoder with the calibrated alert rule (baseline-…@…, the demo setting of
+// the M3 model card). The demo replay of member 2 fills M2 (YOLO + SAHI).
 export function detectorOf(models) {
   const m = models ?? {};
+  if (m.M3?.startsWith('baseline-')) {
+    return {
+      short: 'Worker · réf. 1 image',
+      label: 'Worker du membre 1 : référence « 1 image » et règle d’alerte calibrée (sans la tête M3)',
+      version: m.M3,
+    };
+  }
   if (m.M3) return { short: 'M3 · temporel', label: 'Détecteur temporel M3 (membre 1)', version: m.M3 };
   if (m.M2) return { short: 'M2 · YOLO', label: 'YOLO + SAHI image par image, règle 2 sur 5 (M2, membre 2)', version: m.M2 };
   return { short: 'non indiqué', label: 'Détecteur non indiqué par l’alerte', version: null };

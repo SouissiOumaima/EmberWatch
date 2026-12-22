@@ -40,6 +40,11 @@ describe('describeLocation', () => {
 describe('detectorOf', () => {
   it('names the detector that produced the alert, M3 first', () => {
     expect(detectorOf({ M3: 'st-smoke@1.2', M5: 'locate@0.1' })).toMatchObject({ short: 'M3 · temporel', version: 'st-smoke@1.2' });
+    expect(detectorOf({ M3: 'm3-lstm-transformer-t5-onnx@0.1' }).short).toBe('M3 · temporel');
+    // worker without --m3 (demo setting of the M3 model card): not the M3 head
+    const baseline = detectorOf({ M3: 'baseline-efficientnet_b0-onnx@0.1' });
+    expect(baseline.short).toBe('Worker · réf. 1 image');
+    expect(baseline.label).toContain('sans la tête M3');
     const m2 = detectorOf({ M2: 'yolo-smoke-sahi-k2of5@0.1', M5: 'locate (I2)' });
     expect(m2.short).toBe('M2 · YOLO');
     expect(m2.label).toContain('YOLO + SAHI');
