@@ -117,12 +117,20 @@ démonstration ; ils ne sont **pas** affichés à l'écran de connexion :
 
 `EMBERWATCH_DEMO_ACCOUNTS=0` empêche leur création. **Hors démo, ces deux comptes ne doivent pas
 rester actifs** : leurs mots de passe sont publics (ce fichier, `accounts.py`). La variable ne joue
-qu'à la création de la base. Avec `EMBERWATCH_DEMO_ACCOUNTS=0` sur une base neuve, l'API démarre
-sans aucun compte, et l'API n'a pas encore de commande pour créer le premier admin : personne ne
-pourrait valider les inscriptions. Pour une base réelle, en attendant : lancer une fois sans la
-variable, créer son vrai compte par `/inscription`, le valider en admin avec `admin`, puis
-désactiver `admin` et `operateur` dans **Utilisateurs** ; ensuite, lancer l'API avec
-`EMBERWATCH_DEMO_ACCOUNTS=0`. Le mode sans serveur du tableau de bord
+qu'à la création de la base. **Base réelle** : lancer l'API avec `EMBERWATCH_DEMO_ACCOUNTS=0` (la
+base démarre sans aucun compte), puis créer le premier admin sur le serveur, dans la base de
+`ACCOUNTS_DATABASE_URL` :
+
+```powershell
+python -m backend.app.alerts.create_admin --name "Nom Prénom" --email nom@exemple.org
+```
+
+Le mot de passe est tapé deux fois, sans s'afficher (mêmes règles qu'à l'inscription) ; pour un
+script, `--password-stdin` le lit sur l'entrée standard. Il n'est jamais écrit dans le code ni sur
+la ligne de commande. Le compte est actif tout de suite, l'identifiant est l'e-mail, et la
+création est notée au journal d'audit (« ligne de commande »). Cet admin valide ensuite les
+inscriptions. Sur une base qui a déjà les comptes de démonstration : créer le vrai admin de la
+même façon, puis désactiver `admin` et `operateur` dans **Utilisateurs**. Le mode sans serveur du tableau de bord
 (`VITE_USE_MOCKS=true`) connaît les mêmes comptes.
 
 **Créer un compte** (`/inscription`) : nom, e-mail, mot de passe (au moins 10 caractères, une
