@@ -67,6 +67,11 @@ listed on the HPWREN index on 2026-11-05.
 | Empty sequences (no labelled frame) | −2 |
 | **Kept** | **493** |
 
+Night fires are the 4 sequences whose name carries HPWREN's "nightime" mark (BondFire `sp-w` and
+three views of WillowFire, 2 December 2020). The rule reads the name, not the frames: a night
+sequence without the mark stays in the data, such as `20250121_PalaFire_rm-s-mobo-c` (test), one of
+the 7 missed fires.
+
 Empty sequences: `20200831_FIRE_wc-n-mobo-c` (frames named without offset, so no label) and
 `20250123_GilmanFire_tdllns-mobo-c` (no frame on HPWREN, duplicate of `tdlln-s-mobo-c`).
 

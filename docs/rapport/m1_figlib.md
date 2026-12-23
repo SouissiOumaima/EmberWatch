@@ -44,6 +44,12 @@ liste du 2026-11-05), pour que tout le monde travaille sur le même ensemble mê
 | Séquences vides (aucune image étiquetée) | −2 |
 | **Retenues** | **493** |
 
+Les 4 feux de nuit écartés sont ceux dont le nom porte la mention « nightime » donnée par HPWREN
+(`20201202_BondFire-nightime_sp-w` et trois vues de `20201202_WillowFire-nightime-near-CDF-HQ`). La règle lit
+le nom, pas l'image : une séquence de nuit sans cette mention reste dans les données. C'est le cas de
+`20250121_PalaFire_rm-s-mobo-c`, postérieure à SmokeyNet et placée dans le test, qui est l'un des 7 feux ratés
+(chapitre M3, section 11).
+
 Les deux séquences vides : `20200831_FIRE_wc-n-mobo-c` (images nommées sans décalage, donc sans étiquette) et
 `20250123_GilmanFire_tdllns-mobo-c` (aucune image sur HPWREN, doublon de `tdlln-s-mobo-c`).
 
