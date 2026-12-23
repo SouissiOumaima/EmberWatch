@@ -19,7 +19,9 @@ les alertes d'EmberWatch sont proposées à un opérateur, qui les confirme ou l
 
 **Sélection.** La liste des séquences est figée (525 noms HPWREN au 5 novembre 2026). Comme pour SmokeyNet, les
 caméras monochromes (26) et les feux de nuit (4) sont écartés, ainsi que 2 séquences vides : **493 séquences**
-sont retenues.
+sont retenues. Les feux de nuit écartés sont ceux dont le nom porte la mention « nightime » donnée par HPWREN ;
+une séquence de nuit sans cette mention reste dans les données. C'est le cas de PalaFire (`rm-s`, janvier 2025,
+après la publication de SmokeyNet), dans le test : c'est l'un des 7 feux ratés (section 6).
 
 **Prétraitement** (repris de SmokeyNet). Chaque image est redimensionnée en 1392 × 1856, les 352 lignes du haut
 (le ciel) sont retirées, ce qui donne **1040 × 1856**, découpé en **45 tuiles de 224 × 224** (5 × 9, recouvrement
