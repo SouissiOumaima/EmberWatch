@@ -1,26 +1,36 @@
 [
   {
     "schema_version": "1.0",
-    "alert_id": "5c2e8f4a-1b7d-4c3e-9a26-3f0d8e7b6a51",
-    "camera_id": "CAM-03",
-    "sequence_id": "20240718_FIRE_cam03",
-    "t_first_detection": "2024-07-18T16:24:10Z",
-    "confidence": 0.92,
-    "box": [1810, 942, 2075, 1180],
-    "tiles": [41, 42, 57],
-    "evidence_frames": ["t-3min.jpg", "t-2min.jpg", "t-1min.jpg", "t0.jpg"],
-    "bearing_deg": 212.4,
-    "elevation_deg": -1.8,
+    "alert_id": "eb04e83b-91a5-5689-9c3e-b9ce5cb9b11e",
+    "camera_id": "syp-n-mobo-c",
+    "sequence_id": "20170708_Whittier_syp-n-mobo-c",
+    "t_first_detection": "2017-07-08T20:41:43Z",
+    "confidence": 0.6462,
+    "box": [
+      1489.8,
+      984.7,
+      1763.1,
+      1079.9
+    ],
+    "tiles": [],
+    "evidence_frames": [
+      "20170708_Whittier_syp-n-mobo-c/1499546323_+00060.jpg",
+      "20170708_Whittier_syp-n-mobo-c/1499546383_+00120.jpg",
+      "20170708_Whittier_syp-n-mobo-c/1499546443_+00180.jpg",
+      "20170708_Whittier_syp-n-mobo-c/1499546503_+00240.jpg"
+    ],
+    "bearing_deg": null,
+    "elevation_deg": null,
     "location": {
-      "lat": 36.7421,
-      "lon": 10.1284,
-      "uncertainty_m": 850,
+      "lat": 34.56268056879952,
+      "lon": -119.958059587414,
+      "uncertainty_m": 724.3145070919082,
       "method": "DEM_RAY"
     },
     "status": "PENDING_CONFIRMATION",
     "models": {
-      "M2": "yolo-smoke@0.5",
-      "M3": "st-smoke@1.2"
+      "M2": "yolo-smoke-sahi-k2of5@0.1",
+      "M5": "locate (I2)"
     }
   }
 ]

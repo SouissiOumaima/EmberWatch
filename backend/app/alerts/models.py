@@ -41,8 +41,9 @@ class DecisionRow(Base):
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     alert_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("alerts.alert_id"), index=True)
     decision: Mapped[str] = mapped_column(String(16))
+    # Structured dismissal reason (M4 false-alarm taxonomy). No CHECK constraint yet: the
+    # list of codes is validated by the API (ReasonCode) until the team freezes it.
+    reason_code: Mapped[str | None] = mapped_column(String(32), nullable=True)
     reason: Mapped[str | None] = mapped_column(String(256))
     operator: Mapped[str | None] = mapped_column(String(64))
-    decided_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), server_default=func.now()
-    )
+    decided_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

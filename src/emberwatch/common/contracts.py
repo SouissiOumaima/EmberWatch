@@ -75,6 +75,10 @@ class CameraMeta(_Record):
     image_width: int = Field(gt=0)
     image_height: int = Field(gt=0)
     tilt_deg: float = 0.0
+    viewpoint: str | None = Field(
+        default=None, min_length=1, description="Site and direction shared by several camera ids."
+    )
+    orientation_uncertain: bool = False
 
 
 class LocationMethod(StrEnum):

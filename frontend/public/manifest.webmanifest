@@ -1,0 +1,17 @@
+{
+  "name": "Saher — veille sur nos forêts de jour ; la nuit, la détection est suspendue",
+  "short_name": "Saher",
+  "description": "Saher, la plateforme du projet EmberWatch : détection précoce des feux de forêt par caméras.",
+  "lang": "fr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f7f7f4",
+  "theme_color": "#c40012",
+  "icons": [
+    { "src": "/icons/saher-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/saher-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/saher-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

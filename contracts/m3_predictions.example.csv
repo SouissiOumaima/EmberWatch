@@ -1,0 +1,6 @@
+schema_version,model_version,sequence_id,fire_id,camera_id,timestamp,offset_s,label,score
+1.0,st-smoke@1.2,20190610_FIRE_bh-w-mobo-c,20190610_FIRE,bh-w-mobo-c,2019-06-10T19:58:00Z,-120,0,0.04
+1.0,st-smoke@1.2,20190610_FIRE_bh-w-mobo-c,20190610_FIRE,bh-w-mobo-c,2019-06-10T19:59:00Z,-60,0,0.11
+1.0,st-smoke@1.2,20190610_FIRE_bh-w-mobo-c,20190610_FIRE,bh-w-mobo-c,2019-06-10T20:00:00Z,0,1,0.38
+1.0,st-smoke@1.2,20190610_FIRE_bh-w-mobo-c,20190610_FIRE,bh-w-mobo-c,2019-06-10T20:01:00Z,60,1,0.71
+1.0,st-smoke@1.2,20190610_FIRE_bh-w-mobo-c,20190610_FIRE,bh-w-mobo-c,2019-06-10T20:02:00Z,120,1,0.89

@@ -1,0 +1,26 @@
+[
+  {
+    "camera_id": "syp-n-mobo-c",
+    "lat": 34.52707,
+    "lon": -119.97887,
+    "height_m": 1335.0,
+    "heading_deg": 0.0,
+    "hfov_deg": 90.0,
+    "vfov_deg": 67.38,
+    "image_width": 3072,
+    "image_height": 2048,
+    "tilt_deg": 0.0
+  },
+  {
+    "camera_id": "syp-w-mobo-c",
+    "lat": 34.52707,
+    "lon": -119.97887,
+    "height_m": 1335.0,
+    "heading_deg": 270.0,
+    "hfov_deg": 90.0,
+    "vfov_deg": 67.38,
+    "image_width": 3072,
+    "image_height": 2048,
+    "tilt_deg": 0.0
+  }
+]

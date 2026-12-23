@@ -1,0 +1,3205 @@
+{
+  "schema_version": "1.0",
+  "retrieved": "2026-11-05",
+  "sources": [
+    "https://www.hpwren.ucsd.edu/cameras/sites.js",
+    "https://www.hpwren.ucsd.edu/cameras/calibration.js",
+    "https://web.archive.org/web/20250114080553/https://www.hpwren.ucsd.edu/cameras/sites.js",
+    "https://cdn.hpwren.ucsd.edu/HPWREN-FIgLib-Data/index.html"
+  ],
+  "conventions": {
+    "height_m": "site elevation + camera height above ground",
+    "heading_deg": "HPWREN azimuth + yaw of the current camera of the viewpoint, nominal direction otherwise",
+    "tilt_deg": "HPWREN pitch, positive upwards",
+    "vfov_deg": "pinhole estimate from hfov_deg and the latest image size",
+    "image_width": "latest sampled sequence; frame size changed over time, see quality.image_sizes",
+    "viewpoint": "site and direction shared by several ids, under the current HPWREN site code",
+    "orientation_uncertain": "true when the heading cannot be trusted; absent means false",
+    "bearing_uncertainty_deg": "quality field of flagged cameras: gap between nominal and measured heading, 180 when the direction is unknown"
+  },
+  "cameras": {
+    "69bravo-e-mobo-c": {
+      "camera_id": "69bravo-e-mobo-c",
+      "viewpoint": "69bravo-e",
+      "lat": 34.07458,
+      "lon": -118.62789,
+      "height_m": 753.0,
+      "heading_deg": 94.408,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.59
+    },
+    "69bravo-n-mobo": {
+      "camera_id": "69bravo-n-mobo",
+      "viewpoint": "69bravo-n",
+      "lat": 34.07458,
+      "lon": -118.62789,
+      "height_m": 753.0,
+      "heading_deg": 0,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.0
+    },
+    "69bravo-w-mobo-c": {
+      "camera_id": "69bravo-w-mobo-c",
+      "viewpoint": "69bravo-w",
+      "lat": 34.07458,
+      "lon": -118.62789,
+      "height_m": 753.0,
+      "heading_deg": 274.67,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.805
+    },
+    "bh-n-mobo-c": {
+      "camera_id": "bh-n-mobo-c",
+      "viewpoint": "bh-n",
+      "lat": 33.33462,
+      "lon": -116.91938,
+      "height_m": 1699.0,
+      "heading_deg": 359.659,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.226
+    },
+    "bh-s-mobo-c": {
+      "camera_id": "bh-s-mobo-c",
+      "viewpoint": "bh-s",
+      "lat": 33.33462,
+      "lon": -116.91938,
+      "height_m": 1699.0,
+      "heading_deg": 181.838,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.441
+    },
+    "bh-w-mobo-c": {
+      "camera_id": "bh-w-mobo-c",
+      "viewpoint": "bh-w",
+      "lat": 33.33462,
+      "lon": -116.91938,
+      "height_m": 1699.0,
+      "heading_deg": 272.067,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.649
+    },
+    "bi-s-mobo-c": {
+      "camera_id": "bi-s-mobo-c",
+      "viewpoint": "bi-s",
+      "lat": 33.3079,
+      "lon": -116.85501,
+      "height_m": 1707.0,
+      "heading_deg": 179.464,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.336
+    },
+    "bi-w-mobo-c": {
+      "camera_id": "bi-w-mobo-c",
+      "viewpoint": "bi-w",
+      "lat": 33.3079,
+      "lon": -116.85501,
+      "height_m": 1707.0,
+      "heading_deg": 265.792,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 1.188
+    },
+    "bl-e-mobo-c": {
+      "camera_id": "bl-e-mobo-c",
+      "viewpoint": "bl-e",
+      "lat": 32.98143,
+      "lon": -117.1165,
+      "height_m": 509.0,
+      "heading_deg": 90.0,
+      "hfov_deg": 90.0,
+      "vfov_deg": 73.74,
+      "image_width": 2048,
+      "image_height": 1536,
+      "tilt_deg": 0.0
+    },
+    "bl-n-mobo-c": {
+      "camera_id": "bl-n-mobo-c",
+      "viewpoint": "bl-n",
+      "lat": 32.98143,
+      "lon": -117.1165,
+      "height_m": 509.0,
+      "heading_deg": 0.0,
+      "hfov_deg": 90.0,
+      "vfov_deg": 73.74,
+      "image_width": 2048,
+      "image_height": 1536,
+      "tilt_deg": 0.0
+    },
+    "bl-s-mobo-c": {
+      "camera_id": "bl-s-mobo-c",
+      "viewpoint": "bl-s",
+      "lat": 32.98143,
+      "lon": -117.1165,
+      "height_m": 509.0,
+      "heading_deg": 180.0,
+      "hfov_deg": 90.0,
+      "vfov_deg": 73.74,
+      "image_width": 2048,
+      "image_height": 1536,
+      "tilt_deg": 0.0
+    },
+    "bm-e-mobo-c": {
+      "camera_id": "bm-e-mobo-c",
+      "viewpoint": "bm-e",
+      "lat": 33.15992,
+      "lon": -116.80807,
+      "height_m": 1240.0,
+      "heading_deg": 92.362,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.253
+    },
+    "bm-n-mobo": {
+      "camera_id": "bm-n-mobo",
+      "viewpoint": "bm-n",
+      "lat": 33.15992,
+      "lon": -116.80807,
+      "height_m": 1240.0,
+      "heading_deg": 0.808,
+      "hfov_deg": 90.0,
+      "vfov_deg": 73.74,
+      "image_width": 2048,
+      "image_height": 1536,
+      "tilt_deg": -0.583
+    },
+    "bm-n-mobo-c": {
+      "camera_id": "bm-n-mobo-c",
+      "viewpoint": "bm-n",
+      "lat": 33.15992,
+      "lon": -116.80807,
+      "height_m": 1240.0,
+      "heading_deg": 0.808,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.583
+    },
+    "bm-s-mobo-c": {
+      "camera_id": "bm-s-mobo-c",
+      "viewpoint": "bm-s",
+      "lat": 33.15992,
+      "lon": -116.80807,
+      "height_m": 1240.0,
+      "heading_deg": 156.174,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.21
+    },
+    "bm-w-mobo-c": {
+      "camera_id": "bm-w-mobo-c",
+      "viewpoint": "bm-w",
+      "lat": 33.15992,
+      "lon": -116.80807,
+      "height_m": 1240.0,
+      "heading_deg": 272.311,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.176
+    },
+    "buff-n-mobo-c": {
+      "camera_id": "buff-n-mobo-c",
+      "viewpoint": "buff-n",
+      "lat": 33.42836,
+      "lon": -117.38253,
+      "height_m": 943.0,
+      "heading_deg": 358.858,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.445
+    },
+    "buff-s-mobo-c": {
+      "camera_id": "buff-s-mobo-c",
+      "viewpoint": "buff-s",
+      "lat": 33.42836,
+      "lon": -117.38253,
+      "height_m": 943.0,
+      "heading_deg": 176.868,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 1.207
+    },
+    "ch-s-mobo-c": {
+      "camera_id": "ch-s-mobo-c",
+      "viewpoint": "ch-s",
+      "lat": 33.11063,
+      "lon": -117.15296,
+      "height_m": 489.0,
+      "heading_deg": 180.836,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.168
+    },
+    "cp-n-mobo-c": {
+      "camera_id": "cp-n-mobo-c",
+      "viewpoint": "cp-n",
+      "lat": 32.94642,
+      "lon": -116.60668,
+      "height_m": 2015.0,
+      "heading_deg": 6.393,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.348
+    },
+    "cp-s-mobo-c": {
+      "camera_id": "cp-s-mobo-c",
+      "viewpoint": "cp-s",
+      "lat": 32.94642,
+      "lon": -116.60668,
+      "height_m": 2015.0,
+      "heading_deg": 178.206,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.464
+    },
+    "cp-w-mobo-c": {
+      "camera_id": "cp-w-mobo-c",
+      "viewpoint": "cp-w",
+      "lat": 32.94642,
+      "lon": -116.60668,
+      "height_m": 2015.0,
+      "heading_deg": 268.125,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.938
+    },
+    "dwpgm-n-mobo-c": {
+      "camera_id": "dwpgm-n-mobo-c",
+      "viewpoint": "dwpgm-n",
+      "lat": 34.08642,
+      "lon": -118.54878,
+      "height_m": 607.0,
+      "heading_deg": 6.204,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.315
+    },
+    "dwpgm-s-mobo-c": {
+      "camera_id": "dwpgm-s-mobo-c",
+      "viewpoint": "dwpgm-s",
+      "lat": 34.08642,
+      "lon": -118.54878,
+      "height_m": 607.0,
+      "heading_deg": 185.686,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.082
+    },
+    "dwpgm-w-mobo-c": {
+      "camera_id": "dwpgm-w-mobo-c",
+      "viewpoint": "dwpgm-w",
+      "lat": 34.08642,
+      "lon": -118.54878,
+      "height_m": 607.0,
+      "heading_deg": 275.295,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.48
+    },
+    "hp-e-mobo-c": {
+      "camera_id": "hp-e-mobo-c",
+      "viewpoint": "hp-e",
+      "lat": 33.36302,
+      "lon": -116.83622,
+      "height_m": 1891.0,
+      "heading_deg": 92.031,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.52
+    },
+    "hp-n-mobo-c": {
+      "camera_id": "hp-n-mobo-c",
+      "viewpoint": "hp-n",
+      "lat": 33.36302,
+      "lon": -116.83622,
+      "height_m": 1891.0,
+      "heading_deg": 0.508,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.33
+    },
+    "hp-s-mobo-c": {
+      "camera_id": "hp-s-mobo-c",
+      "viewpoint": "hp-s",
+      "lat": 33.36302,
+      "lon": -116.83622,
+      "height_m": 1891.0,
+      "heading_deg": 181.656,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.355
+    },
+    "hp-w-mobo-c": {
+      "camera_id": "hp-w-mobo-c",
+      "viewpoint": "hp-w",
+      "lat": 33.36302,
+      "lon": -116.83622,
+      "height_m": 1891.0,
+      "heading_deg": 269.727,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.533
+    },
+    "lo-s-mobo-c": {
+      "camera_id": "lo-s-mobo-c",
+      "viewpoint": "mlo-s",
+      "orientation_uncertain": true,
+      "lat": 32.83989,
+      "lon": -116.42658,
+      "height_m": 1882.0,
+      "heading_deg": 156.892,
+      "hfov_deg": 90.0,
+      "vfov_deg": 73.74,
+      "image_width": 2048,
+      "image_height": 1536,
+      "tilt_deg": 0.174
+    },
+    "lo-w-mobo-c": {
+      "camera_id": "lo-w-mobo-c",
+      "viewpoint": "mlo-w",
+      "lat": 32.83989,
+      "lon": -116.42658,
+      "height_m": 1882.0,
+      "heading_deg": 268.403,
+      "hfov_deg": 90.0,
+      "vfov_deg": 73.74,
+      "image_width": 2048,
+      "image_height": 1536,
+      "tilt_deg": 0.149
+    },
+    "lp-e-iqeye": {
+      "camera_id": "lp-e-iqeye",
+      "viewpoint": "lp-e",
+      "lat": 32.70153,
+      "lon": -116.76457,
+      "height_m": 1167.0,
+      "heading_deg": 90.915,
+      "hfov_deg": 90.0,
+      "vfov_deg": 73.74,
+      "image_width": 1600,
+      "image_height": 1200,
+      "tilt_deg": 0.244
+    },
+    "lp-e-mobo-c": {
+      "camera_id": "lp-e-mobo-c",
+      "viewpoint": "lp-e",
+      "lat": 32.70153,
+      "lon": -116.76457,
+      "height_m": 1167.0,
+      "heading_deg": 90.915,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.244
+    },
+    "lp-n-iqeye": {
+      "camera_id": "lp-n-iqeye",
+      "viewpoint": "lp-n",
+      "lat": 32.70153,
+      "lon": -116.76457,
+      "height_m": 1167.0,
+      "heading_deg": 359.891,
+      "hfov_deg": 90.0,
+      "vfov_deg": 73.74,
+      "image_width": 1600,
+      "image_height": 1200,
+      "tilt_deg": 0.087
+    },
+    "lp-n-mobo": {
+      "camera_id": "lp-n-mobo",
+      "viewpoint": "lp-n",
+      "lat": 32.70153,
+      "lon": -116.76457,
+      "height_m": 1167.0,
+      "heading_deg": 359.891,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.087
+    },
+    "lp-n-mobo-c": {
+      "camera_id": "lp-n-mobo-c",
+      "viewpoint": "lp-n",
+      "lat": 32.70153,
+      "lon": -116.76457,
+      "height_m": 1167.0,
+      "heading_deg": 359.891,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.087
+    },
+    "lp-s-iqeye": {
+      "camera_id": "lp-s-iqeye",
+      "viewpoint": "lp-s",
+      "lat": 32.70153,
+      "lon": -116.76457,
+      "height_m": 1167.0,
+      "heading_deg": 179.995,
+      "hfov_deg": 90.0,
+      "vfov_deg": 73.74,
+      "image_width": 1600,
+      "image_height": 1200,
+      "tilt_deg": -0.081
+    },
+    "lp-s-mobo": {
+      "camera_id": "lp-s-mobo",
+      "viewpoint": "lp-s",
+      "lat": 32.70153,
+      "lon": -116.76457,
+      "height_m": 1167.0,
+      "heading_deg": 179.995,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.081
+    },
+    "lp-s-mobo-c": {
+      "camera_id": "lp-s-mobo-c",
+      "viewpoint": "lp-s",
+      "lat": 32.70153,
+      "lon": -116.76457,
+      "height_m": 1167.0,
+      "heading_deg": 179.995,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.081
+    },
+    "lp-w-mobo-c": {
+      "camera_id": "lp-w-mobo-c",
+      "viewpoint": "lp-w",
+      "lat": 32.70153,
+      "lon": -116.76457,
+      "height_m": 1167.0,
+      "heading_deg": 269.797,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.344
+    },
+    "marconi-n-mobo-c": {
+      "camera_id": "marconi-n-mobo-c",
+      "viewpoint": "marconi-n",
+      "lat": 33.5191,
+      "lon": -117.48096,
+      "height_m": 696.0,
+      "heading_deg": 358.119,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.323
+    },
+    "marconi-w-mobo-c": {
+      "camera_id": "marconi-w-mobo-c",
+      "viewpoint": "marconi-w",
+      "lat": 33.5191,
+      "lon": -117.48096,
+      "height_m": 696.0,
+      "heading_deg": 267.538,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.87
+    },
+    "mg-e-mobo-c": {
+      "camera_id": "mg-e-mobo-c",
+      "viewpoint": "mg-e",
+      "lat": 33.18891,
+      "lon": -116.7606,
+      "height_m": 1324.0,
+      "heading_deg": 91.2,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.271
+    },
+    "mg-n-iqeye": {
+      "camera_id": "mg-n-iqeye",
+      "viewpoint": "mg-n",
+      "lat": 33.18891,
+      "lon": -116.7606,
+      "height_m": 1324.0,
+      "heading_deg": 359.665,
+      "hfov_deg": 90.0,
+      "vfov_deg": 73.74,
+      "image_width": 2560,
+      "image_height": 1920,
+      "tilt_deg": -0.435
+    },
+    "mg-n-mobo-c": {
+      "camera_id": "mg-n-mobo-c",
+      "viewpoint": "mg-n",
+      "lat": 33.18891,
+      "lon": -116.7606,
+      "height_m": 1324.0,
+      "heading_deg": 359.665,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.435
+    },
+    "mg-s-iqeye": {
+      "camera_id": "mg-s-iqeye",
+      "viewpoint": "mg-s",
+      "lat": 33.18891,
+      "lon": -116.7606,
+      "height_m": 1324.0,
+      "heading_deg": 181.116,
+      "hfov_deg": 90.0,
+      "vfov_deg": 73.74,
+      "image_width": 1600,
+      "image_height": 1200,
+      "tilt_deg": -0.022
+    },
+    "mg-s-mobo-c": {
+      "camera_id": "mg-s-mobo-c",
+      "viewpoint": "mg-s",
+      "lat": 33.18891,
+      "lon": -116.7606,
+      "height_m": 1324.0,
+      "heading_deg": 181.116,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.022
+    },
+    "mg-w-mobo-c": {
+      "camera_id": "mg-w-mobo-c",
+      "viewpoint": "mg-w",
+      "lat": 33.18891,
+      "lon": -116.7606,
+      "height_m": 1324.0,
+      "heading_deg": 271.184,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.048
+    },
+    "ml-n-mobo-c": {
+      "camera_id": "ml-n-mobo-c",
+      "viewpoint": "mp-n",
+      "lat": 32.89225,
+      "lon": -116.42087,
+      "height_m": 1920.0,
+      "heading_deg": 359.255,
+      "hfov_deg": 90.0,
+      "vfov_deg": 73.74,
+      "image_width": 2048,
+      "image_height": 1536,
+      "tilt_deg": 0.265
+    },
+    "ml-s-mobo-c": {
+      "camera_id": "ml-s-mobo-c",
+      "viewpoint": "mp-s",
+      "lat": 32.89225,
+      "lon": -116.42087,
+      "height_m": 1920.0,
+      "heading_deg": 180,
+      "hfov_deg": 90.0,
+      "vfov_deg": 73.74,
+      "image_width": 2048,
+      "image_height": 1536,
+      "tilt_deg": 0.0
+    },
+    "ml-w-mobo-c": {
+      "camera_id": "ml-w-mobo-c",
+      "viewpoint": "mp-w",
+      "lat": 32.89225,
+      "lon": -116.42087,
+      "height_m": 1920.0,
+      "heading_deg": 270,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.0
+    },
+    "mlo-e-mobo-c": {
+      "camera_id": "mlo-e-mobo-c",
+      "viewpoint": "mlo-e",
+      "lat": 32.83989,
+      "lon": -116.42658,
+      "height_m": 1882.0,
+      "heading_deg": 90.177,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.446
+    },
+    "mlo-n-mobo-c": {
+      "camera_id": "mlo-n-mobo-c",
+      "viewpoint": "mlo-n",
+      "lat": 32.83989,
+      "lon": -116.42658,
+      "height_m": 1882.0,
+      "heading_deg": 359.152,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.476
+    },
+    "mlo-s-mobo-c": {
+      "camera_id": "mlo-s-mobo-c",
+      "viewpoint": "mlo-s",
+      "lat": 32.83989,
+      "lon": -116.42658,
+      "height_m": 1882.0,
+      "heading_deg": 156.892,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.174
+    },
+    "mlo-w-mobo-c": {
+      "camera_id": "mlo-w-mobo-c",
+      "viewpoint": "mlo-w",
+      "lat": 32.83989,
+      "lon": -116.42658,
+      "height_m": 1882.0,
+      "heading_deg": 268.403,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.149
+    },
+    "mp-n-mobo-c": {
+      "camera_id": "mp-n-mobo-c",
+      "viewpoint": "mp-n",
+      "lat": 32.89225,
+      "lon": -116.42087,
+      "height_m": 1920.0,
+      "heading_deg": 359.255,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.265
+    },
+    "mpo-w-mobo-c": {
+      "camera_id": "mpo-w-mobo-c",
+      "viewpoint": "mpo-w",
+      "lat": 33.35821,
+      "lon": -116.86202,
+      "height_m": 1733.0,
+      "heading_deg": 269.644,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.136
+    },
+    "mw-e-mobo-c": {
+      "camera_id": "mw-e-mobo-c",
+      "viewpoint": "mw-e",
+      "lat": 33.00886,
+      "lon": -116.97224,
+      "height_m": 877.0,
+      "heading_deg": 90,
+      "hfov_deg": 90.0,
+      "vfov_deg": 73.74,
+      "image_width": 2048,
+      "image_height": 1536,
+      "tilt_deg": 0.0
+    },
+    "om-e-mobo-c": {
+      "camera_id": "om-e-mobo-c",
+      "viewpoint": "om-e",
+      "lat": 32.5948,
+      "lon": -116.8447,
+      "height_m": 1122.0,
+      "heading_deg": 89.439,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.387
+    },
+    "om-n-mobo": {
+      "camera_id": "om-n-mobo",
+      "viewpoint": "om-n",
+      "lat": 32.5948,
+      "lon": -116.8447,
+      "height_m": 1122.0,
+      "heading_deg": 357.757,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.701
+    },
+    "om-n-mobo-c": {
+      "camera_id": "om-n-mobo-c",
+      "viewpoint": "om-n",
+      "lat": 32.5948,
+      "lon": -116.8447,
+      "height_m": 1122.0,
+      "heading_deg": 357.757,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.701
+    },
+    "om-s-mobo": {
+      "camera_id": "om-s-mobo",
+      "viewpoint": "om-s",
+      "lat": 32.5948,
+      "lon": -116.8447,
+      "height_m": 1122.0,
+      "heading_deg": 179.948,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.637
+    },
+    "om-s-mobo-c": {
+      "camera_id": "om-s-mobo-c",
+      "viewpoint": "om-s",
+      "lat": 32.5948,
+      "lon": -116.8447,
+      "height_m": 1122.0,
+      "heading_deg": 179.948,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.637
+    },
+    "om-w-mobo": {
+      "camera_id": "om-w-mobo",
+      "viewpoint": "om-w",
+      "lat": 32.5948,
+      "lon": -116.8447,
+      "height_m": 1122.0,
+      "heading_deg": 268.661,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -1.58
+    },
+    "om-w-mobo-c": {
+      "camera_id": "om-w-mobo-c",
+      "viewpoint": "om-w",
+      "lat": 32.5948,
+      "lon": -116.8447,
+      "height_m": 1122.0,
+      "heading_deg": 268.661,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -1.58
+    },
+    "pi-e-mobo-c": {
+      "camera_id": "pi-e-mobo-c",
+      "viewpoint": "pi-e",
+      "lat": 32.73467,
+      "lon": -116.57775,
+      "height_m": 1480.0,
+      "heading_deg": 88.174,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.838
+    },
+    "pi-n-mobo-c": {
+      "camera_id": "pi-n-mobo-c",
+      "viewpoint": "pi-n",
+      "lat": 32.73467,
+      "lon": -116.57775,
+      "height_m": 1480.0,
+      "heading_deg": 358.163,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -1.44
+    },
+    "pi-s-mobo": {
+      "camera_id": "pi-s-mobo",
+      "viewpoint": "pi-s",
+      "lat": 32.73467,
+      "lon": -116.57775,
+      "height_m": 1480.0,
+      "heading_deg": 178.131,
+      "hfov_deg": 90.0,
+      "vfov_deg": 73.74,
+      "image_width": 2048,
+      "image_height": 1536,
+      "tilt_deg": -0.816
+    },
+    "pi-s-mobo-c": {
+      "camera_id": "pi-s-mobo-c",
+      "viewpoint": "pi-s",
+      "lat": 32.73467,
+      "lon": -116.57775,
+      "height_m": 1480.0,
+      "heading_deg": 178.131,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.816
+    },
+    "pi-w-mobo-c": {
+      "camera_id": "pi-w-mobo-c",
+      "viewpoint": "pi-w",
+      "lat": 32.73467,
+      "lon": -116.57775,
+      "height_m": 1480.0,
+      "heading_deg": 268.336,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.141
+    },
+    "rm-e-mobo-c": {
+      "camera_id": "rm-e-mobo-c",
+      "viewpoint": "rm-e",
+      "lat": 33.40079,
+      "lon": -117.19047,
+      "height_m": 518.0,
+      "heading_deg": 91.381,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.253
+    },
+    "rm-n-mobo-c": {
+      "camera_id": "rm-n-mobo-c",
+      "viewpoint": "rm-n",
+      "lat": 33.40079,
+      "lon": -117.19047,
+      "height_m": 518.0,
+      "heading_deg": 359.159,
+      "hfov_deg": 90.0,
+      "vfov_deg": 73.74,
+      "image_width": 2048,
+      "image_height": 1536,
+      "tilt_deg": 0.05
+    },
+    "rm-s-mobo": {
+      "camera_id": "rm-s-mobo",
+      "viewpoint": "rm-s",
+      "lat": 33.40079,
+      "lon": -117.19047,
+      "height_m": 518.0,
+      "heading_deg": 180.255,
+      "hfov_deg": 90.0,
+      "vfov_deg": 73.74,
+      "image_width": 2048,
+      "image_height": 1536,
+      "tilt_deg": -0.008
+    },
+    "rm-s-mobo-c": {
+      "camera_id": "rm-s-mobo-c",
+      "viewpoint": "rm-s",
+      "lat": 33.40079,
+      "lon": -117.19047,
+      "height_m": 518.0,
+      "heading_deg": 180.255,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.008
+    },
+    "rm-w-mobo": {
+      "camera_id": "rm-w-mobo",
+      "viewpoint": "rm-w",
+      "lat": 33.40079,
+      "lon": -117.19047,
+      "height_m": 518.0,
+      "heading_deg": 269.039,
+      "hfov_deg": 90.0,
+      "vfov_deg": 73.74,
+      "image_width": 2048,
+      "image_height": 1536,
+      "tilt_deg": 0.124
+    },
+    "rm-w-mobo-c": {
+      "camera_id": "rm-w-mobo-c",
+      "viewpoint": "rm-w",
+      "lat": 33.40079,
+      "lon": -117.19047,
+      "height_m": 518.0,
+      "heading_deg": 269.039,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.124
+    },
+    "sclm-e-mobo-c": {
+      "camera_id": "sclm-e-mobo-c",
+      "viewpoint": "sclm-e",
+      "lat": 33.43143,
+      "lon": -117.59739,
+      "height_m": 283.0,
+      "heading_deg": 90.853,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.382
+    },
+    "sdsc-e-mobo-c": {
+      "camera_id": "sdsc-e-mobo-c",
+      "viewpoint": "sdsc-e",
+      "lat": 32.884461,
+      "lon": -117.23974,
+      "height_m": 155.0,
+      "heading_deg": 87.884,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -3.476
+    },
+    "signal-s-mobo-c": {
+      "camera_id": "signal-s-mobo-c",
+      "viewpoint": "signal-s",
+      "lat": 33.6052,
+      "lon": -117.81091,
+      "height_m": 368.0,
+      "heading_deg": 178.877,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.211
+    },
+    "sjh-n-mobo-c": {
+      "camera_id": "sjh-n-mobo-c",
+      "viewpoint": "sjh-n",
+      "lat": 33.50292,
+      "lon": -117.60315,
+      "height_m": 362.0,
+      "heading_deg": 0.765,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.557
+    },
+    "sjh-w-mobo-c": {
+      "camera_id": "sjh-w-mobo-c",
+      "viewpoint": "sjh-w",
+      "lat": 33.50292,
+      "lon": -117.60315,
+      "height_m": 362.0,
+      "heading_deg": 270.092,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.144
+    },
+    "sm-e-mobo-c": {
+      "camera_id": "sm-e-mobo-c",
+      "viewpoint": "sm-e",
+      "lat": 32.69686,
+      "lon": -116.93612,
+      "height_m": 808.0,
+      "heading_deg": 86.51,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 1.722
+    },
+    "sm-n-mobo-c": {
+      "camera_id": "sm-n-mobo-c",
+      "viewpoint": "sm-n",
+      "lat": 32.69686,
+      "lon": -116.93612,
+      "height_m": 808.0,
+      "heading_deg": 356.595,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.658
+    },
+    "sm-s-mobo-c": {
+      "camera_id": "sm-s-mobo-c",
+      "viewpoint": "sm-s",
+      "lat": 32.69686,
+      "lon": -116.93612,
+      "height_m": 808.0,
+      "heading_deg": 178.197,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.325
+    },
+    "sm-w-mobo-c": {
+      "camera_id": "sm-w-mobo-c",
+      "viewpoint": "sm-w",
+      "lat": 32.69686,
+      "lon": -116.93612,
+      "height_m": 808.0,
+      "heading_deg": 269.544,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.083
+    },
+    "smer-tcs10-mobo-c": {
+      "camera_id": "smer-tcs10-mobo-c",
+      "viewpoint": "smer-tcs10",
+      "lat": 33.461186,
+      "lon": -117.142426,
+      "height_m": 635.0,
+      "heading_deg": 135,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.0
+    },
+    "smer-tcs3-mobo-c": {
+      "camera_id": "smer-tcs3-mobo-c",
+      "viewpoint": "smer-tcs3",
+      "lat": 33.452747,
+      "lon": -117.178623,
+      "height_m": 431.0,
+      "heading_deg": 45.0,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.0
+    },
+    "smer-tcs8-mobo-c": {
+      "camera_id": "smer-tcs8-mobo-c",
+      "viewpoint": "smer-tcs8",
+      "lat": 33.460765,
+      "lon": -117.146776,
+      "height_m": 633.0,
+      "heading_deg": 270.0,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.0
+    },
+    "smer-tcs9-mobo-c": {
+      "camera_id": "smer-tcs9-mobo-c",
+      "viewpoint": "smer-tcs9",
+      "orientation_uncertain": true,
+      "lat": 33.452159,
+      "lon": -117.144299,
+      "height_m": 722.0,
+      "heading_deg": 0,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.0
+    },
+    "so-n-mobo-c": {
+      "camera_id": "so-n-mobo-c",
+      "viewpoint": "so-n",
+      "lat": 33.3751,
+      "lon": -116.62123,
+      "height_m": 1410.0,
+      "heading_deg": 0,
+      "hfov_deg": 90.0,
+      "vfov_deg": 73.74,
+      "image_width": 2048,
+      "image_height": 1536,
+      "tilt_deg": 0.0
+    },
+    "so-s-mobo-c": {
+      "camera_id": "so-s-mobo-c",
+      "viewpoint": "so-s",
+      "lat": 33.3751,
+      "lon": -116.62123,
+      "height_m": 1410.0,
+      "heading_deg": 180,
+      "hfov_deg": 90.0,
+      "vfov_deg": 73.74,
+      "image_width": 2048,
+      "image_height": 1536,
+      "tilt_deg": 0.0
+    },
+    "so-w-mobo-c": {
+      "camera_id": "so-w-mobo-c",
+      "viewpoint": "so-w",
+      "lat": 33.3751,
+      "lon": -116.62123,
+      "height_m": 1410.0,
+      "heading_deg": 270,
+      "hfov_deg": 90.0,
+      "vfov_deg": 73.74,
+      "image_width": 2048,
+      "image_height": 1536,
+      "tilt_deg": 0.0
+    },
+    "sojr-s-mobo-c": {
+      "camera_id": "sojr-s-mobo-c",
+      "viewpoint": "sojr-s",
+      "lat": 33.37862,
+      "lon": -116.6223,
+      "height_m": 1514.0,
+      "heading_deg": 178.643,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.152
+    },
+    "sp-e-mobo-c": {
+      "camera_id": "sp-e-mobo-c",
+      "viewpoint": "stgo-e",
+      "lat": 33.71115,
+      "lon": -117.5341,
+      "height_m": 1758.0,
+      "heading_deg": 88.742,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.151
+    },
+    "sp-n-mobo-c": {
+      "camera_id": "sp-n-mobo-c",
+      "viewpoint": "stgo-n",
+      "lat": 33.71115,
+      "lon": -117.5341,
+      "height_m": 1758.0,
+      "heading_deg": 2.196,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.284
+    },
+    "sp-s-mobo-c": {
+      "camera_id": "sp-s-mobo-c",
+      "viewpoint": "stgo-s",
+      "lat": 33.71115,
+      "lon": -117.5341,
+      "height_m": 1758.0,
+      "heading_deg": 179.969,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.362
+    },
+    "sp-w-mobo-c": {
+      "camera_id": "sp-w-mobo-c",
+      "viewpoint": "stgo-w",
+      "lat": 33.71115,
+      "lon": -117.5341,
+      "height_m": 1758.0,
+      "heading_deg": 273.966,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.564
+    },
+    "starr-n-mobo-c": {
+      "camera_id": "starr-n-mobo-c",
+      "viewpoint": "starr-n",
+      "lat": 33.61245,
+      "lon": -117.54865,
+      "height_m": 539.0,
+      "heading_deg": 355.921,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.105
+    },
+    "stgo-e-mobo-c": {
+      "camera_id": "stgo-e-mobo-c",
+      "viewpoint": "stgo-e",
+      "lat": 33.71115,
+      "lon": -117.5341,
+      "height_m": 1758.0,
+      "heading_deg": 88.742,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.151
+    },
+    "stgo-n-mobo-c": {
+      "camera_id": "stgo-n-mobo-c",
+      "viewpoint": "stgo-n",
+      "lat": 33.71115,
+      "lon": -117.5341,
+      "height_m": 1758.0,
+      "heading_deg": 2.196,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.284
+    },
+    "stgo-s-mobo-c": {
+      "camera_id": "stgo-s-mobo-c",
+      "viewpoint": "stgo-s",
+      "lat": 33.71115,
+      "lon": -117.5341,
+      "height_m": 1758.0,
+      "heading_deg": 179.969,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.362
+    },
+    "stgo-w-mobo-c": {
+      "camera_id": "stgo-w-mobo-c",
+      "viewpoint": "stgo-w",
+      "lat": 33.71115,
+      "lon": -117.5341,
+      "height_m": 1758.0,
+      "heading_deg": 273.966,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.564
+    },
+    "syp-n-mobo-c": {
+      "camera_id": "syp-n-mobo-c",
+      "viewpoint": "syp-n",
+      "lat": 34.52707,
+      "lon": -119.97887,
+      "height_m": 1335.0,
+      "heading_deg": 0.0,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.0
+    },
+    "syp-w-mobo-c": {
+      "camera_id": "syp-w-mobo-c",
+      "viewpoint": "syp-w",
+      "lat": 34.52707,
+      "lon": -119.97887,
+      "height_m": 1335.0,
+      "heading_deg": 270.0,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.0
+    },
+    "tdlln-n-mobo-c": {
+      "camera_id": "tdlln-n-mobo-c",
+      "viewpoint": "tdlln-n",
+      "lat": 32.872651,
+      "lon": -117.242109,
+      "height_m": 227.0,
+      "heading_deg": 359.608,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.118
+    },
+    "tdlln-s-mobo-c": {
+      "camera_id": "tdlln-s-mobo-c",
+      "viewpoint": "tdlln-s",
+      "lat": 32.872651,
+      "lon": -117.242109,
+      "height_m": 227.0,
+      "heading_deg": 179.825,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.375
+    },
+    "tp-e-mobo-c": {
+      "camera_id": "tp-e-mobo-c",
+      "viewpoint": "tp-e",
+      "lat": 33.52351,
+      "lon": -116.42569,
+      "height_m": 2682.0,
+      "heading_deg": 89.81,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.004
+    },
+    "tp-s-mobo-c": {
+      "camera_id": "tp-s-mobo-c",
+      "viewpoint": "tp-s",
+      "lat": 33.52351,
+      "lon": -116.42569,
+      "height_m": 2682.0,
+      "heading_deg": 175.922,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.231
+    },
+    "tp-w-mobo-c": {
+      "camera_id": "tp-w-mobo-c",
+      "viewpoint": "tp-w",
+      "lat": 33.52351,
+      "lon": -116.42569,
+      "height_m": 2682.0,
+      "heading_deg": 269.997,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 2.742
+    },
+    "vo-e-mobo-c": {
+      "camera_id": "vo-e-mobo-c",
+      "viewpoint": "vo-e",
+      "lat": 33.13826,
+      "lon": -116.61702,
+      "height_m": 1690.0,
+      "heading_deg": 88.146,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.042
+    },
+    "vo-n-mobo-c": {
+      "camera_id": "vo-n-mobo-c",
+      "viewpoint": "vo-n",
+      "lat": 33.13826,
+      "lon": -116.61702,
+      "height_m": 1690.0,
+      "heading_deg": 12.056,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.266
+    },
+    "vo-w-mobo-c": {
+      "camera_id": "vo-w-mobo-c",
+      "viewpoint": "vo-w",
+      "lat": 33.13826,
+      "lon": -116.61702,
+      "height_m": 1690.0,
+      "heading_deg": 268.004,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.126
+    },
+    "wc-e-mobo-c": {
+      "camera_id": "wc-e-mobo-c",
+      "viewpoint": "wc-e",
+      "lat": 33.00872,
+      "lon": -116.97101,
+      "height_m": 902.0,
+      "heading_deg": 90.0,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.0
+    },
+    "wc-n-mobo-c": {
+      "camera_id": "wc-n-mobo-c",
+      "viewpoint": "wc-n",
+      "lat": 33.00872,
+      "lon": -116.97101,
+      "height_m": 902.0,
+      "heading_deg": 7.501,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 3.008
+    },
+    "wc-s-mobo-c": {
+      "camera_id": "wc-s-mobo-c",
+      "viewpoint": "wc-s",
+      "lat": 33.00872,
+      "lon": -116.97101,
+      "height_m": 902.0,
+      "heading_deg": 180.0,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.0
+    },
+    "wc-w-mobo-c": {
+      "camera_id": "wc-w-mobo-c",
+      "viewpoint": "wc-w",
+      "lat": 33.00872,
+      "lon": -116.97101,
+      "height_m": 902.0,
+      "heading_deg": 279.201,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -2.651
+    },
+    "wilson-e-mobo-c": {
+      "camera_id": "wilson-e-mobo-c",
+      "viewpoint": "wilson-e",
+      "lat": 34.22451,
+      "lon": -118.05867,
+      "height_m": 1763.0,
+      "heading_deg": 89.918,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.35
+    },
+    "wilson-s-mobo-c": {
+      "camera_id": "wilson-s-mobo-c",
+      "viewpoint": "wilson-s",
+      "lat": 34.22451,
+      "lon": -118.05867,
+      "height_m": 1763.0,
+      "heading_deg": 182.135,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.271
+    },
+    "wilson-w-mobo-c": {
+      "camera_id": "wilson-w-mobo-c",
+      "viewpoint": "wilson-w",
+      "lat": 34.22451,
+      "lon": -118.05867,
+      "height_m": 1763.0,
+      "heading_deg": 271.424,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.717
+    },
+    "ws-e-mobo-c": {
+      "camera_id": "ws-e-mobo-c",
+      "viewpoint": "ws-e",
+      "lat": 32.64723,
+      "lon": -116.31798,
+      "height_m": 1256.0,
+      "heading_deg": 90.315,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.069
+    },
+    "ws-n-mobo-c": {
+      "camera_id": "ws-n-mobo-c",
+      "viewpoint": "ws-n",
+      "lat": 32.64723,
+      "lon": -116.31798,
+      "height_m": 1256.0,
+      "heading_deg": 0.279,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": 0.091
+    },
+    "ws-s-mobo-c": {
+      "camera_id": "ws-s-mobo-c",
+      "viewpoint": "ws-s",
+      "lat": 32.64723,
+      "lon": -116.31798,
+      "height_m": 1256.0,
+      "heading_deg": 180.854,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.242
+    },
+    "ws-w-mobo-c": {
+      "camera_id": "ws-w-mobo-c",
+      "viewpoint": "ws-w",
+      "lat": 32.64723,
+      "lon": -116.31798,
+      "height_m": 1256.0,
+      "heading_deg": 271.12,
+      "hfov_deg": 90.0,
+      "vfov_deg": 67.38,
+      "image_width": 3072,
+      "image_height": 2048,
+      "tilt_deg": -0.728
+    }
+  },
+  "quality": {
+    "69bravo-e-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "69bravo-e-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "69bravo-n-mobo": {
+      "source": "legacy_id",
+      "heading": "nominal",
+      "hpwren_camera": "69bravo-n-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "69bravo-w-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "69bravo-w-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "bh-n-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "bh-n-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ],
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "bh-s-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20260920",
+      "heading": "calibrated",
+      "hpwren_camera": "bh-s-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ],
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "bh-w-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "bh-w-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ],
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "bi-s-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "bi-s-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "bi-w-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "note": "FIgLib sequence not readable (HTTP 403): image size taken from bi-s-mobo-c.",
+      "heading": "calibrated",
+      "hpwren_camera": "bi-w-mobo-c",
+      "image_sizes": []
+    },
+    "bl-e-mobo-c": {
+      "source": "hpwren_current",
+      "heading": "nominal",
+      "hpwren_camera": "bl-e-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ]
+      ]
+    },
+    "bl-n-mobo-c": {
+      "source": "hpwren_current",
+      "heading": "nominal",
+      "hpwren_camera": "bl-n-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ]
+      ]
+    },
+    "bl-s-mobo-c": {
+      "source": "hpwren_current",
+      "heading": "nominal",
+      "hpwren_camera": "bl-s-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ]
+      ]
+    },
+    "bm-e-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "bm-e-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "bm-n-mobo": {
+      "source": "legacy_id",
+      "heading": "calibrated",
+      "hpwren_camera": "bm-n-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ]
+      ],
+      "calibration_date": "20261005"
+    },
+    "bm-n-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "bm-n-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ],
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "bm-s-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "bm-s-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ],
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "bm-w-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "bm-w-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ],
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "buff-n-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "buff-n-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "buff-s-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "buff-s-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "ch-s-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "ch-s-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "cp-n-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "cp-n-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "cp-s-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "cp-s-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "cp-w-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "cp-w-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "dwpgm-n-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "dwpgm-n-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "dwpgm-s-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "dwpgm-s-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "dwpgm-w-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "dwpgm-w-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "hp-e-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "hp-e-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ],
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "hp-n-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "hp-n-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ],
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "hp-s-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "hp-s-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ],
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "hp-w-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "hp-w-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ],
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "lo-s-mobo-c": {
+      "source": "renamed_site",
+      "heading": "calibrated",
+      "hpwren_camera": "mlo-s-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ]
+      ],
+      "calibration_date": "20261005",
+      "bearing_uncertainty_deg": 23.1,
+      "note": "Heading measured in October 2026 is 23 degrees from nominal; this id dates from 2017 to 2019, so the camera may have been aimed differently."
+    },
+    "lo-w-mobo-c": {
+      "source": "renamed_site",
+      "heading": "calibrated",
+      "hpwren_camera": "mlo-w-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ]
+      ],
+      "calibration_date": "20261029"
+    },
+    "lp-e-iqeye": {
+      "source": "legacy_id",
+      "note": "Older iQeye camera: field of view not published, 90 degrees assumed.",
+      "heading": "calibrated",
+      "hpwren_camera": "lp-e-mobo-c",
+      "image_sizes": [
+        [
+          1600,
+          1200
+        ]
+      ],
+      "calibration_date": "20261005"
+    },
+    "lp-e-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "lp-e-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "lp-n-iqeye": {
+      "source": "legacy_id",
+      "note": "Older iQeye camera: field of view not published, 90 degrees assumed.",
+      "heading": "calibrated",
+      "hpwren_camera": "lp-n-mobo-c",
+      "image_sizes": [
+        [
+          1600,
+          1200
+        ]
+      ],
+      "calibration_date": "20261005"
+    },
+    "lp-n-mobo": {
+      "source": "legacy_id",
+      "heading": "calibrated",
+      "hpwren_camera": "lp-n-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ],
+      "calibration_date": "20261005"
+    },
+    "lp-n-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "lp-n-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "lp-s-iqeye": {
+      "source": "legacy_id",
+      "note": "Older iQeye camera: field of view not published, 90 degrees assumed.",
+      "heading": "calibrated",
+      "hpwren_camera": "lp-s-mobo-c",
+      "image_sizes": [
+        [
+          1600,
+          1200
+        ]
+      ],
+      "calibration_date": "20261005"
+    },
+    "lp-s-mobo": {
+      "source": "legacy_id",
+      "heading": "calibrated",
+      "hpwren_camera": "lp-s-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ],
+      "calibration_date": "20261005"
+    },
+    "lp-s-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "lp-s-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "lp-w-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "lp-w-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "marconi-n-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "marconi-n-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "marconi-w-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20260920",
+      "heading": "calibrated",
+      "hpwren_camera": "marconi-w-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "mg-e-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "mg-e-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "mg-n-iqeye": {
+      "source": "legacy_id",
+      "note": "Older iQeye camera: field of view not published, 90 degrees assumed.",
+      "heading": "calibrated",
+      "hpwren_camera": "mg-n-mobo-c",
+      "image_sizes": [
+        [
+          2560,
+          1920
+        ]
+      ],
+      "calibration_date": "20261005"
+    },
+    "mg-n-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "mg-n-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "mg-s-iqeye": {
+      "source": "legacy_id",
+      "note": "Older iQeye camera: field of view not published, 90 degrees assumed.",
+      "heading": "calibrated",
+      "hpwren_camera": "mg-s-mobo-c",
+      "image_sizes": [
+        [
+          1600,
+          1200
+        ]
+      ],
+      "calibration_date": "20261005"
+    },
+    "mg-s-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "mg-s-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "mg-w-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "mg-w-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "ml-n-mobo-c": {
+      "source": "renamed_site",
+      "heading": "calibrated",
+      "hpwren_camera": "mp-n-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ]
+      ],
+      "calibration_date": "20261029"
+    },
+    "ml-s-mobo-c": {
+      "source": "renamed_site",
+      "heading": "nominal",
+      "hpwren_camera": "mp-s-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ]
+      ]
+    },
+    "ml-w-mobo-c": {
+      "source": "renamed_site",
+      "heading": "nominal",
+      "hpwren_camera": "mp-w-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ],
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "mlo-e-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261029",
+      "heading": "calibrated",
+      "hpwren_camera": "mlo-e-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "mlo-n-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261029",
+      "heading": "calibrated",
+      "hpwren_camera": "mlo-n-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "mlo-s-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "mlo-s-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "mlo-w-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261029",
+      "heading": "calibrated",
+      "hpwren_camera": "mlo-w-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "mp-n-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261029",
+      "heading": "calibrated",
+      "hpwren_camera": "mp-n-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "mpo-w-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "mpo-w-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "mw-e-mobo-c": {
+      "source": "retired_site",
+      "note": "Site listed without cameras today: direction from the id, height above ground unknown (0 used).",
+      "heading": "nominal",
+      "hpwren_camera": null,
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ]
+      ]
+    },
+    "om-e-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "om-e-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ],
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "om-n-mobo": {
+      "source": "legacy_id",
+      "heading": "calibrated",
+      "hpwren_camera": "om-n-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ],
+      "calibration_date": "20261005"
+    },
+    "om-n-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "om-n-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "om-s-mobo": {
+      "source": "legacy_id",
+      "heading": "calibrated",
+      "hpwren_camera": "om-s-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ],
+      "calibration_date": "20261005"
+    },
+    "om-s-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "om-s-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ],
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "om-w-mobo": {
+      "source": "legacy_id",
+      "heading": "calibrated",
+      "hpwren_camera": "om-w-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ],
+      "calibration_date": "20261005"
+    },
+    "om-w-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "om-w-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "pi-e-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "pi-e-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ],
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "pi-n-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "pi-n-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ],
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "pi-s-mobo": {
+      "source": "legacy_id",
+      "heading": "calibrated",
+      "hpwren_camera": "pi-s-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ]
+      ],
+      "calibration_date": "20261005"
+    },
+    "pi-s-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "pi-s-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ],
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "pi-w-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "pi-w-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ],
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "rm-e-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "rm-e-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ],
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "rm-n-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "rm-n-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ]
+      ]
+    },
+    "rm-s-mobo": {
+      "source": "legacy_id",
+      "heading": "calibrated",
+      "hpwren_camera": "rm-s-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ]
+      ],
+      "calibration_date": "20261005"
+    },
+    "rm-s-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "rm-s-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "rm-w-mobo": {
+      "source": "legacy_id",
+      "heading": "calibrated",
+      "hpwren_camera": "rm-w-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ]
+      ],
+      "calibration_date": "20261005"
+    },
+    "rm-w-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "rm-w-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ],
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "sclm-e-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "sclm-e-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "sdsc-e-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "sdsc-e-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ],
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "signal-s-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "signal-s-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "sjh-n-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "sjh-n-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "sjh-w-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "sjh-w-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "sm-e-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "sm-e-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ],
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "sm-n-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "sm-n-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ],
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "sm-s-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "sm-s-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ],
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "sm-w-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "sm-w-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ],
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "smer-tcs10-mobo-c": {
+      "source": "single_camera_site",
+      "note": "Frame banner gives no direction; the site has one fixed camera today.",
+      "heading": "nominal",
+      "hpwren_camera": "smer-tcs10-1-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "smer-tcs3-mobo-c": {
+      "source": "hpwren_current",
+      "heading": "nominal",
+      "hpwren_camera": "smer-tcs3-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "smer-tcs8-mobo-c": {
+      "source": "hpwren_current",
+      "heading": "nominal",
+      "hpwren_camera": "smer-tcs8-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "smer-tcs9-mobo-c": {
+      "source": "direction_unknown",
+      "note": "Direction unknown: the frame banner gives none and the site has four cameras today; heading_deg is a placeholder.",
+      "heading": "unknown",
+      "hpwren_camera": null,
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ],
+      "bearing_uncertainty_deg": 180.0
+    },
+    "so-n-mobo-c": {
+      "source": "retired_site",
+      "note": "Site listed without cameras today: direction from the id, height above ground unknown (0 used).",
+      "heading": "nominal",
+      "hpwren_camera": null,
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ]
+      ]
+    },
+    "so-s-mobo-c": {
+      "source": "retired_site",
+      "note": "Site listed without cameras today: direction from the id, height above ground unknown (0 used).",
+      "heading": "nominal",
+      "hpwren_camera": null,
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ]
+      ]
+    },
+    "so-w-mobo-c": {
+      "source": "retired_site",
+      "note": "Site listed without cameras today: direction from the id, height above ground unknown (0 used).",
+      "heading": "nominal",
+      "hpwren_camera": null,
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ]
+      ]
+    },
+    "sojr-s-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "sojr-s-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "sp-e-mobo-c": {
+      "source": "renamed_site",
+      "heading": "calibrated",
+      "hpwren_camera": "stgo-e-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ],
+      "calibration_date": "20261005"
+    },
+    "sp-n-mobo-c": {
+      "source": "renamed_site",
+      "heading": "calibrated",
+      "hpwren_camera": "stgo-n-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ],
+      "calibration_date": "20261005"
+    },
+    "sp-s-mobo-c": {
+      "source": "renamed_site",
+      "heading": "calibrated",
+      "hpwren_camera": "stgo-s-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ],
+      "calibration_date": "20261005"
+    },
+    "sp-w-mobo-c": {
+      "source": "renamed_site",
+      "heading": "calibrated",
+      "hpwren_camera": "stgo-w-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ],
+      "calibration_date": "20261005"
+    },
+    "starr-n-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "starr-n-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "stgo-e-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "stgo-e-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "stgo-n-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "stgo-n-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "stgo-s-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "stgo-s-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "stgo-w-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "stgo-w-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "syp-n-mobo-c": {
+      "source": "hpwren_current",
+      "heading": "nominal",
+      "hpwren_camera": "syp-n-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "syp-w-mobo-c": {
+      "source": "hpwren_current",
+      "heading": "nominal",
+      "hpwren_camera": "syp-w-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "tdlln-n-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20260823",
+      "heading": "calibrated",
+      "hpwren_camera": "tdlln-n-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "tdlln-s-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20260808",
+      "heading": "calibrated",
+      "hpwren_camera": "tdlln-s-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "tp-e-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "tp-e-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ],
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "tp-s-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261010",
+      "heading": "calibrated",
+      "hpwren_camera": "tp-s-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ],
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "tp-w-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20260920",
+      "heading": "calibrated",
+      "hpwren_camera": "tp-w-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "vo-e-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "vo-e-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "vo-n-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "vo-n-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ],
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "vo-w-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "vo-w-mobo-c",
+      "image_sizes": [
+        [
+          2048,
+          1536
+        ],
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "wc-e-mobo-c": {
+      "source": "hpwren_current",
+      "heading": "nominal",
+      "hpwren_camera": "wc-e-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "wc-n-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "wc-n-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "wc-s-mobo-c": {
+      "source": "hpwren_current",
+      "heading": "nominal",
+      "hpwren_camera": "wc-s-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "wc-w-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "wc-w-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "wilson-e-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "wilson-e-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "wilson-s-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "wilson-s-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "wilson-w-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "wilson-w-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "ws-e-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "ws-e-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "ws-n-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "ws-n-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "ws-s-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "ws-s-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    },
+    "ws-w-mobo-c": {
+      "source": "hpwren_current",
+      "calibration_date": "20261005",
+      "heading": "calibrated",
+      "hpwren_camera": "ws-w-mobo-c",
+      "image_sizes": [
+        [
+          3072,
+          2048
+        ]
+      ]
+    }
+  }
+}

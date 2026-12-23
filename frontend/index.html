@@ -1,9 +1,25 @@
 <!doctype html>
-<html lang="en">
+<html lang="fr">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>EmberWatch</title>
+    <meta name="description" content="Saher — veille sur nos forêts de jour ; la nuit, la détection est suspendue. La plateforme du projet EmberWatch : détection précoce des feux de forêt par caméras." />
+    <meta name="theme-color" content="#c40012" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b1730" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <title>Saher — veille sur nos forêts de jour ; la nuit, la détection est suspendue</title>
+    <script>
+      // apply the saved theme before the first paint (no flash); storage may be blocked
+      try {
+        var p = JSON.parse(localStorage.getItem('emberwatch.prefs') || '{}');
+        var dark = p.theme ? p.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+      } catch (e) {
+        document.documentElement.dataset.theme = 'light';
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -4,10 +4,10 @@
 
 ## Scope
 
-- [ ] Temporal detection / alerts backend
-- [ ] Frame detection / geolocation / CI
-- [ ] Spread forecasting / frontend
-- [ ] Shared files (`contracts/`, `src/emberwatch/common/`, `pyproject.toml`, `docker-compose.yml`, `backend/app/main.py`): whole-team review required
+- [ ] 1 Hadil: temporal detection / FIgLib / worker / CI and Docker / ONNX (`feature/temporal-detection-mlops`)
+- [ ] 2 Wiem: frame detection / false alarms / backend API / frontend (`feature/frame-detection-app`)
+- [ ] 3 Oumaima: geolocation / spread forecasting / camera metadata (`feature/geo-forecasting`)
+- [ ] Shared files (`contracts/`, `src/emberwatch/common/`, `pyproject.toml`, `requirements/base.txt`, `docker-compose.yml`, `backend/app/main.py`, `README.md`, `docs/`): whole-team review required
 
 ## Checklist
 
@@ -15,7 +15,7 @@
 - [ ] `pytest` passes
 - [ ] Frontend builds (`npm run build`) if `frontend/` changed
 - [ ] No data, weights or secrets committed
-- [ ] Contract change: `schema_version` bumped and `contracts/README.md` updated
+- [ ] Contract change (I1 to I6): `schema_version` bumped and `contracts/README.md` updated
 - [ ] New metrics or models: config and results documented
 
 ## How to test

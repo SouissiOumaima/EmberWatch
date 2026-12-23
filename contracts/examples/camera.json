@@ -1,0 +1,12 @@
+{
+  "camera_id": "CAM-03",
+  "lat": 36.8012,
+  "lon": 10.1795,
+  "height_m": 512.0,
+  "heading_deg": 210.0,
+  "hfov_deg": 110.0,
+  "vfov_deg": 70.0,
+  "image_width": 3072,
+  "image_height": 2048,
+  "tilt_deg": 0.0
+}

@@ -18,7 +18,7 @@
   },
   "status": "PENDING_CONFIRMATION",
   "models": {
-    "M2": "yolo-smoke@0.5",
-    "M3": "st-smoke@1.2"
+    "M3": "st-smoke@1.2",
+    "M5": "locate@0.1"
   }
 }

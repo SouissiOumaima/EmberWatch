@@ -23,6 +23,11 @@ npm-debug.log*
 .env
 .env.local
 
+# Kaggle credentials
+access_token
+access_token.txt
+kaggle.json
+
 # Data, models and experiment tracking
 data/**
 !data/README.md
@@ -34,12 +39,21 @@ models/*
 !models/.gitkeep
 mlruns/
 mlartifacts/
+runs/
+reports/
 *.tif
 *.tiff
+*.vrt
+*.nc
+*.zarr/
+*.hgt
 *.pt
 *.pth
 *.ckpt
 *.onnx
+*.safetensors
+*.engine
+*.weights
 
 # Editors and OS
 .vscode/
